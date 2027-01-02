@@ -70,7 +70,6 @@ impl Session {
     }
 
     /// Tells the ids of words the document is about to go through on its way to others, so each step says what changed.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub fn entries_passing(&mut self, file: &str, body: &str) {
         let kept = self.state.docs.values().find(|one| one.file == file);
         let Some((id, read)) =
@@ -88,7 +87,6 @@ impl Session {
     }
 
     /// Writes knowing which entry each one was, so an id never has to be guessed.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub fn knowing<T>(&mut self, known: entries::Known, run: impl FnOnce(&mut Self) -> T) -> T {
         let was = self.known.replace(known);
         let done = run(self);
@@ -97,7 +95,6 @@ impl Session {
     }
 
     /// Where an id leads in the words a document has now, with nothing told.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub fn entries_as_they_are(&self, kept: &Kept, body: &str, by: By) -> entries::Reading {
         let before = entries::seen(self.paths.data(), &kept.file);
         let (log, latest) = (&kept.entries_led, kept.print.as_deref());

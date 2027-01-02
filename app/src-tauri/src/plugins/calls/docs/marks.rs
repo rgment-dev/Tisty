@@ -3,7 +3,6 @@ use tisty_core::model::{Flagged, FlaggedIdea, Kept, TaskId};
 use tisty_plugin::calls::docs::{IdeaInstead, IdeaMark, IdeaReason, InsteadKind, MarkedIdea};
 
 use crate::plugins::Pass;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::hands::hand_named;
 
@@ -27,14 +26,12 @@ fn of(state: &State, pass: &Pass, mark: &Flagged) -> IdeaMark {
     }
 }
 
-#[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_variables))]
 pub fn pointed(state: &State, pass: &Pass, said: &str) -> IdeaInstead {
     let (id, heading) = match said.split_once('#') {
         Some((id, heading)) => (id.trim(), Some(heading.trim().to_owned())),
         None => (said.trim(), None),
     };
     let task = id.parse::<TaskId>().ok().filter(|_| heading.is_none());
-    #[cfg(tisty_flag = "plugin_api_next")]
     let seen = match task {
         Some(task) => {
             let there = state.tasks.get(&task);
@@ -54,9 +51,7 @@ pub fn pointed(state: &State, pass: &Pass, said: &str) -> IdeaInstead {
         },
         id: id.to_owned(),
         heading,
-        #[cfg(tisty_flag = "plugin_api_next")]
         gone: seen.is_none(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         title: seen.flatten(),
     }
 }

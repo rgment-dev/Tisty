@@ -4,7 +4,6 @@ mod copilot_homes;
 mod files;
 pub(crate) mod found_hooks;
 mod gemini_extension;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod hook_calls;
 mod hook_clients;
 mod hooked;
@@ -19,7 +18,7 @@ mod running;
 mod shape;
 pub(crate) mod shared_skills;
 pub(crate) mod skill_readers;
-#[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+#[cfg(tisty_flag = "plugin_talks")]
 pub mod talkers;
 mod toml;
 mod user_hook_table;
@@ -261,7 +260,6 @@ pub fn running_distros() -> Vec<String> {
 }
 
 /// Starts a distro, for what the person said yes to in it.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn distro_starts(name: &str) -> bool {
     Current.starts(name)
 }

@@ -4,7 +4,6 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde_json::{Map, Value};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::State;
 use tisty_plugin::record::Installed;
 use tisty_plugin::settings::Setting;
@@ -13,7 +12,6 @@ use zeroize::Zeroizing;
 use crate::plugins::door::settings::{asked, lists_of, named};
 use crate::plugins::kept::approved::approved_manifest;
 use crate::plugins::kept::secrets::keep_declared;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::settings::Named;
 use crate::plugins::kept::settings::{held_for, secret_set, set, still_there};
 use crate::plugins::running::setup;
@@ -21,7 +19,6 @@ use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 
 /// Whether what the settings of a plugin say is no longer as it was.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn moved(paths: &tisty_core::Paths, (was, now): (&State, &State), record: &Installed) -> bool {
     let (was, now) = (named(was, record), named(now, record));
     if (&was.folders, &was.lists) == (&now.folders, &now.lists) {

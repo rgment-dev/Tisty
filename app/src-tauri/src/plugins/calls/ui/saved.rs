@@ -92,7 +92,6 @@ pub fn plugin_save(
 }
 
 /// A file as the plugin made it, in base64 when it is not words, or the table to write it from.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Made {
@@ -101,7 +100,6 @@ pub enum Made {
     Table(String),
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 impl Made {
     fn judged(self, kind: SaveKind) -> Answer<Vec<u8>> {
         use base64::Engine;
@@ -129,7 +127,6 @@ impl Made {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn tabled(kind: SaveKind, said: &str) -> Answer<Vec<u8>> {
     use tisty_plugin::tables::{Odd, Table, workbook};
     let write = match kind {
@@ -143,7 +140,6 @@ fn tabled(kind: SaveKind, said: &str) -> Answer<Vec<u8>> {
     write(&table).ok_or_else(|| Refusal::of("unwritable"))
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[tauri::command(async)]
 pub fn plugin_save_made(
     window: tauri::WebviewWindow,
@@ -169,7 +165,6 @@ fn ask(
     let _alone = Alone::now().ok_or_else(|| Refusal::of("busy"))?;
     let ending = kind.ending();
     let dialog = window.dialog().file().set_parent(window);
-    #[cfg(tisty_flag = "plugin_api_next")]
     let dialog = dialog.set_title(whose(window, approved, id)?);
     let chosen = dialog
         .set_file_name(named(name, kind))
@@ -185,7 +180,6 @@ fn ask(
     Ok(Answered { answer: Said::Done })
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn whose(window: &tauri::WebviewWindow, approved: &Approved, id: &str) -> Answer<String> {
     use tauri::Manager;
     let record = approved.record(id).ok_or_else(|| Refusal::of("stopped"))?;

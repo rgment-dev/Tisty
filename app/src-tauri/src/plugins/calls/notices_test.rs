@@ -300,7 +300,6 @@ fn unpermitted(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refus
     })
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_mirror_tells_once_at_a_time_and_a_press_leads_to_it() {
     let record = holding(&[]);

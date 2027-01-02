@@ -103,7 +103,6 @@ fn record_card(state: &State, one: &Record) -> TaskRecord {
             RecordStage::Solved => tasks::RecordStage::Solved,
             RecordStage::Discarded => tasks::RecordStage::Discarded,
         },
-        #[cfg(tisty_flag = "plugin_api_next")]
         r#type: match one.kind {
             RecordKind::Pr => "pr",
             RecordKind::Issue => "issue",

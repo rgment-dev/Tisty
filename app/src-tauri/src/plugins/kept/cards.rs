@@ -2,7 +2,6 @@
 
 use jiff::civil::DateTime;
 use tisty_core::State;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::Task;
 use tisty_core::model::{DateSpec, Kept, Priority};
 use tisty_plugin::calls::tasks;
@@ -17,7 +16,6 @@ pub fn priority(one: Priority) -> Option<tasks::Priority> {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const fn priority_of(one: tisty_plugin::calls::tasks::Priority) -> Priority {
     use tisty_plugin::calls::tasks::Priority as Asked;
     match one {
@@ -46,7 +44,6 @@ pub fn here(spec: &DateSpec) -> DateTime {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn rings(task: &Task) -> Vec<String> {
     let mut all: Vec<DateTime> = task.reminders.iter().map(here).collect();
     all.sort_unstable();

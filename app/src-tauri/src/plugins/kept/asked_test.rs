@@ -50,7 +50,7 @@ fn only_one_made_for_the_next_minor_is_said_to_open_links_of_its_own() {
         let told = serde_json::to_value(granted(&given, &kept)).unwrap();
         told["ownLinks"] == true
     };
-    assert_eq!(own("1.1.0", "ui.open"), tisty_plugin::api::NEXT);
+    assert!(own("1.1.0", "ui.open"));
     assert!(!own("1.0.0", "ui.open") && !own("1.1.0", "tasks.read"));
 }
 

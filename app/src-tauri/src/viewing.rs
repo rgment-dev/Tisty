@@ -771,7 +771,6 @@ pub(crate) fn open(app: &AppHandle, shown: Shown) {
                 let awaited = unsaved::forgotten(&views, &named);
                 gone.state::<crate::plugins::kept::items::Items>()
                     .closed(&named);
-                #[cfg(tisty_flag = "plugin_api_next")]
                 gone.state::<crate::plugins::kept::placed::asked::Placing>()
                     .closed(&named);
                 if let Ok(mut held) = views.waiting_pieces.lock() {

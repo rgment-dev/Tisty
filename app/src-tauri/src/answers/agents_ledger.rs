@@ -14,15 +14,9 @@ pub(crate) fn mine(paths: &Paths, here: &str) -> Option<Ledger> {
 }
 
 // Turned off or not let write it may be let again, and by then what it goes by would be gone.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn mirrored(paths: &Paths) -> bool {
     use crate::plugin_sheets::mirrors_agents;
     use crate::plugins::running::went::plugins_run_here;
     let all = tisty_plugin::approved::installed(&paths.plugins());
     plugins_run_here() && all.iter().any(mirrors_agents)
-}
-
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-fn mirrored(_: &Paths) -> bool {
-    false
 }

@@ -243,7 +243,6 @@ fn an_entry_named_by_its_place_goes_by_the_print_of_its_document() {
     assert!(!room.body(&doc).contains("Rye"));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod by_id {
     use super::*;
     use tisty_core::api::documents::entries::{By, Named};

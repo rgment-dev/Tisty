@@ -227,13 +227,9 @@ fn asking(url: Url, verb: reqwest::Method, body: Option<&str>) -> Asked {
         hosts: Vec::new(),
         patience: PATIENCE,
         secret: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         given: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         account: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         form: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         brings: None,
     }
 }
@@ -774,7 +770,6 @@ fn what_always_goes_from_the_end_is_longer_than_any_way_to_write_a_secret() {
     assert!(Value::from("\"".repeat(LONGEST_SECRET)).to_string().len() + 3 < LONGEST_HIDDEN);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod with_files_and_patience {
     use super::*;
     use crate::plugins::kept::promised;

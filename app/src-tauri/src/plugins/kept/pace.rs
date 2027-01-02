@@ -8,7 +8,6 @@ use tisty_plugin::calls::items::{A_WHILE_MS, MOST_AT_A_TIME};
 use crate::plugin_bridge::Refused;
 
 /// A board sorted at once may move this many: past them each waits its turn, and none is refused.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const MOST_CHANGED: usize = 100;
 pub const A_WHILE: Duration = Duration::from_millis(A_WHILE_MS);
 
@@ -28,7 +27,6 @@ impl Pace {
     }
 
     /// How long to wait for its turn to change one more, or none and the turn is taken.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) fn turn(&mut self, plugin: &str) -> Option<Duration> {
         const LOOKS_AGAIN: Duration = Duration::from_millis(100);
         let now = Instant::now();

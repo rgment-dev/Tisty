@@ -8,7 +8,6 @@ use crate::wiring::places::{DistroHome, Os, Registered};
 
 const DOCKER_ENGINE_ONLY: &str = "docker-desktop";
 const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
-#[cfg(tisty_flag = "plugin_api_next")]
 const STARTS_WITHIN: Duration = Duration::from_secs(60);
 
 impl Distros for Current {
@@ -70,7 +69,6 @@ impl Distros for Current {
             == Some(home.uid)
     }
 
-    #[cfg(tisty_flag = "plugin_api_next")]
     fn starts(&self, name: &str) -> bool {
         let child = std::process::Command::new("wsl.exe")
             .args(["-d", name, "--exec", "true"])

@@ -903,7 +903,6 @@ pub(crate) fn hook_files_of(
 }
 
 /// Every name something was let run under here or in a distro, and the document that was let.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn hook_yeses(session: &impl Reads) -> Vec<(String, String)> {
     let data = session.paths().data();
     let here = agents_ledger::open(session.paths(), &super::agents_sync::here());

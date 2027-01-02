@@ -103,7 +103,6 @@ fn seen(state: &State, records: &[Installed], at: Bar, id: &str) -> Option<Seen>
 }
 
 /// The plugins that may read what a menu opens on.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn readers(state: &State, records: &[Installed], at: Bar, id: &str) -> BTreeSet<String> {
     let seen = seen(state, records, at, id).unwrap_or_default();
     seen.by.into_keys().collect()

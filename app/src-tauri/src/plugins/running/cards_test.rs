@@ -241,7 +241,6 @@ fn a_place_is_found_by_how_the_plugin_was_told_it_and_only_among_those_of_the_do
     assert_eq!(named("~/.claude/skills/review/SKILL.md"), None);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod given {
     use tisty_core::model::Folder;
 

@@ -13,7 +13,6 @@ use super::agents_sync::{
 use crate::wiring::agents::{self as places, ASSISTANTS, Homes, Placed};
 use crate::{Answer, Refusal, Session, held};
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "agents_drop_mirrored.rs"]
 pub(crate) mod mirrored;
 
@@ -311,7 +310,6 @@ pub(crate) fn staying(
 }
 
 /// What was written from those documents and nobody keeps once they are no assistant's: it stays where it is.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn unkept(
     session: &Session,
     homes: &Homes,
@@ -322,7 +320,6 @@ pub(crate) fn unkept(
 }
 
 /// What was written from those documents and nobody keeps there, with the documents as that gate reads them.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn unplaced(
     homes: &Homes,
     ledger: &Ledger,
@@ -348,7 +345,6 @@ pub fn agents_reach(session: tauri::State<'_, Mutex<Session>>, ids: Vec<String>)
     let mut session = held(&session);
     session.reload()?;
     joined_here(&mut session)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(kept) = mirrored::Mirrored::of_ids(&session, &here(), &ids) {
         drop(session);
         let leaving = kept.foreseen(&crate::plugin_next::mirror::undoing::on_this_one)?;
@@ -368,28 +364,23 @@ pub fn agents_drop(
     let homes = homes()?;
     let answer = Answered { away, at };
     // Looked at while the documents are still there to say which they are.
-    #[cfg(tisty_flag = "plugin_api_next")]
     let kept = {
         let mut session = held(&session);
         session.reload()?;
         mirrored::Mirrored::of_ids(&session, &here(), &ids)
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     let looks: crate::plugin_next::mirror::undoing::Looks<'_> =
         &crate::plugin_next::mirror::undoing::on_this_one;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let leaving = match &kept {
         Some(kept) if answer.away => kept.foreseen(looks)?,
         _ => Default::default(),
     };
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
     let mut done = {
         let mut session = held(&session);
         session.reload()?;
         joined_here(&mut session)?;
         dropped(&mut session, &homes, &here(), &ids, &answer)?
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(kept) = &kept {
         let stays = kept.still_in(&held(&session));
         mirrored::taken(kept, (leaving, &stays), &answer, &mut done, looks);

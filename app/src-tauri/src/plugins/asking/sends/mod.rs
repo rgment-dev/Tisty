@@ -144,7 +144,6 @@ pub enum What {
     User,
     Script,
     /// What a script reads from its standard input.
-    #[cfg(tisty_flag = "plugin_api_next")]
     Input,
 }
 

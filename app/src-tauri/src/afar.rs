@@ -66,7 +66,6 @@ pub fn reaches_outside(address: &reqwest::Url) -> bool {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "afar_home.rs"]
 pub mod home;
 

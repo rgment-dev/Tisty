@@ -529,7 +529,7 @@ fn no_plugin_can_name_the_commands_that_answer_the_question() {
         .chain(PLUGIN_METHODS.iter().map(|(name, _)| *name))
         .chain(doors().map(|one| one.name));
 
-    assert_eq!(cfg!(tisty_flag = "plugin_api_next"), doors().count() > 0);
+    assert!(doors().count() > 0);
     for name in names {
         let bare = name.to_lowercase().replace(['.', '_'], "");
         assert!(!bare.contains("pluginsend"), "{name}");

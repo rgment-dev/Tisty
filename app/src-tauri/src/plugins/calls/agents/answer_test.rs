@@ -920,7 +920,6 @@ fn a_card_of_a_document_the_plugin_may_not_read_is_denied_and_so_is_one_that_doe
     assert_eq!(asked(&elsewhere(), &rule), Err(Refused::Missing));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_card_leans_on_the_folder_it_read_and_on_nothing_it_never_asked() {
     use crate::plugins::door::pass::testing::pass;

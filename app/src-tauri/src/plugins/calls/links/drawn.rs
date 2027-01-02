@@ -6,7 +6,6 @@ use tisty_core::api::links::brainsty;
 use tisty_core::api::links::links::{self, DocFacts, Facts, TaskFacts};
 use tisty_core::api::tasks::standing::Standing;
 use tisty_core::{Paths, State};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::links::cards::LinkGroup;
 use tisty_plugin::calls::links::cards::{
     Decision, Due, Guess, Guessed, GuessedBy, LeftOut, LinkCard, Near, Network, Node, NodeKind,
@@ -19,7 +18,6 @@ use tisty_plugin::calls::{Fault, Refused, Text, json, read};
 use crate::plugins::Pass;
 use crate::plugins::kept::cards::priority;
 use crate::plugins::kept::sight::Sight;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::links::{Relation, RelationName, RelationWay};
 
 const THOUSANDTHS: f64 = 1_000.0;
@@ -89,7 +87,6 @@ pub struct Drawn {
     sight: Sight,
     near: Vec<String>,
     dates: HashMap<String, String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     groups: HashMap<String, LinkGroup>,
 }
 
@@ -97,13 +94,10 @@ impl Drawn {
     pub fn of(state: &State, pass: &Pass, sight: Sight, near: Option<String>) -> Self {
         // As the person's own view does, it starts beside what was touched last, among what the plugin sees.
         let touched = brainsty::touched_last(state, &sight.unseen());
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        let _ = pass;
         Self {
             sight,
             near: near.into_iter().chain(touched).collect(),
             dates: brainsty::dates(state),
-            #[cfg(tisty_flag = "plugin_api_next")]
             groups: super::network::groups(state, pass.speaks_next()),
         }
     }
@@ -131,7 +125,6 @@ pub fn drawn(
         sight,
         near,
         dates,
-        #[cfg(tisty_flag = "plugin_api_next")]
         groups,
     } = asked;
     let network =
@@ -140,7 +133,6 @@ pub fn drawn(
         network.dated(&dates);
         self::network(network)
     });
-    #[cfg(tisty_flag = "plugin_api_next")]
     let network = network.map(|one| super::network::grouped(one, groups));
     json(&network)
 }
@@ -227,7 +219,6 @@ pub fn card(read: links::Card) -> Option<LinkCard> {
             method: guessed_by(&one.method),
         })
     });
-    #[cfg(tisty_flag = "plugin_api_next")]
     let relations = related(&around);
     let bare = LinkCard::bare(read.id, kind(&read.kind)?, read.title, state(&read.state)?);
     let whole = LinkCard {
@@ -266,7 +257,6 @@ pub fn card(read: links::Card) -> Option<LinkCard> {
         cited_by: nears(around.cited_by),
         mentioned_by: nears(around.mentioned_by),
         guessed: guessed.collect(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         relations,
         ..bare
     };
@@ -277,7 +267,6 @@ pub fn card(read: links::Card) -> Option<LinkCard> {
 }
 
 /// The same as each list of the card says, with the name and the way of what ties them.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn related(around: &links::Around) -> Vec<Relation> {
     use RelationName::{
         Cites, MadeFrom, Mentions, PageOf, PartOf, Tagged, TakenFrom, Translation, Uses,

@@ -136,7 +136,6 @@ pub fn plugin_configure(
 }
 
 /// The same window, at one of its mirrors. Never on the caller's thread, which may be the one that draws the windows.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn at_mirror(app: &AppHandle, plugin: String, mirror: String) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {

@@ -606,7 +606,6 @@ fn the_mermaid_blocks_are_found_only_by_the_reviewed_plugin_that_draws_them() {
     assert_eq!(refused.err(), Some(Refused::Missing.into()));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn the_blocks_of_a_language_that_is_nobodys_are_found_only_by_who_draws_them() {
     let tmp = room();

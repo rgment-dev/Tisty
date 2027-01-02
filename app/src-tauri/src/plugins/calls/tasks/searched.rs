@@ -1,4 +1,3 @@
-#[cfg(tisty_flag = "plugin_api_next")]
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
@@ -12,7 +11,6 @@ use tisty_plugin::calls::{Fault, read};
 use super::cards::task_card;
 use crate::plugins::Pass;
 use crate::plugins::kept::searching::{Asked, Cards};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::selected_tasks::Wanted;
 
 pub fn asked(
@@ -24,17 +22,12 @@ pub fn asked(
     let TasksSearch {
         query,
         limit,
-        #[cfg(tisty_flag = "plugin_api_next")]
         every,
     } = read(args)?;
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let meets = |_: &Task| true;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let wanted = match every.0 {
         Some(every) => Wanted::of(*every, "every")?,
         None => Wanted::default(),
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     let meets = |task: &Task| wanted.holds(state, &|up| pass.reads_task(up), task);
     let readable = readable_tasks(state, pass, &meets, stopped);
     let whole = readable.tasks.keys().filter_map(|id| state.tasks.get(id));
@@ -48,7 +41,6 @@ pub fn asked(
         most: limit.0.map_or(FOUND, |limit| limit.0),
         readable,
         cards: Cards::Tasks(cards),
-        #[cfg(tisty_flag = "plugin_api_next")]
         above: BTreeMap::new(),
     })
 }

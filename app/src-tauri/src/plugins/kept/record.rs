@@ -40,7 +40,6 @@ pub fn let_go_unserved(cache: &Path) {
 }
 
 /// Before anything weighs or opens a plugin: what a Tisty without the next minor took out of its record.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn given_again(cache: &Path, hold: given::Hold<'_>) {
     for mut record in installed(cache) {
         if given::put_back(cache, &mut record, hold) {

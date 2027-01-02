@@ -1,11 +1,9 @@
 use std::path::PathBuf;
 
 use tisty_core::api::documents::docs;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::documents::entries::Named;
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_plugin::calls::Fault;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::docs::EntryNow;
 
 use crate::Session;
@@ -43,7 +41,6 @@ impl<'a> Prints<'a> {
         }
     }
 
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) fn entry(&self, one: &Named) -> EntryNow {
         EntryNow {
             entry: one.id.clone(),
@@ -52,7 +49,6 @@ impl<'a> Prints<'a> {
     }
 
     /// The same for an entry, by its own print or by that of its document. It may be asked for by an id it had before.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) fn entry_stands(
         &self,
         given: &str,

@@ -1188,7 +1188,6 @@ pub fn as_room<'r>(one: &'r (&'static str, PathBuf, &'static str)) -> agents::Ro
 }
 
 /// Who reads what is in a place of the mirrors of Agents.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn readers_in(homes: &Homes, place: &str) -> Vec<&'static str> {
     match place {
         "agents" => readers_of(homes, &homes.shared().join(place), ""),

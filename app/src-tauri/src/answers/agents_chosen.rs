@@ -90,16 +90,8 @@ pub(crate) fn of_no_mirror(paths: &Paths, target: Target) -> Target {
 
 /// The documents whose files go in that folder of an assistant stay out of it.
 pub(crate) fn left_to_them(session: &Session, folder: &Path) -> Answer<()> {
-    #[cfg(tisty_flag = "plugin_api_next")]
-    {
-        use crate::plugin_next::mirror::staying::folder_left;
-        folder_left(session, &crate::wiring::agents::whose(), folder)
-    }
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    {
-        let _ = (session, folder);
-        Ok(())
-    }
+    use crate::plugin_next::mirror::staying::folder_left;
+    folder_left(session, &crate::wiring::agents::whose(), folder)
 }
 
 /// Over the files an assistant already had in that folder, all of them or none.
@@ -112,15 +104,9 @@ pub(crate) fn written_over(session: &Session, folder: &Path, ours: &[Target]) ->
     let over: Vec<&Path> = (ours.iter().filter(other))
         .map(|one| one.at.as_path())
         .collect();
-    #[cfg(tisty_flag = "plugin_api_next")]
     let told = {
         use crate::plugin_next::mirror::staying::folder_over;
         folder_over(session, &crate::wiring::agents::whose(), folder, &over)?
-    };
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let told = {
-        let _ = (session, folder, over);
-        false
     };
     match told {
         true => Ok(()),
@@ -136,7 +122,6 @@ pub(crate) fn loosened(
     at: &str,
     away: bool,
 ) -> Answer<Rounded> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     if away && let Some(gone) = super::agents_drop::mirrored::loose_gone(session, homes, here, at)?
     {
         return forgotten(&held(session), homes, here, &gone);
@@ -145,7 +130,6 @@ pub(crate) fn loosened(
 }
 
 /// The mirror took it away, so all that is left is for the older book to know.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn forgotten(session: &Session, homes: &Homes, here: &str, gone: &Target) -> Answer<Rounded> {
     let data = session.paths.data();
     let mut ledger = super::agents_ledger::open(&session.paths, here);
@@ -165,33 +149,19 @@ pub(crate) fn choice_followed(
     (here, was): (&str, &Ledger),
     said: Said<'_>,
 ) -> Answer<()> {
-    #[cfg(tisty_flag = "plugin_api_next")]
-    {
-        use super::agents_drop::mirrored::Choice;
-        let choice = Choice::between(&held(session), homes, (here, was), said);
-        choice.followed()?;
-    }
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let _ = (session, homes, here, was, said);
+    use super::agents_drop::mirrored::Choice;
+    let choice = Choice::between(&held(session), homes, (here, was), said);
+    choice.followed()?;
     Ok(())
 }
 
 /// Moved back to where this computer reads, they go on there if they were taken out before.
 pub(crate) fn let_back(session: &Session, ledger: &Ledger, files: &[String]) -> Answer<()> {
-    #[cfg(tisty_flag = "plugin_api_next")]
-    {
-        use super::agents_drop::mirrored::Mirrored;
-        let kept = Mirrored::of(session, ledger, &files.iter().cloned().collect());
-        kept.map_or(Ok(()), |kept| kept.back())
-    }
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    {
-        let _ = (session, ledger, files);
-        Ok(())
-    }
+    use super::agents_drop::mirrored::Mirrored;
+    let kept = Mirrored::of(session, ledger, &files.iter().cloned().collect());
+    kept.map_or(Ok(()), |kept| kept.back())
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn in_the_mirrors(
     session: &Session,
     files: &[&Path],
@@ -199,11 +169,6 @@ fn in_the_mirrors(
 ) -> Answer<BTreeSet<PathBuf>> {
     let agents = crate::wiring::agents::whose();
     crate::plugin_next::mirror::staying::document_stays(session, &agents, files, only_gone)
-}
-
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-fn in_the_mirrors(_: &Session, _: &[&Path], _: bool) -> Answer<BTreeSet<PathBuf>> {
-    Ok(BTreeSet::new())
 }
 
 #[cfg(test)]

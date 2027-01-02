@@ -1075,7 +1075,6 @@ fn a_plugin_lists_the_diagrams_folder_only_with_a_document_in_it_and_bare() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod next {
     use super::*;
     use crate::plugin_bridge::plan_until;

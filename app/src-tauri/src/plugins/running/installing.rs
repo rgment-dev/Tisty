@@ -98,16 +98,13 @@ fn laid_down(
     crate::plugins::kept::own::forget(private, &record.id)?;
     tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugins::kept::sites::forget(private, &record.id)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::running::placed::forget(private, &record.id)?;
     crate::plugins::kept::settings::forget(private, &record.id)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drafts::left_behind(private, &record.id);
-    #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+    #[cfg(tisty_flag = "plugin_talks")]
     crate::plugin_next::talks::forget(private, &record.id)?;
     written(cache, record, judged)?;
     // A yes to the one before, given while this one came in, is not this one's.
-    #[cfg(tisty_flag = "plugin_api_next")]
     let _ = crate::plugins::kept::given_sites::forget(private, &record.id);
     Ok(())
 }
@@ -178,7 +175,6 @@ pub async fn plugin_install(
     let unmarked = cache.clone();
     elsewhere(move || {
         let _alone = crate::plugins::running::bundled::alone();
-        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::kept::alarms::forget(&app, &record.id)?;
         laid_down(&private, &cache, &record, &judged)
     })
@@ -329,32 +325,25 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     // Another plugin installed under its id would find what the person approved for this one.
     tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     // Before the mark that it talked with an agent: one left behind would be asked about with nothing to tell it.
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::waiting::go_with(paths, record)?;
     crate::plugins::kept::own::forget(&paths.private(), &record.id)?;
     crate::plugins::kept::sites::forget(&paths.private(), &record.id)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::running::placed::forget(&paths.private(), &record.id)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::waiting::left(paths, record)?;
     crate::plugins::kept::settings::forget(&paths.private(), &record.id)?;
-    #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+    #[cfg(tisty_flag = "plugin_talks")]
     crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
     crate::plugins::kept::trees::forget(&paths.private(), &record.id);
     crate::plugins::kept::folders::forget(&paths.private(), &record.id)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drawers::forget(&paths.private(), &record.id)?;
     crate::plugins::door::gone::told(&paths.private(), &record.id);
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::running::history_kept::left(paths, &record.id);
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::parts::forget(&record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.
     if tisty_plugin::reserved(&record.id) {
         crate::plugins::running::bundled::mark_removed(cache, &record.id)?;
     }
     std::fs::remove_file(records_at(cache).join(format!("{}.json", record.id)))?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drafts::left_behind(&paths.private(), &record.id);
     let _ = given::forget(cache, &record.id);
     // One saved meanwhile, before the record was gone, would stay in the system with no one to let go of it.

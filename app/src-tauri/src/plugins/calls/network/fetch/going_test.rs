@@ -1,20 +1,17 @@
 use std::cell::RefCell;
 
 use serde_json::json;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::record::Installed;
 
 use super::super::tests::{asked, holding};
 use super::*;
 use crate::plugins::asking::letting::{NO, allowed};
 use crate::plugins::asking::sends::{Answered, Door, Heard};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::door::pass::testing::pass;
 use crate::plugins::kept::who::Who;
 
 const AT: &str = "https://api.example.com/v1?q=hola";
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn more(record: &Installed, args: &Value, after: &str, paths: &Paths) -> Result<Fetched, Fault> {
     super::more(&pass(record, "network.fetch"), args, after, paths)
 }
@@ -45,11 +42,8 @@ fn said(status: u16) -> Fetched {
         status,
         headers: BTreeMap::new(),
         body: cut(String::new()),
-        #[cfg(tisty_flag = "plugin_api_next")]
         content: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         next: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         veiled: 0,
     }
 }
@@ -271,7 +265,6 @@ fn what_goes_on_is_what_a_browser_would_send() {
     assert_eq!(next.body, Some(Load::text("hola")));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod to_a_site_the_person_gave {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
@@ -647,7 +640,6 @@ mod to_a_site_the_person_gave {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod asking_for_what_follows {
     use super::*;
 
@@ -681,7 +673,6 @@ mod asking_for_what_follows {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod with_an_account {
     use std::net::TcpListener;
 
@@ -893,7 +884,6 @@ mod with_an_account {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod with_a_secret {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;

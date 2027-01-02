@@ -2,16 +2,12 @@ use std::path::Path;
 
 use jiff::civil::Date;
 use serde_json::Value;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::sharing::secrets_out::all_cut;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::tasks::references::{lets_out, repo_out};
 use tisty_core::api::tasks::task_docs;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::model::RefKind;
 use tisty_core::{State, Status, Task};
 use tisty_plugin::calls::docs::cut;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::tasks::TaskReference;
 use tisty_plugin::calls::tasks::{
     ListCard, Owner, StepCard, TaskCard, TaskRead, TaskStatus, TasksGet, TasksList,
@@ -20,13 +16,10 @@ use tisty_plugin::calls::{Fault, Listed, Refused, read};
 
 use crate::plugins::Pass;
 use crate::plugins::asking::words::{Words, read_whole};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::cards::rings;
 use crate::plugins::kept::cards::{priority, when};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::found::listed;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::selected_tasks::Wanted;
 
 pub fn task_card(state: &State, pass: &Pass, task: &Task) -> TaskCard {
@@ -58,13 +51,10 @@ pub fn task_card(state: &State, pass: &Pass, task: &Task) -> TaskCard {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 const DOC: &str = "tisty:doc/";
-#[cfg(tisty_flag = "plugin_api_next")]
 const TASK: &str = "tisty:task/";
 
 /// What points at something the plugin does not read is left out, and so is what lives on one computer.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn references(state: &State, pass: &Pass, task: &Task) -> Vec<TaskReference> {
     let seen = |id: &str| {
         doc_named(state, id).is_some_and(|kept| match state.of_a_task(kept) {
@@ -99,7 +89,6 @@ pub fn references(state: &State, pass: &Pass, task: &Task) -> Vec<TaskReference>
     told.collect()
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn told_of(one: &tisty_core::model::Reference, target: Option<String>) -> TaskReference {
     TaskReference {
         id: one.id.to_string(),
@@ -155,9 +144,7 @@ pub fn tasks_listed(
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Listed<TaskCard>, Fault> {
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
     let mut asked: TasksList = read(args)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let every = narrowed(&mut asked)?;
     let standing = standing(&asked)?;
     let zone = jiff::tz::TimeZone::system();
@@ -170,7 +157,6 @@ pub fn tasks_listed(
         .filter(|task| after.is_none_or(|at| task.id > at))
         .filter(|task| pass.reads_task(task) && standing.holds(task, &zone))
         .filter(|task| list.is_none_or(|asked| task.list == Some(asked)));
-    #[cfg(tisty_flag = "plugin_api_next")]
     let found = found.filter(|task| every.holds(state, &|up| pass.reads_task(up), task));
     Ok(listed(
         found,
@@ -180,7 +166,6 @@ pub fn tasks_listed(
 }
 
 /// What `every` asks of each task, with the status it may say put where the rest of the call looks for it.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn narrowed(asked: &mut TasksList) -> Result<Wanted, Fault> {
     let Some(every) = asked.every.0.take() else {
         return Ok(Wanted::default());
@@ -224,9 +209,7 @@ pub fn task_asked(
             })
             .collect(),
         page: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         reminders: rings(task),
-        #[cfg(tisty_flag = "plugin_api_next")]
         references: references(state, pass, task),
     };
     Ok((said, page))

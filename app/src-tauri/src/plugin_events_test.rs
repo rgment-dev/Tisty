@@ -307,7 +307,6 @@ fn as_many_changes_as_fit_are_named_and_one_more_names_none() {
     assert_eq!(told(&reader(), &naming(&ids), &none, &now), unsaid());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod watched {
     use tisty_core::event::DocAdd;
 
@@ -430,7 +429,6 @@ mod watched {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod named {
     use tisty_core::api::documents::policy::{self, Plugins, Policy};
     use tisty_core::event::{DocAdd, FolderAdd, Said};

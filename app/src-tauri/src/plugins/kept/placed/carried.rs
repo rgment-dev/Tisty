@@ -28,10 +28,6 @@ pub struct Used {
 /// Keeps each folder Agents worked in before as the place it would be had the person been asked, and says the names it
 /// kept. It asks nobody, so it is for what Tisty itself carries over, and no call of a plugin nor of the window leads
 /// here. Doing it again keeps only what could not be seen before.
-#[cfg_attr(
-    not(tisty_flag = "plugin_api_next"),
-    expect(dead_code, reason = "what carries over the folders of before calls it")
-)]
 pub fn keep_used(
     here: &Here<'_>,
     record: &Installed,

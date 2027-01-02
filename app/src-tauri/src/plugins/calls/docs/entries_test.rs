@@ -55,7 +55,6 @@ impl Room {
 
     fn ask(&self, by: &Installed, method: Method, args: Value) -> Result<Value, Refused> {
         let said = answer(&self.state, self.tmp.path(), by, method, &args)?;
-        #[cfg(tisty_flag = "plugin_api_next")]
         let said = crate::plugins::kept::promised::to(by.speaks_next(), method, said);
         Ok(said)
     }

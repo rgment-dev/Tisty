@@ -1,7 +1,6 @@
 use tisty_core::Op;
 use tisty_core::api::documents::policy::Policy;
 use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, Said, TaskAdd};
-use tisty_plugin::api::NEXT;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
@@ -166,7 +165,7 @@ fn a_document_is_lent_unless_its_policy_hides_it_from_plugins() {
         state.docs.get_mut(&page).unwrap().kinds = Some(Vec::new());
         for id in [idea, board, page] {
             assert_eq!(to(&state, &talker(), id), lent, "{plugins:?}");
-            assert_eq!(to(&state, &official(), id), lent || NEXT, "{plugins:?}");
+            assert!(to(&state, &official(), id), "{plugins:?}");
         }
         assert!(to(&state, &talker(), other), "{plugins:?}");
     }
@@ -179,7 +178,7 @@ fn the_diary_is_lent_unless_the_person_hides_it_from_plugins() {
     assert!(to(&state, &community(vec![]), book));
     ruled(&mut state, policy::DIARY, Plugins::Hidden);
     assert!(!to(&state, &talker(), book));
-    assert_eq!(to(&state, &official(), book), NEXT);
+    assert!(to(&state, &official(), book));
 }
 
 #[test]
@@ -213,8 +212,8 @@ fn a_read_narrowed_to_a_folder_changes_nothing_of_where_it_draws() {
 fn the_one_that_draws_the_diagrams_draws_them_everywhere_whoever_made_it() {
     for one in [community(vec![]), official()] {
         assert!(everywhere(&one, Some(&one.id)));
-        assert_eq!(everywhere(&one, Some("another")), NEXT);
-        assert_eq!(everywhere(&one, None), NEXT);
+        assert!(everywhere(&one, Some("another")));
+        assert!(everywhere(&one, None));
     }
 }
 
@@ -273,7 +272,6 @@ fn one_tisty_did_not_review_draws_the_diagrams_only_where_plugins_may_be() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn open_to_assistants(state: &mut State, kind: &str, agents: Agents) {
     let policy = Policy {
         agents: Some(agents),
@@ -282,7 +280,6 @@ fn open_to_assistants(state: &mut State, kind: &str, agents: Agents) {
     state.policies.kinds.insert(kind.to_owned(), policy);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn a_book(state: &mut State, born_open: bool) -> Ulid {
     doc(state, |d| {
         d.born_open = born_open;
@@ -293,7 +290,6 @@ fn a_book(state: &mut State, born_open: bool) -> Ulid {
     })
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn lent_to_any(state: &State, id: Ulid) -> bool {
     assert!(to(state, &community(vec![]), id) && to(state, &official(), id));
     let loose = plugin(
@@ -306,7 +302,6 @@ fn lent_to_any(state: &State, id: Ulid) -> bool {
     lent
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_diary_lends_its_blocks_to_any_plugin_only_while_it_is_open_to_assistants() {
     for born_open in [true, false] {
@@ -332,7 +327,6 @@ fn a_diary_lends_its_blocks_to_any_plugin_only_while_it_is_open_to_assistants() 
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_came_out_of_a_closed_diary_keeps_its_blocks_too() {
     let mut state = State::default();
@@ -345,7 +339,6 @@ fn what_came_out_of_a_closed_diary_keeps_its_blocks_too() {
     assert!(lent_to_any(&state, page));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn in_a_type_closed_to_assistants_no_language_opens_its_window_to_one_that_could_let_the_words_out()
 {
@@ -381,7 +374,7 @@ fn nobody_draws_in_what_is_closed_while_a_permission_could_let_the_words_out() {
     let kept_in = &KEEPS_THE_WORDS_IN[1..];
     for one in [community(all(kept_in)), official()] {
         assert!(everywhere(&one, Some(&one.id)));
-        assert_eq!(to(&state, &one, board), NEXT);
+        assert!(to(&state, &one, board));
         for id in every_permission().filter(|id| !KEEPS_THE_WORDS_IN.contains(id)) {
             let more: Vec<Grant> = all(&[id]);
             let mut given = one.clone();
@@ -410,19 +403,16 @@ fn what_needs_no_permission_lets_no_words_out() {
     let doors = tisty_plugin::family::doors().filter(|one| one.any.is_empty());
     free.extend(doors.map(|one| one.name));
     free.sort_unstable();
-    let looked_at: &[&str] = match NEXT {
-        true => &[
-            "history.compare",
-            "live.changed",
-            "live.drop",
-            "live.watch",
-            "permissions.ask",
-            "permissions.check",
-            "places.list",
-            "texts.draw",
-        ],
-        false => &["permissions.ask", "permissions.check"],
-    };
+    let looked_at: &[&str] = &[
+        "history.compare",
+        "live.changed",
+        "live.drop",
+        "live.watch",
+        "permissions.ask",
+        "permissions.check",
+        "places.list",
+        "texts.draw",
+    ];
     assert_eq!(free, looked_at);
 }
 
@@ -463,8 +453,7 @@ fn the_window_is_told_by_document_and_nothing_of_one_nobody_knows() {
     let told = lent(&state, &[talker(), official()], &files);
     assert_eq!(told.len(), 2);
     assert_eq!(told[&files[0]], ["charts", "diagrams"]);
-    assert_eq!(told[&files[1]].is_empty(), !NEXT);
-    assert!(!told[&files[1]].contains(&"charts".to_owned()));
+    assert_eq!(told[&files[1]], ["diagrams"]);
 }
 
 #[test]

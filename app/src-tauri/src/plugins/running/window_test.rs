@@ -317,7 +317,7 @@ fn over_ideas_hidden_from_plugins_only_the_one_that_draws_the_diagrams_opens_its
             ..chosen.clone()
         };
         let own = opens(&next, (Some("kanban"), "kanban:own"));
-        assert_eq!(own.is_ok(), tisty_plugin::api::NEXT);
+        assert!(own.is_ok());
         assert!(may_change(root.path(), &state, file, &chosen, drawn, false).is_ok());
     }
     apply(&mut state, Op::DocLock { id: idea });

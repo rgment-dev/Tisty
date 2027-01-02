@@ -256,7 +256,6 @@ fn the_folder_itself_and_one_outside_it_are_no_rows_of_it() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_plugin_made_for_the_first_minor_asks_for_no_documents_in_its_rows() {
     let stage = stage();
@@ -461,7 +460,6 @@ fn an_action_row_is_kept_and_read_back_and_only_one_the_manifest_declares() {
     assert_eq!(stage.rows(), rows);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod given {
     use tisty_core::Op;
     use tisty_core::event::DocAdd;

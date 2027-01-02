@@ -1,7 +1,6 @@
 use serde_json::Value;
 use tisty_core::api::tasks::sourced;
 use tisty_core::event::{LogAdd, StepAdd, TaskAdd};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::model::Tag;
 use tisty_core::{DeviceId, Op, State, TaskId};
 use tisty_plugin::bridge::Method;
@@ -12,9 +11,7 @@ use ulid::Ulid;
 use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::tasks::{Planned, let_in, list_for, spec, task_of};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::asking::tasks::{may_ring, rings};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::cards::priority_of;
 
 pub(crate) fn steps_of(
@@ -47,11 +44,8 @@ pub(crate) fn created(state: &State, pass: &Pass, args: &Value) -> Result<Planne
         day,
         deadline,
         source,
-        #[cfg(tisty_flag = "plugin_api_next")]
         priority,
-        #[cfg(tisty_flag = "plugin_api_next")]
         tags,
-        #[cfg(tisty_flag = "plugin_api_next")]
         reminders,
     } = tisty_plugin::calls::read(args)?;
     let list = list_for(state, pass, list.0)?;
@@ -59,9 +53,7 @@ pub(crate) fn created(state: &State, pass: &Pass, args: &Value) -> Result<Planne
         .0
         .map(|one| sourced::page(one.as_str()).ok_or_else(|| Fault::invalid("source")))
         .transpose()?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let reminders = rings(reminders.0.into_iter().flatten())?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     if !reminders.is_empty() {
         may_ring(pass)?;
     }
@@ -75,11 +67,8 @@ pub(crate) fn created(state: &State, pass: &Pass, args: &Value) -> Result<Planne
             // A plugin is no assistant: what it adds is for whoever uses it, as if they had written it down.
             for_person: true,
             source: from.clone(),
-            #[cfg(tisty_flag = "plugin_api_next")]
             priority: priority.0.map(priority_of),
-            #[cfg(tisty_flag = "plugin_api_next")]
             tags: worn(tags.0)?,
-            #[cfg(tisty_flag = "plugin_api_next")]
             reminders,
             ..TaskAdd::new(title.as_str(), state.next_task_order())
         },
@@ -91,7 +80,6 @@ pub(crate) fn created(state: &State, pass: &Pass, args: &Value) -> Result<Planne
     })
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn worn<const N: usize>(
     said: Option<impl IntoIterator<Item = Line<N>>>,
 ) -> Result<Vec<Tag>, Fault> {

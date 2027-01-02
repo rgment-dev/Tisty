@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use tisty_core::event::{Layer, Written};
 use tisty_core::model::{DocId, FolderId, Kept, ListId};
 use tisty_core::{State, TaskId};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::bridge::Method;
 use tisty_plugin::bridge::{PRIVATE, Target, holds, reaches};
 use tisty_plugin::calls::Partly;
@@ -15,7 +14,6 @@ use tisty_plugin::record::Installed;
 use crate::Session;
 use crate::plugin_bridge::Fault;
 use crate::plugins::door::folders::folder_reached;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::door::pass::let_in;
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::door::reach::page_reached;
@@ -23,7 +21,6 @@ use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
 use crate::to_window::{Saved, ToWindow};
 
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::calls::docs::cards::folders;
 
 const READS: &str = "tasks.read";
@@ -293,7 +290,6 @@ fn put_away_with(
 }
 
 // What a task says of itself reaches its pages, and what is put away with it: they are reached and stand as it does.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn pages_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
     let reads = [READS_DOCS, PRIVATE].iter().any(|one| holds(record, one));
     if !reads || (written.tasks.is_empty() && !written.unnamed) {
@@ -314,7 +310,6 @@ fn pages_touched(record: &Installed, written: &Written, was: &State, now: &State
 }
 
 // A folder may be named to who reads only what stands in it, and that alone does not reach the folder.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn folders_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
     let Ok(pass) = let_in(record.clone(), Method::DocsListFolders) else {
         return false;
@@ -324,7 +319,6 @@ fn folders_touched(record: &Installed, written: &Written, was: &State, now: &Sta
 }
 
 // Of a list written on, only who reaches it hears.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn lists_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
     let seen = |state: &State| -> Vec<_> {
         let within = |id: &ListId| {
@@ -337,7 +331,6 @@ fn lists_touched(record: &Installed, written: &Written, was: &State, now: &State
     written.unnamed && (written.unread || seen(was) != seen(now))
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn types_judged((was, now): (&State, &State)) -> bool {
     let of = |state: &State| (state.policies.told_by_doc_policy, state.diary_open);
     was.policies.kinds != now.policies.kinds || of(was) != of(now)
@@ -345,7 +338,6 @@ pub(crate) fn types_judged((was, now): (&State, &State)) -> bool {
 
 /// The layers of a save that a plugin can tell from how all was, by its reach before or after it. None says that
 /// nothing it reaches moved, and that alone would tell when the person writes.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn touched(
     record: &Installed,
     written: &Written,

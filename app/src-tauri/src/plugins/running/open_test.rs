@@ -143,7 +143,6 @@ fn the_window_is_told_which_page_may_sleep_and_nothing_of_the_rest() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn the_window_is_told_which_plugin_asks_for_the_next_api_and_nothing_of_the_rest() {
     let tmp = tempfile::tempdir().unwrap();
@@ -887,7 +886,6 @@ fn a_record_with_low_provenance_loses_the_block_on_opening() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_tisty_did_not_review_draws_it_only_once_the_person_says_so() {
     let tmp = tempfile::tempdir().unwrap();

@@ -47,7 +47,6 @@ pub(super) struct Judging<'a> {
     pub(super) pass: &'a Pass,
     pub(super) opens: &'static str,
     pub(super) stopped: &'a dyn Fn() -> bool,
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(super) shown: bool,
 }
 
@@ -69,7 +68,6 @@ impl Judging<'_> {
             .filter(|kept| self.pass.doc_within(&now.state, kept, self.opens))
             .ok_or(Refused::Missing)?;
         let opened = opens_to_change(now, &|| self.lets(), kept)?;
-        #[cfg(tisty_flag = "plugin_api_next")]
         let opened = match (opened, self.shown) {
             (Opened::ForAgents, true) => Opened::Shown,
             (opened, _) => opened,
@@ -161,7 +159,6 @@ impl By<'_> {
         let said = DocWritten {
             id: file.to_owned(),
             print: self.pass.prints(now, file).told(whole),
-            #[cfg(tisty_flag = "plugin_api_next")]
             entry: None,
         };
         Ok(Written {

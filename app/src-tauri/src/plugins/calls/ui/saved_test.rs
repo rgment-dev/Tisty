@@ -253,7 +253,6 @@ fn a_refused_second_dialog_leaves_the_first_one_holding_the_place() {
     drop(first);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod made {
     use base64::Engine;
 
@@ -352,7 +351,6 @@ mod made {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_table_is_written_only_as_a_workbook_and_says_where_it_is_wrong() {
     let made = |said: &str| Made::Table(said.to_owned());

@@ -55,7 +55,6 @@ pub(crate) fn spec(day: Day) -> DateSpec {
 }
 
 /// Each once and in order. One with no hour would ring at midnight, which nobody means.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn rings(all: impl Iterator<Item = Day>) -> Result<Vec<DateSpec>, Fault> {
     let all = all.map(|at| match at {
         Day::At(_) => Ok(spec(at)),
@@ -68,7 +67,6 @@ pub(crate) fn rings(all: impl Iterator<Item = Day>) -> Result<Vec<DateSpec>, Fau
 }
 
 /// What it leaves to ring shows as a notice of the system, so it asks for the same yes as one of its own.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn may_ring(pass: &Pass) -> Result<(), Refused> {
     pass.needs(tisty_plugin::calls::tending::RINGS)
 }
