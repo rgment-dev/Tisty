@@ -1919,6 +1919,7 @@
         "language": "Language it is written in, or `null` if it does not say.",
         "createdAt": "When it was made, or `null` if not known.",
         "changedAt": "When it was last written, or `null` if not known.",
+        "by": "Who wrote the text it has now. It is `null` if unknown. If the person approved a proposal, it is whoever proposed it. Another plugin comes without its name: `name` is `null`.",
         "locked": "Whether it is locked, by itself or by what holds it.",
         "archived": "Whether it is archived, by itself or by what holds it.",
         "flagged": "Whether an assistant left a mark on it that waits for the person.",

@@ -276,6 +276,26 @@ fn a_note_that_reads_the_same_body_again_does_not_take_it_from_whoever_wrote_it(
 }
 
 #[test]
+fn a_document_somebody_else_sent_is_of_nobody_here_until_its_words_change() {
+    use crate::event::Worded;
+    let mut state = with_an_agent();
+    let id = Ulid::generate();
+    let d = crate::event::DocAdd {
+        file: "dev_here-0001".into(),
+        order: "a0".into(),
+        guest: true,
+        said: Some(crate::event::Said::of("# De Ana\n")),
+        ..Default::default()
+    };
+    state.apply(&through(1, "dev_here", None, Op::DocAdd { id, d }));
+    assert_eq!(state.docs[&id].worded, Some(Worded::Outside));
+
+    let d = crate::event::Said::of("# De Ana\n\nmine\n");
+    state.apply(&through(2, "dev_here", None, Op::DocSaid { id, d }));
+    assert_eq!(state.docs[&id].worded, None);
+}
+
+#[test]
 fn a_document_keeps_whose_words_were_taken_until_somebody_writes_over_them() {
     use crate::event::{Way, Whence, Worded};
     let mut state = with_an_agent();

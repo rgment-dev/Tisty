@@ -33,12 +33,7 @@ fn told(worded: Option<Worded>, by: &str, via: Option<&str>) -> serde_json::Valu
 }
 
 fn penned(by: &str, via: Option<&str>) -> Option<Worded> {
-    Some(Worded::By(
-        Whence::by(Way::Approved)
-            .penned(&named(by), via)
-            .penned
-            .unwrap(),
-    ))
+    Whence::by(Way::Approved).penned(&named(by), via).worded
 }
 
 #[test]

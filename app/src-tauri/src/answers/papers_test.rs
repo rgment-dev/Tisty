@@ -562,6 +562,34 @@ fn a_book_that_takes_the_new_heading_of_a_page_an_agent_told_is_marked_too() {
     }
 }
 
+#[test]
+fn a_book_stays_of_whoever_wrote_it_when_a_page_takes_its_heading_from_elsewhere() {
+    use tisty_core::event::{DeviceId, Way, Whence};
+    let taken = [
+        Whence::by(Way::Approved).penned(&DeviceId("dev_robot".into()), None),
+        Whence::by(Way::Mirror("01MB1".into())),
+    ];
+    for from in taken {
+        let (_tmp, mut session) = session();
+        let (book_id, book) = filed_under(&mut session, "# Book\n\nintro\n", None);
+        let (_, page) = filed_under(&mut session, "# Old name\n\ntext\n", Some(book_id));
+        let whole = format!("# Book\n\n![Old name](tisty:doc/{page})\n");
+        let root = session.paths.docs();
+        tisty_core::docs::write(&root, &book, &whole).unwrap();
+        session.retell_by_plugin(&book, &whole, "plugin:scribe".into());
+        let wrote = session.state.docs[&book_id].whose();
+
+        session.words_from(from.clone(), |now| {
+            let up = book_of(now, &page, "New name");
+            named_anew(now, &root, up, &page, "New name");
+        });
+
+        let body = tisty_core::docs::read(&root, &book).unwrap();
+        assert!(body.contains("![New name]"), "{body}");
+        assert_eq!(session.state.docs[&book_id].whose(), wrote, "{from:?}");
+    }
+}
+
 fn quick_enough() -> Duration {
     tisty_core::docs::LOCK_WAIT / 4
 }

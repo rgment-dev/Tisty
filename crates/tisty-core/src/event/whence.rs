@@ -44,7 +44,8 @@ pub struct Whence {
     pub way: Option<Way>,
     /// Written by a plugin that converses with an agent, so the words may be the agent's.
     pub talks: bool,
-    pub penned: Option<Penned>,
+    /// Whose the words are, where the way they came does not say it.
+    pub worded: Option<Worded>,
 }
 
 /// Which of the words being written were an agent's before Tisty took them there, whoever's hand does it now.
@@ -87,7 +88,7 @@ struct Told {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     talks: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    penned: Option<Penned>,
+    worded: Option<Worded>,
 }
 
 const TYPED: &str = "typed";
@@ -105,16 +106,22 @@ impl Whence {
 
     /// Taken by the person just as `by` wrote them.
     pub fn penned(mut self, by: &DeviceId, via: Option<&str>) -> Self {
-        self.penned = Some(Penned {
+        self.worded = Some(Worded::By(Penned {
             by: by.clone(),
             via: via.map(str::to_owned),
-        });
+        }));
+        self
+    }
+
+    /// Taken as a file outside Tisty said them.
+    pub fn outside(mut self) -> Self {
+        self.worded = Some(Worded::Outside);
         self
     }
 
     pub(crate) fn worded(&self) -> Option<Worded> {
-        match (&self.penned, &self.way) {
-            (Some(penned), _) => Some(Worded::By(penned.clone())),
+        match (&self.worded, &self.way) {
+            (Some(worded), _) => Some(worded.clone()),
             (None, Some(Way::Mirror(_))) => Some(Worded::Outside),
             _ => None,
         }
@@ -139,7 +146,7 @@ impl From<Whence> for Told {
             from,
             of,
             talks: said.talks,
-            penned: said.penned,
+            worded: said.worded,
         }
     }
 }
@@ -159,10 +166,10 @@ impl From<Value> for Whence {
         let talks = said
             .get("talks")
             .is_some_and(|talks| *talks != Value::Bool(false));
-        let penned = said
-            .get("penned")
-            .and_then(|one| Penned::deserialize(one).ok());
-        Self { way, talks, penned }
+        let worded = said
+            .get("worded")
+            .and_then(|one| Worded::deserialize(one).ok());
+        Self { way, talks, worded }
     }
 }
 

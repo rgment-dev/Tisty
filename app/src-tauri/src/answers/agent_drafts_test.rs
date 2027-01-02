@@ -124,8 +124,7 @@ fn ledger(room: &Room) -> Ledger {
 }
 
 fn penned_by(one: &DeviceId) -> Option<tisty_core::event::Worded> {
-    let penned = Whence::by(Way::Approved).penned(one, None).penned?;
-    Some(tisty_core::event::Worded::By(penned))
+    Whence::by(Way::Approved).penned(one, None).worded
 }
 
 fn nothing_made(room: &Room, before: usize) {

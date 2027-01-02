@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
 
+use crate::event::{Penned, Worded};
+
 pub type FolderId = Ulid;
 pub type DocId = Ulid;
 
@@ -183,7 +185,7 @@ pub struct Kept {
     pub wrote_via: Option<String>,
     /// Whose words it says, when they are not of whoever wrote them here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub worded: Option<crate::event::Worded>,
+    pub worded: Option<Worded>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -281,6 +283,17 @@ pub struct Kept {
 }
 
 impl Kept {
+    /// Whose words it says, whoever put them here.
+    pub fn whose(&self) -> Option<Worded> {
+        let wrote = || {
+            Some(Worded::By(Penned {
+                by: self.wrote_by.clone()?,
+                via: self.wrote_via.clone(),
+            }))
+        };
+        self.worded.clone().or_else(wrote)
+    }
+
     /// Whether whoever approved these words did not know of computers. Only an agent's page is ever said to be approved
     /// knowing, so of any other this tells nothing.
     pub(crate) fn agreed_unaware(&self, body: &str) -> bool {

@@ -201,6 +201,10 @@ fn the_words_a_take_covers_stay_in_the_history_of_the_document() {
     let looked = room.resolve(&who, &takes(A));
     room.write(&who, &ticket(looked)).unwrap();
 
+    let now = std::sync::Arc::clone(&crate::held(&room.session).state);
+    let taken = now.docs.values().find(|one| one.file == doc.file).unwrap();
+    let whose = taken.whose();
+    assert_eq!(whose, Some(tisty_core::event::Worded::Outside));
     let data = crate::held(&room.session).paths.data().to_path_buf();
     let kept: Vec<String> = tisty_core::history::versions(&data, &doc.file)
         .iter()

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::event::{DeviceId, Event, Op, Whence, Worded};
+use crate::event::{DeviceId, Event, Op, Worded};
 use crate::model::DocId;
 
 use super::{Version, Wrote, cuts, versions};
@@ -62,7 +62,7 @@ pub fn logged(events: &[Event], id: DocId) -> Vec<Logged> {
             wrote: event.timestamp,
             via: event.via.clone(),
             device: event.device.clone(),
-            worded: event.whence.as_ref().and_then(Whence::worded),
+            worded: event.worded(),
             signed: said.by.clone(),
             bytes: said.bytes,
             replaced: None,

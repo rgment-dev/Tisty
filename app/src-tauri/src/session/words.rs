@@ -1,4 +1,5 @@
 use tisty_core::event::{Telling, Way, Whence};
+use tisty_core::model::Kept;
 
 use super::Session;
 use tisty_core::api::documents::docs;
@@ -9,13 +10,17 @@ impl Session {
     /// way, to a write that finds words nobody told of.
     pub fn words_from<T>(&mut self, whence: Whence, run: impl FnOnce(&mut Self) -> T) -> T {
         let was = self.store.whence().cloned();
-        let said = match was.clone() {
+        let said = match was {
             Some(first) if first.way != Some(Way::Typed) || whence.way.is_some() => {
                 first.talking(whence.talks)
             }
             first => whence.talking(first.is_some_and(|one| one.talks)),
         };
-        self.store.words_from(Some(said));
+        self.writing_from(said, run)
+    }
+
+    fn writing_from<T>(&mut self, said: Whence, run: impl FnOnce(&mut Self) -> T) -> T {
+        let was = self.store.words_from(Some(said));
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self)));
         self.store.words_from(was);
         done.unwrap_or_else(|broke| std::panic::resume_unwind(broke))
@@ -44,6 +49,23 @@ impl Session {
     ) -> bool {
         self.words_from(self.typed_over(file, Some(over)), |now| {
             now.retell(file, body, hand)
+        })
+    }
+
+    /// A document where Tisty wrote the new name of a page: its words stay of whoever wrote them, not of who named it.
+    pub(crate) fn relabelled(
+        &mut self,
+        file: &str,
+        body: &str,
+        hand: Option<String>,
+        over: &str,
+    ) -> bool {
+        let mut all = self.state.docs.values();
+        let whose = all.find(|one| one.file == file).and_then(Kept::whose);
+        self.words_from(self.typed_over(file, Some(over)), |now| {
+            let mut said = now.store.whence().cloned().unwrap_or_default();
+            said.worded = whose;
+            now.writing_from(said, |now| now.retell(file, body, hand))
         })
     }
 

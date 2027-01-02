@@ -20,6 +20,7 @@ export const card = (said: Partial<DocListed> = {}): DocListed => ({
   language: null,
   createdAt: null,
   changedAt: null,
+  by: null,
   locked: false,
   archived: false,
   flagged: false,

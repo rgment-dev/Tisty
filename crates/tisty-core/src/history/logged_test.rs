@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::super::{Writer, empty};
 use super::*;
-use crate::event::{DocAdd, Said, Way};
+use crate::event::{DocAdd, Said, Way, Whence};
 
 const DOC: &str = "mac0-0001";
 const HERE: &str = "here";
