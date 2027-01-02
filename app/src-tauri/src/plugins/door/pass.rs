@@ -538,6 +538,11 @@ impl Pass {
             return approved.stands(&self.record, self.method)
                 && approved.is_open_as(&self.record.id, |now| self.still_yes(now));
         }
+        self.keeps_its_yeses(approved)
+    }
+
+    /// Whether nothing it leaned on was taken back, whatever was given meanwhile.
+    pub(crate) fn keeps_its_yeses(&self, approved: &Approved) -> bool {
         approved.is_open_as(&self.record.id, |now| {
             *now == self.record
                 || (now.print == self.record.print

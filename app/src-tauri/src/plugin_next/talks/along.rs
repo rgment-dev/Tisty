@@ -39,7 +39,7 @@ impl<'a> Along<'a> {
     }
 
     pub fn ended(&self) -> bool {
-        let fell = |one: &Pass| !one.stands(self.approved);
+        let fell = |one: &Pass| !one.keeps_its_yeses(self.approved);
         (self.stopped)() || self.read.borrow().iter().any(fell)
     }
 
@@ -56,7 +56,7 @@ impl<'a> Along<'a> {
             _ => return Err(Refused::Absent.into()),
         };
         let pass = self.pass.also(method)?;
-        let ended = || self.ended() || !pass.stands(self.approved);
+        let ended = || self.ended() || !pass.keeps_its_yeses(self.approved);
         let read = crate::plugin_bridge::called(self.session, &pass, method, &args, &ended)?;
         self.read.borrow_mut().push(pass);
         Ok(Beside::Text(read.to_string()))

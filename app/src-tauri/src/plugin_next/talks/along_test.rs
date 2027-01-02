@@ -9,6 +9,7 @@ use crate::held;
 use crate::plugins::door::pass::let_in;
 
 const DOCS: &str = "docs.read";
+const PRIVATE: &str = "docs.private";
 const TASKS: &str = "tasks.read";
 const SEND: &str = "talks.send";
 
@@ -61,6 +62,8 @@ fn what_goes_along_ends_with_the_leave_that_let_it_be_read_and_with_no_other() {
     assert!(!along.ended());
 
     approved.open(holding(&[SEND, DOCS]));
+    assert!(!along.ended());
+    approved.open(holding(&[SEND, DOCS, TASKS, PRIVATE]));
     assert!(!along.ended());
     approved.open(holding(&[SEND, TASKS]));
     assert!(along.ended());
