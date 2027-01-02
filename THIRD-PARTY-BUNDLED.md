@@ -107,7 +107,7 @@ written once with the crates that carry it.
 | `style-mod` | 4.1.5 | MIT |
 | `w3c-keyname` | 2.2.8 | MIT |
 
-## In the core (382 crates)
+## In the core (383 crates)
 
 | Crate | Version | Licence |
 | --- | --- | --- |
@@ -458,6 +458,7 @@ written once with the crates that carry it.
 | `winapi` | 0.3.9 | MIT/Apache-2.0 |
 | `winapi-util` | 0.1.11 | Unlicense OR MIT |
 | `window-vibrancy` | 0.8.1 | Apache-2.0 OR MIT |
+| `window-vibrancy` | 0.9.0 | Apache-2.0 OR MIT |
 | `windows` | 0.62.2 | MIT OR Apache-2.0 |
 | `windows_x86_64_msvc` | 0.52.6 | MIT OR Apache-2.0 |
 | `windows-collections` | 0.3.2 | MIT OR Apache-2.0 |
