@@ -47,7 +47,8 @@ async function askedToKeep(
   };
   if (!(await waiting(askPerson(question, keep, signal)))) {
     if (!signal?.aborted) {
-      saidNo(plugin, sheet.print, changed);
+      // One they paused may be offered again: a no to it only leaves it as they had it.
+      saidNo(plugin, sheet.print, changed || sheet.resumes);
       hand.refused();
     }
     if (changed) throw new BridgeRefusal("changed");

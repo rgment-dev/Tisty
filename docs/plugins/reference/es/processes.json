@@ -6,6 +6,7 @@
       "notes": [
         "La persona lee cada script completo, con dónde trabaja y qué responde. Se aprueban todos o ninguno.",
         "Si cambia algo de eso, se le vuelve a preguntar, y el script aprobado sigue funcionando mientras tanto. Lo que ya está aprobado no se pregunta otra vez.",
+        "Uno que la persona puso en pausa se pregunta aunque no haya cambiado nada: la pregunta dice que está en pausa, y solo su sí lo reanuda. Con un no sigue en pausa, y la respuesta es `declined`.",
         "La respuesta da las líneas que llaman a cada script. Cualquier programa del equipo puede usarlas.",
         "Las líneas siguen funcionando con el plugin apagado, salvo que la persona las detenga también. Sin el permiso, o con el plugin eliminado, una línea no hace nada y termina bien.",
         "Requiere un clic o una tecla justo antes. Un lugar dentro de una distribución de WSL requiere además `platform.wsl`, y `from` requiere lo que `files.read` pide para ese archivo."

@@ -16,7 +16,7 @@ import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
 import { SCRIPTS_KEEP, scripts } from "../plugins/calls/scripts/scripts";
 import { handOf } from "../plugins/kept/gesture";
-import { forgetNoes } from "../plugins/kept/noes";
+import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 import { plainToSee } from "../ui/unseen";
@@ -66,6 +66,7 @@ const sheet = (over: Partial<ScriptsSheet> = {}): ScriptsSheet => ({
   print: "print-1",
   scripts: [script()],
   whole: false,
+  resumes: false,
   items: [],
   ...over,
 });
@@ -289,6 +290,27 @@ describe("scripts a plugin asks the person to approve", () => {
     expect(yes).not.toHaveBeenCalled();
     expect(await keep()).toEqual({ answer: "declined", items: [] });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("ask again after a no when all they would do is resume, up to three noes in a row", async () => {
+    const scripts = [script({ again: true, paused: true })];
+    render(<PluginAsking />);
+    const turnsDown = async () => {
+      const asked = keep();
+      await settle();
+      await userEvent.click(button("pluginScriptsNo"));
+      expect(await asked).toEqual({ answer: "declined", items: [] });
+    };
+    call.mockResolvedValue(sheet({ scripts, resumes: true }));
+    for (let noes = 0; noes < NOES_IN_A_ROW; noes++) await turnsDown();
+    expect(await keep()).toEqual({ answer: "declined", items: [] });
+
+    forgetNoes();
+    call.mockResolvedValue(sheet({ scripts: [...scripts, script({ name: "new.sh" })] }));
+    await turnsDown();
+    expect(await keep()).toEqual({ answer: "declined", items: [] });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(yes).not.toHaveBeenCalled();
   });
 
   it("say the folder they work in, and where it leads when it is a link", async () => {

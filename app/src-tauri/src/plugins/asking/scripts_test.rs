@@ -448,6 +448,8 @@ fn a_new_script_of_python_that_names_another_encoding_is_refused_and_one_approve
     approved_before(home, "s.py", latin);
 
     assert!(asked(latin).unwrap().1.whole);
+    pause(home, (ID, "s.py"), true).unwrap();
+    assert!(asked(latin).unwrap().1.whole);
 }
 
 // As a Tisty that still took any script kept the yes to this one.
@@ -508,6 +510,63 @@ fn one_the_person_paused_says_so_when_it_is_asked_for_again_even_after_its_plugi
     agrees(home, &question).unwrap();
     assert_eq!(seen(home, ID).remove(0).state, ScriptState::Ready);
     assert!(!asks(home, one("exit 1")).1.scripts[0].paused);
+}
+
+#[test]
+fn one_the_person_paused_is_asked_for_with_the_same_words_and_only_their_yes_resumes_it() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let (name, other) = (named("s"), named("t"));
+    let one = |name: &str| json!({ "name": name, "script": "exit 0" });
+    let both = || json!({ "scripts": [one(&name), one(&other)] });
+    let (question, _) = asks(home, both());
+    agrees(home, &question).unwrap();
+    assert!(asks(home, both()).1.whole);
+
+    pause(home, (ID, &name), true).unwrap();
+    let (question, sheet) = asks(home, both());
+    assert!(!sheet.whole && sheet.resumes && sheet.items.is_empty());
+    let told: Vec<_> = sheet
+        .scripts
+        .iter()
+        .map(|one| (&one.name, one.paused))
+        .collect();
+    assert_eq!(
+        told,
+        [(&name, true)],
+        "nothing is asked of the one that runs"
+    );
+    assert!(scripts::was_paused(home, ID, &name), "asking lifts nothing");
+    let other_words = json!({ "name": name, "script": "exit 1" });
+    for more in [
+        json!({ "name": named("new"), "script": "exit 0" }),
+        other_words,
+    ] {
+        let beside = json!({ "scripts": [one(&other), more] });
+        assert!(!asks(home, beside).1.resumes);
+    }
+    let mixed = json!({ "scripts": [one(&name), { "name": named("new"), "script": "exit 0" }] });
+    assert!(!asks(home, mixed).1.resumes);
+
+    let items = agrees(home, &question).unwrap();
+    assert_eq!(items.len(), 2);
+    assert!(!scripts::was_paused(home, ID, &name));
+    assert!(asks(home, both()).1.whole);
+}
+
+#[test]
+fn one_a_switch_stopped_is_still_approved_and_nothing_is_asked() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("s");
+    let one = || json!({ "scripts": [{ "name": name, "script": "exit 0" }] });
+    let (question, _) = asks(home, one());
+    agrees(home, &question).unwrap();
+    scripts::off_all(home, ID, true).unwrap();
+    let (_, sheet) = asks(home, one());
+    assert!(sheet.whole && sheet.scripts.is_empty());
 }
 
 #[test]
