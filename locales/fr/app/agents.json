@@ -140,6 +140,7 @@
   "agentHookUnseenTry": "Pas essayé : ce script a des sauts de ligne invisibles, ou un autre encodage. Enregistre-le avec des sauts normaux et en UTF-8.",
   "agentHookNoAgent": "Les agents de ce hook n'ont pas ce moment. Change les agents auxquels il est destiné ou le moment où il s'exécute.",
   "agentHookNotFound": "Tisty ne trouve sur cet ordinateur aucun agent de ce hook. Il cherche dans le PATH : {{name}}. Installes-en un, redémarre Tisty, puis enregistre-le à nouveau.",
+  "agentHookRunsAlready": "Une autre ligne de {{name}} l'exécute déjà.",
   "agentHookNoMachine": "Cet ordinateur ne sait pas se nommer, il ne peut donc pas garder un oui à lui",
   "agentNoConsent": "Cet ordinateur n'a pas autorisé Tisty à lire ou écrire les fichiers des agents",
   "agentOff": "La synchronisation est en pause pour cet agent",

@@ -7,7 +7,7 @@ use super::user_hooks::{
     HookLook, Opened, agents_left, hook_of, ledger_at, looked_at, looked_over, none_here,
 };
 use super::user_hooks::{
-    distro_state, opened, place_of, running, state_of, unregistered, yes_kept,
+    distro_state, opened, place_of, running, runs_already, state_of, unregistered, yes_kept,
 };
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::{self, AgentHook};
@@ -163,6 +163,7 @@ fn laid(
         return Err(Refusal::of("agentHookNameTaken"));
     }
     let place = place_of(at, distro).map_err(super::wired::stuck)?;
+    runs_already(session, file, open, distro, &place)?;
     let hook = hook_of(&open.card, &open.trigger, wsl.as_deref());
     let rows = user_hooks::foreseen(&place, &hook, &open.trigger.agents);
     if !user_hooks::taken(&rows) {

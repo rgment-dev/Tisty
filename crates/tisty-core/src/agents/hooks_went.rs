@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::hook_script::{OWNER, script_of};
 use super::{HookYes, Ledger, Refused, not_yet};
 use crate::event::Thing;
-use crate::scripts::{self, Kept, Runner};
+use crate::scripts::{self, Approval, Kept, Runner};
 
 const NAMED: &str = "hooks-went.json";
 
@@ -24,6 +24,8 @@ enum Back {
     Moving,
     /// Out of it while it does not run.
     Left,
+    /// Out of it for good, as another entry of its assistants runs its script in place of the one it had.
+    Replaced,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +33,9 @@ enum Back {
 struct Over {
     yes: HookYes,
     back: Back,
+    /// The scripts that took its place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    by: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +66,8 @@ pub struct Ground<'a> {
     /// Takes one out of the files that call it and of the old book, whether all of them let go. None while Tisty writes in
     /// no file of an assistant.
     pub out: Option<&'a dyn Fn(&HookYes) -> bool>,
+    /// The scripts other entries run now in place of the ones of a hook, by its document. None while one of those is left.
+    pub took: &'a dyn Fn(&str, &HookYes) -> Vec<String>,
 }
 
 impl HooksWent {
@@ -151,7 +158,7 @@ impl HooksWent {
             }
             Kept::Absent | Kept::Here(_) | Kept::Unread => return None,
         }
-        self.marks(on.data, file, yes, Back::Stands)
+        self.marks(on.data, file, &Over::of(yes), Back::Stands)
     }
 
     /// Whether that document went over.
@@ -161,9 +168,15 @@ impl HooksWent {
 
     /// Whether a new yes in the old book to that document, by that name, would lift a pause of the person.
     pub fn is_paused(&self, home: &Path, file: &str, name: &str) -> bool {
-        let its = self.hooks.get(file).map(|one| one.yes.name.as_str());
-        let mut touched = its.into_iter().chain([name]);
+        let its = self.scripts_of(file);
+        let mut touched = its.iter().map(String::as_str).chain([name]);
         touched.any(|name| scripts::was_paused(home, OWNER, name))
+    }
+
+    /// The scripts that go by what the person says of that document in the old book.
+    pub fn scripts_of(&self, file: &str) -> Vec<String> {
+        let over = self.hooks.get(file);
+        over.map_or_else(Vec::new, |one| one.scripts().cloned().collect())
     }
 
     /// Ends the pause of a hook the person just registered in the old book: of one whose script Agents dropped, and of one
@@ -176,17 +189,32 @@ impl HooksWent {
             return;
         };
         let over = went.hooks.get(file).cloned();
-        if let Some(over) = over.filter(|one| scripts::was_paused(home, OWNER, &one.yes.name)) {
-            let _ = went.marks(data, file, &over.yes, Back::Left);
+        let paused =
+            |one: &Over| (one.scripts()).any(|name| scripts::was_paused(home, OWNER, name));
+        if let Some(over) = over.filter(paused) {
+            let _ = went.marks(data, file, &over, Back::Left);
         }
     }
 
     /// Has the old book say of each what the person says of its script now, for an earlier Tisty to go by. One that cannot
     /// be settled stays as it was until the next time.
     pub fn agree(&mut self, on: &Ground<'_>) {
+        self.notices(on);
         let files: Vec<String> = self.hooks.keys().cloned().collect();
         for file in files {
             let _ = self.settle(on, &file);
+        }
+    }
+
+    // Of one that never went over the old book would go on saying what no entry does.
+    fn notices(&mut self, on: &Ground<'_>) {
+        let Some(ledger) = Ledger::whole(on.data, on.here).filter(|one| !not_yet(one)) else {
+            return;
+        };
+        for (file, yes) in ledger.hooks() {
+            if !self.has(file) && !(on.took)(file, yes).is_empty() {
+                let _ = self.marks(on.data, file, &Over::of(yes), Back::Moving);
+            }
         }
     }
 
@@ -197,52 +225,100 @@ impl HooksWent {
             return;
         }
         let all = self.hooks.iter().filter(|(file, _)| gone(file));
-        let all: Vec<(String, String)> = all
-            .map(|(file, one)| (file.clone(), one.yes.name.clone()))
-            .collect();
-        for (file, name) in all {
-            if scripts::forget(on.home, OWNER, &name).is_ok() {
+        let all: Vec<(String, Over)> = all.map(|(file, one)| (file.clone(), one.clone())).collect();
+        for (file, over) in all {
+            let took = (on.took)(&file, &over.yes);
+            if all_go(over.scripts().chain(&took), on, scripts::forget) {
                 let _ = self.settle(on, &file);
             }
         }
     }
 
     fn settle(&mut self, on: &Ground<'_>, file: &str) -> Option<()> {
-        let over = self.hooks.get(file)?.clone();
-        let yes = &over.yes;
+        let mut over = self.hooks.get(file)?.clone();
         if !Ledger::is_kept(on.data) {
             // Put aside or gone whole, which says nothing of this one.
-            return self.marks(on.data, file, yes, Back::Left);
+            let back = match over.back {
+                Back::Replaced => Back::Replaced,
+                _ => Back::Left,
+            };
+            return self.marks(on.data, file, &over, back);
         }
         let ledger = Ledger::whole(on.data, on.here)?;
         if over.was_answered_since(&ledger, file) {
-            scripts::forget(on.home, OWNER, &yes.name).ok()?;
-            return self.drops(on.data, file);
+            return match all_go(over.scripts(), on, scripts::forget) {
+                true => self.drops(on.data, file),
+                false => None,
+            };
         }
-        let one = match scripts::kept(on.home, OWNER, &yes.name) {
+        let took = (on.took)(file, &over.yes);
+        if !took.is_empty() {
+            over.by = took;
+            return self.replaced(on, file, &over);
+        }
+        if over.back == Back::Replaced {
+            return self.replaced(on, file, &over);
+        }
+        let one = match scripts::kept(on.home, OWNER, &over.yes.name) {
             Kept::Unread => return None,
-            Kept::Absent => {
-                let Some(out) = on.out else {
-                    return self.leaves(on.data, file, &over);
-                };
-                self.returns(on.data, file, &over)?;
-                return match out(yes) {
-                    true => self.drops(on.data, file),
-                    false => self.leaves(on.data, file, &over),
-                };
-            }
+            Kept::Absent => return self.taken_back(on, file, &over, &[]),
             Kept::Here(one) => one,
         };
-        let goes_on = one.rest.is_none() && !one.away;
+        let goes_on = runs(&one);
         match on.plugin {
             Plugin::Keeps if goes_on => self.returns(on.data, file, &over),
             Plugin::Earlier if goes_on => {
                 self.returns(on.data, file, &over)?;
                 // In this order: a mark with no script reads as one the person removed.
                 self.drops(on.data, file)?;
-                scripts::forget(on.home, OWNER, &yes.name).ok().map(|_| ())
+                scripts::forget(on.home, OWNER, &over.yes.name)
+                    .ok()
+                    .map(|_| ())
             }
-            _ => self.leaves(on.data, file, &over),
+            _ => self.leaves(on.data, file, &over, Back::Left),
+        }
+    }
+
+    /// The old book says nothing of one while the scripts that took its place are kept. Back with a plugin that goes by that
+    /// book, the person is asked again, and of one they paused nothing returns to its files.
+    fn replaced(&mut self, on: &Ground<'_>, file: &str, over: &Over) -> Option<()> {
+        let names: Vec<String> = over.scripts().cloned().collect();
+        let all: Vec<Kept> = names
+            .iter()
+            .map(|name| scripts::kept(on.home, OWNER, name))
+            .collect();
+        if all.iter().any(|one| matches!(one, Kept::Unread)) {
+            return None;
+        }
+        if all.iter().all(|one| matches!(one, Kept::Absent)) {
+            return self.taken_back(on, file, over, &[]);
+        }
+        let goes_on = |one: &Kept| matches!(one, Kept::Here(one) if runs(one));
+        match on.plugin == Plugin::Earlier && all.iter().any(goes_on) {
+            true => self.taken_back(on, file, over, &names),
+            false => self.leaves(on.data, file, over, Back::Replaced),
+        }
+    }
+
+    /// Out of its files and of the old book, and what the person had before it returns. Only then do those scripts go.
+    fn taken_back(
+        &mut self,
+        on: &Ground<'_>,
+        file: &str,
+        over: &Over,
+        names: &[String],
+    ) -> Option<()> {
+        let stays = match names.is_empty() {
+            true => Back::Left,
+            false => Back::Replaced,
+        };
+        let Some(out) = on.out else {
+            return self.leaves(on.data, file, over, stays);
+        };
+        self.returns(on.data, file, over)?;
+        match out(&over.yes) && all_go(names, on, scripts::dropped) {
+            true => self.drops(on.data, file),
+            false => self.leaves(on.data, file, over, stays),
         }
     }
 
@@ -250,40 +326,40 @@ impl HooksWent {
         if over.back == Back::Stands {
             return Some(());
         }
-        self.moves(data, file, &over.yes, &|ledger| {
+        self.moves(data, file, over, &|ledger| {
             ledger.register_hook(file, over.yes.clone());
         })?;
-        self.marks(data, file, &over.yes, Back::Stands)
+        self.marks(data, file, over, Back::Stands)
     }
 
-    fn leaves(&mut self, data: &Path, file: &str, over: &Over) -> Option<()> {
-        if over.back == Back::Left && self.hooks.get(file) == Some(over) {
+    fn leaves(&mut self, data: &Path, file: &str, over: &Over, back: Back) -> Option<()> {
+        if over.back == back && self.hooks.get(file) == Some(over) {
             return Some(());
         }
-        self.moves(data, file, &over.yes, &|ledger| {
+        self.moves(data, file, over, &|ledger| {
             ledger.drop_hook(file);
         })?;
-        self.marks(data, file, &over.yes, Back::Left)
+        self.marks(data, file, over, back)
     }
 
     fn moves(
         &mut self,
         data: &Path,
         file: &str,
-        yes: &HookYes,
+        over: &Over,
         how: &dyn Fn(&mut Ledger),
     ) -> Option<()> {
-        self.marks(data, file, yes, Back::Moving)?;
+        self.marks(data, file, over, Back::Moving)?;
         let was = Ledger::whole(data, &self.machine)?;
         let mut now = was.clone();
         how(&mut now);
         (now == was).then_some(()).or_else(|| now.keep(data).ok())
     }
 
-    fn marks(&mut self, data: &Path, file: &str, yes: &HookYes, back: Back) -> Option<()> {
+    fn marks(&mut self, data: &Path, file: &str, over: &Over, back: Back) -> Option<()> {
         let over = Over {
-            yes: yes.clone(),
             back,
+            ..over.clone()
         };
         self.changes(data, |hooks| hooks.insert(file.to_owned(), over))
     }
@@ -307,7 +383,35 @@ impl HooksWent {
     }
 }
 
+/// Whether each of those scripts is out.
+fn all_go<'a>(
+    names: impl IntoIterator<Item = &'a String>,
+    on: &Ground<'_>,
+    out: fn(&Path, &str, &str) -> std::io::Result<bool>,
+) -> bool {
+    let mut names = names.into_iter();
+    names.all(|name| out(on.home, OWNER, name).is_ok())
+}
+
+fn runs(one: &Approval) -> bool {
+    one.rest.is_none() && !one.away
+}
+
 impl Over {
+    fn of(yes: &HookYes) -> Self {
+        Self {
+            yes: yes.clone(),
+            back: Back::Stands,
+            by: Vec::new(),
+        }
+    }
+
+    /// The one it went over as, and the ones that took its place.
+    fn scripts(&self) -> impl Iterator<Item = &String> {
+        let by = self.by.iter().filter(|one| **one != self.yes.name);
+        [&self.yes.name].into_iter().chain(by)
+    }
+
     /// Whether the old book was told something else of it since, or has its name for another document: the person said so
     /// there, and it wins.
     fn was_answered_since(&self, ledger: &Ledger, file: &str) -> bool {
@@ -319,7 +423,7 @@ impl Over {
         match self.back {
             Back::Stands => now != Some(&self.yes),
             Back::Moving => now.is_some_and(|now| *now != self.yes),
-            Back::Left => now.is_some(),
+            Back::Left | Back::Replaced => now.is_some(),
         }
     }
 }

@@ -14,8 +14,8 @@ use tisty_core::event::Thing;
 use tisty_core::model::DocId;
 use tisty_core::{Paths, State};
 
-use crate::answers::agents_sync;
 use crate::answers::user_hooks::running;
+use crate::answers::{agents_sync, hooks_scripted};
 use crate::wiring::{self, agents::whose, hook_calls, hooks, places::Place, user_hooks};
 
 #[derive(Debug)]
@@ -131,10 +131,7 @@ impl HooksBefore {
             .filter(|one| !one.agents.is_empty())
             .collect();
         let own = match distro {
-            Some(distro) => {
-                let prefix = format!("wsl.{}.", distro.to_lowercase());
-                one.script.strip_prefix(&prefix)
-            }
+            Some(distro) => one.script.strip_prefix(&hooks_scripted::prefix(distro)),
             None => Some(one.script.as_str()),
         };
         let told = |own: &str| here().any(|old| old.yes.name == own);

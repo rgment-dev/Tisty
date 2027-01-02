@@ -4,6 +4,7 @@ use tisty_platform::{Current, Interpreters};
 
 use super::{Approval, Kept, NotRun, Place, Rest, checked, kept, key, names};
 use crate::agents::{self, HookYes, Ledger, hook_run};
+use crate::event::Thing;
 
 /// Whether a call would run now, seen from here and with nothing started.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +113,36 @@ pub fn approved_key(
         State::Runs => Ok(key),
         state => Err(Some(state)),
     }
+}
+
+/// What a script says it is of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Of {
+    pub name: String,
+    pub of: Option<Thing>,
+    /// Whether the person stopped it, alone or with its owner.
+    pub rests: bool,
+    pub in_a_distro: bool,
+}
+
+/// What each script of this owner is of. One that does not read says nothing.
+pub fn each_of(home: &Path, owner: &str) -> Vec<Of> {
+    names(home, owner)
+        .into_iter()
+        .filter_map(|name| {
+            let one = match kept(home, owner, &name) {
+                Kept::Here(one) => Some(one),
+                Kept::Unread => None,
+                Kept::Absent => return None,
+            };
+            Some(Of {
+                name,
+                rests: one.as_ref().is_some_and(|one| one.rest.is_some()),
+                in_a_distro: one.as_ref().is_some_and(|one| one.distro.is_some()),
+                of: one.and_then(|one| one.manner.of),
+            })
+        })
+        .collect()
 }
 
 /// Every yes of this owner, by name.

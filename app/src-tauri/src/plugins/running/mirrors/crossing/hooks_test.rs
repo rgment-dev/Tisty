@@ -7,7 +7,7 @@ use super::super::tests::{ALL, Lab, agents_of, machine};
 use super::*;
 use crate::answers::hooks_foreseen::{register, registering};
 use crate::answers::hooks_original::tests::{Set, registered, set, take};
-use crate::answers::user_hooks::{none_retired, retired_at};
+use crate::answers::user_hooks::{looked_at, none_retired, retired_at};
 
 const NAME: &str = "guard.sh";
 const OFFICIAL: &str = "reviewed-to-change-tisty";
@@ -89,6 +89,21 @@ impl Hooked {
     fn twice(&self) -> Vec<String> {
         let paths = self.lab.paths();
         HooksWent::told_twice(paths.data(), &machine(), &paths.plugins())
+    }
+
+    /// A mirror's piece in the place of the line Tisty had there.
+    fn mirrored(&self, script: &str) {
+        let was = self.settings();
+        let now = was
+            .replace("\"run-hook\"", "\"run-script\"")
+            .replace(&format!("\"{NAME}\""), &format!("\"agents:{script}\""));
+        assert_ne!(now, was, "{was}");
+        self.types_settings(&now);
+    }
+
+    fn types_settings(&self, said: &str) {
+        let at = self.place.home.join(".claude/settings.json");
+        std::fs::write(at, said).unwrap();
     }
 
     fn settings(&self) -> String {
@@ -256,4 +271,131 @@ fn one_they_paused_says_so_too_once_its_script_was_dropped_and_their_yes_ends_it
     assert!(!scripts::was_paused(&home, "agents", NAME));
     one.hooks();
     assert!(one.as_a_script() && one.told_in_the_old_book());
+}
+
+fn replaced() -> Hooked {
+    let one = Hooked::new();
+    one.keeps();
+    one.hooks();
+    one.mirrored(NAME);
+    assert!(one.hooks());
+    assert!(!one.told_in_the_old_book() && one.as_a_script());
+    assert!(!one.hooks());
+    one
+}
+
+#[test]
+fn back_with_an_agents_of_before_one_a_mirror_runs_is_asked_again_and_what_they_had_returns() {
+    let one = replaced();
+    one.has(agents_of("1.0.0", OFFICIAL, ALL));
+    assert!(one.hooks());
+    assert!(!one.told_in_the_old_book() && !one.as_a_script());
+    let now = one.settings();
+    assert!(!now.contains("run-hook") && now.contains("bash ~/.claude/hooks/guard.sh"));
+    assert!(!one.hooks());
+}
+
+#[test]
+fn back_with_an_agents_of_before_one_paused_stays_out_and_nothing_returns() {
+    let one = replaced();
+    scripts::pause(&one.lab.paths().plugins(), "agents", NAME, true).unwrap();
+    one.has(agents_of("1.0.0", OFFICIAL, ALL));
+    let was = one.settings();
+    one.hooks();
+    assert!(!one.told_in_the_old_book() && one.as_a_script());
+    assert_eq!(one.settings(), was);
+}
+
+#[test]
+fn with_a_file_that_does_not_read_the_old_book_goes_on_as_it_was() {
+    let one = Hooked::new();
+    one.keeps();
+    one.hooks();
+    one.mirrored(NAME);
+    let said = one.settings();
+    one.types_settings(&said[..said.len() / 2]);
+    one.hooks();
+    assert!(one.told_in_the_old_book() && one.as_a_script());
+}
+
+#[test]
+fn nothing_is_registered_beside_the_entry_of_a_mirror_that_runs_it_already() {
+    let one = replaced();
+    let session = held(&one.lab.session);
+    let there = Some(&one.place);
+    let print = looked_at(&session, &one.file, there).unwrap().print;
+    let was = one.lab.files();
+    for why in [
+        registering(&session, &one.file, None, there).err().unwrap(),
+        register(&session, &one.file, &print, None, there)
+            .err()
+            .unwrap(),
+    ] {
+        let said = serde_json::to_value(&why).unwrap();
+        assert_eq!(said["code"], "agentHookRunsAlready");
+        assert!(
+            said["name"].as_str().unwrap().ends_with("settings.json"),
+            "{said}"
+        );
+    }
+    assert_eq!(one.lab.files(), was);
+}
+
+#[test]
+fn one_a_mirror_runs_and_they_paused_is_registered_again_only_where_nothing_else_resumes_it() {
+    let one = replaced();
+    let home = one.lab.paths().plugins();
+    scripts::pause(&home, "agents", NAME, true).unwrap();
+    let asked = || registering(&held(&one.lab.session), &one.file, None, Some(&one.place));
+    assert!(asked().is_err());
+
+    one.has(agents_of("1.0.0", OFFICIAL, ALL));
+    one.hooks();
+    one.registers(&asked().unwrap().look.print);
+    one.hooks();
+    assert!(one.told_in_the_old_book() && !one.as_a_script());
+}
+
+#[test]
+fn the_book_of_a_linux_lets_go_of_what_a_mirror_runs_there_and_of_nothing_else() {
+    const LINUX: &str = "00000000-1111-2222-3333-444444444444";
+    let one = Hooked::new();
+    let (paths, home) = (one.lab.paths(), one.lab.paths().plugins());
+    let data = paths.data();
+    let script = "wsl.ubuntu.guard.sh";
+    let yes = one.lab.ledger().hook_yes(&one.file).cloned().unwrap();
+    let book = || Ledger::of_distro(data, &machine(), LINUX).unwrap();
+    let mut far = book();
+    far.register_hook(&one.file, yes);
+    far.keep(data).unwrap();
+    let wanted = scripts::Wanted {
+        owner: OWNER.to_owned(),
+        name: script.to_owned(),
+        script: "exit 0\n".to_owned(),
+        place: None,
+        distro: None,
+        seconds: 30,
+        manner: Default::default(),
+    };
+    scripts::approve(&home, &wanted, jiff::Timestamp::now()).unwrap();
+    let lets_go = || {
+        let session = held(&one.lab.session);
+        let its = Its {
+            home: &home,
+            state: &session.state,
+            distro: Some("Ubuntu"),
+        };
+        let mut far = book();
+        let replaced = its.replaced(&one.place, &far);
+        its.lets_go(data, replaced, &mut far)
+    };
+    assert!(!lets_go() && book().hook_yes(&one.file).is_some());
+
+    one.mirrored(script);
+    assert!(lets_go() && book().hook_yes(&one.file).is_none());
+    assert!(matches!(scripts::kept(&home, OWNER, script), Kept::Absent));
+    assert!(
+        one.told_in_the_old_book(),
+        "the one of this computer is its own"
+    );
 }

@@ -28,7 +28,7 @@ pub use distro::{Distro, leads_into};
 pub use manner::{Line, Manner, may_be_given};
 pub use python::misnamed;
 pub use shells::{Written, written as written_for_shells};
-pub use standing::{Earlier, Standing, State, approved_key, earlier, standing};
+pub use standing::{Earlier, Of, Standing, State, approved_key, each_of, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";

@@ -15,6 +15,7 @@ use tisty_core::processes::Held;
 use tisty_core::witness::{self, Fact, channel};
 
 use super::agents_ledger;
+use super::hooks_scripted::Its;
 use crate::session::{Aside, Reads};
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::{self, AgentHook, Hook};
@@ -137,7 +138,7 @@ pub(super) fn hook_of<'a>(card: &'a Card, trigger: &Trigger, wsl: Option<&'a str
     }
 }
 
-pub(super) fn ledger_at(
+pub(crate) fn ledger_at(
     session: &impl Reads,
     distro: Option<&str>,
 ) -> Answer<(Ledger, Option<String>)> {
@@ -407,6 +408,32 @@ pub(crate) fn none_here(rows: &[AgentHook]) -> Refusal {
     }
 }
 
+/// A hook whose script another entry runs in one of its assistants is not registered beside it, nor for the rest: the yes
+/// would take that script away. The one the person paused gives way to their yes where nothing else can resume it.
+pub(super) fn runs_already(
+    session: &Session,
+    file: &str,
+    open: &Opened,
+    distro: Option<&str>,
+    place: &Place,
+) -> Answer<()> {
+    let (data, home) = (session.paths.data(), session.paths.plugins());
+    let its = Its {
+        home: &home,
+        state: &session.state,
+        distro,
+    };
+    let went = (distro.is_none() && its.of_before())
+        .then(|| HooksWent::open(data, &super::agents_sync::here()))
+        .flatten();
+    let spared = went.map_or_else(Vec::new, |went| went.scripts_of(file));
+    let hook = (file, open.card.name.as_str());
+    match its.runs_at(place, hook, &open.trigger.agents, &spared) {
+        Some(at) => Err(Refusal::about("agentHookRunsAlready", at)),
+        None => Ok(()),
+    }
+}
+
 /// Registers what `print` names, and tells how it ended in each agent asked.
 pub(crate) fn yes_kept(
     session: &Session,
@@ -431,6 +458,7 @@ pub(crate) fn yes_kept(
     if needs_taker && !user_hooks::taken(&rows) {
         return Err(none_here(&rows));
     }
+    runs_already(session, file, &open, distro, &place)?;
     let (mut ledger, wsl) = ledger_at(session, distro)?;
     if !ledger.named() {
         return Err(Refusal::of("agentHookNoMachine"));
