@@ -140,6 +140,7 @@
   "agentHookUnseenTry": "Not tried: this script has line breaks that do not show, or another encoding. Save it with plain line breaks and UTF-8.",
   "agentHookNoAgent": "The agents of this hook do not have that moment. Change which agents it is for, or when it runs.",
   "agentHookNotFound": "Tisty finds no agent of this hook on this computer. It looks on the PATH for: {{name}}. Install one, restart Tisty and register it again.",
+  "agentHookRunsAlready": "Another line in {{name}} already runs it.",
   "agentHookNoMachine": "This computer cannot name itself, so it cannot keep a yes of its own",
   "agentNoConsent": "This computer has not allowed Tisty to read or write agent files",
   "agentOff": "Sync is paused for this agent",

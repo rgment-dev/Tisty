@@ -55,6 +55,43 @@ fn a_call_is_known_however_it_is_written_and_what_does_not_read_is_no_answer() {
 }
 
 #[test]
+fn a_script_is_known_by_its_key_and_any_of_its_lines_and_by_no_other() {
+    let says = |text: &str| {
+        said_in(text, Said::Script("agents:guard.sh")).is_some_and(|all| !all.is_empty())
+    };
+    for text in [
+        r#"{"command":"tisty run-script --name agents:guard.sh"}"#,
+        r#"{"command":"tisty","args":["run-script","--name","agents:guard.sh:codex"]}"#,
+    ] {
+        assert!(says(text), "{text}");
+    }
+    for text in [
+        r#"{"command":"tisty run-script --name agents:guard.sh2"}"#,
+        r#"{"command":"tisty run-script --name kanban:guard.sh"}"#,
+        r#"{"command":"tisty run-hook --name guard.sh"}"#,
+        r#"{"command":"echo agents:guard.sh"}"#,
+    ] {
+        assert!(!says(text), "{text}");
+    }
+}
+
+#[test]
+fn a_file_that_does_not_read_hides_no_other_of_its_assistant() {
+    let home = tempfile::tempdir().unwrap();
+    let place = here(home.path());
+    let own = hooks::kind("copilot").unwrap().file(&place).unwrap();
+    let folder = own.parent().unwrap();
+    std::fs::create_dir_all(folder).unwrap();
+    std::fs::write(folder.join("broken.json"), [0xff, 0xfe, 0x00, 0xd8]).unwrap();
+    let said = r#"{"command":"tisty run-script --name agents:guard.sh"}"#;
+    std::fs::write(folder.join("mine.json"), said).unwrap();
+    let asked = ["copilot".to_owned()];
+    let found = scripted(&place, "agents:guard.sh", &asked);
+    assert_eq!(found, [folder.join("mine.json").display().to_string()]);
+    assert!(calls(&place, "guard.sh", &asked).is_none());
+}
+
+#[test]
 fn files_go_back_to_what_they_said_one_that_was_not_there_or_is_gone_too() {
     let home = tempfile::tempdir().unwrap();
     let place = here(home.path());

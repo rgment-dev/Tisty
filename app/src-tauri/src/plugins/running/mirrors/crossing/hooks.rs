@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use tisty_core::api::programs::scripts::each_of;
+use tisty_core::api::syncing::agents::hook_script::OWNER;
 use tisty_core::api::syncing::agents::hooks_went::{Ground, HooksWent, Plugin};
 use tisty_core::api::syncing::agents::{HookYes, Ledger, Seen};
 use tisty_core::event::Thing;
@@ -15,7 +17,8 @@ use super::Crossing;
 use crate::answers::agents_gate::gated_on;
 use crate::answers::agents_sync::agents_write;
 use crate::answers::hooks_earlier::{self, Earlier, Which};
-use crate::answers::user_hooks::gone_from;
+use crate::answers::hooks_scripted::Its;
+use crate::answers::user_hooks::{gone_from, ledger_at};
 use crate::plugin_sheets::mirrors_agents;
 use crate::plugins::kept::community::community_on;
 use crate::plugins::kept::scripts::KEEP;
@@ -45,19 +48,33 @@ impl Crossing<'_> {
             let mut all = ledger.hooks();
             all.any(|(file, _)| !went.has(file))
         });
-        if went.is_empty() && !(opens && left) {
-            return Some(false);
+        let plugin = stands(&held(self.session))?;
+        let back = plugin == Plugin::Earlier;
+        let freed = back && self.lets_go_in_distros(&seen, &home);
+        // Nothing of an earlier one is looked at but where a later one left a script.
+        let left = left && (opens || back && !each_of(&home, OWNER).is_empty());
+        if went.is_empty() && !left {
+            return Some(freed);
         }
         let by = (seen.state(), seen.paths(), seen.device());
         let gate = ledger.map(|ledger| gated_on(by, &ledger));
         let session = held(self.session);
         let out = |yes: &HookYes| taken_out(data, yes, place());
+        let took = |file: &str, yes: &HookYes| {
+            let its = Its {
+                home: &home,
+                state: &session.state,
+                distro: None,
+            };
+            place().map_or_else(Vec::new, |place| its.took(&place, file, yes))
+        };
         let on = Ground {
             data,
             home: &home,
             here: self.machine,
-            plugin: stands(&session)?,
+            plugin,
             out: agents_write(&*session).then_some(&out as &dyn Fn(&HookYes) -> bool),
+            took: &took,
         };
         let was = went.clone();
         if let Some(gate) = &gate {
@@ -73,7 +90,36 @@ impl Crossing<'_> {
                 }
             }
         }
-        Some(went != was)
+        Some(freed || went != was)
+    }
+
+    /// An earlier Agents has no scripts, so what one of them ran inside a Linux waits for the person's yes again.
+    fn lets_go_in_distros(&self, seen: &Aside, home: &Path) -> bool {
+        if !agents_write(seen) || !each_of(home, OWNER).iter().any(|one| one.in_a_distro) {
+            return false;
+        }
+        // Reading the files of a stopped one would start it, so that one waits.
+        let all = crate::wiring::running_distros();
+        let freed = all
+            .iter()
+            .filter(|name| self.lets_go_in(seen, home, name) == Some(true));
+        freed.count() > 0
+    }
+
+    fn lets_go_in(&self, seen: &Aside, home: &Path, distro: &str) -> Option<bool> {
+        let (ledger, _) = ledger_at(seen, Some(distro)).ok()?;
+        ledger.hooks().next()?;
+        let place = crate::wiring::hooks_place(Some(distro)).ok()?;
+        let its = Its {
+            home,
+            state: seen.state(),
+            distro: Some(distro),
+        };
+        let replaced = its.replaced(&place, &ledger);
+        // Reading there takes long, and the person may have said something of it meanwhile.
+        let session = held(self.session);
+        let (mut ledger, _) = ledger_at(&*session, Some(distro)).ok()?;
+        Some(its.lets_go(session.paths.data(), replaced, &mut ledger))
     }
 }
 

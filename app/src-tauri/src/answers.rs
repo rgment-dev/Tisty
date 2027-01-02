@@ -61,6 +61,7 @@ pub(crate) mod hooks_earlier;
 pub mod hooks_foreseen;
 pub mod hooks_found;
 pub mod hooks_original;
+pub(crate) mod hooks_scripted;
 pub mod joining;
 pub mod knocking;
 pub mod layers;

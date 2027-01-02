@@ -245,6 +245,7 @@ fn went_over(set: &Set) {
         here: &here,
         plugin: Plugin::Keeps,
         out: Some(&out),
+        took: &|_, _| Vec::new(),
     };
     let mut went = HooksWent::open(data, &here).unwrap();
     let of = Thing::Doc(DocId::from(7));

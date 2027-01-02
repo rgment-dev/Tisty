@@ -140,6 +140,7 @@
   "agentHookUnseenTry": "No se probó: este script tiene saltos de línea que no se ven, o está en otra codificación. Edítalo para dejar saltos normales y UTF-8.",
   "agentHookNoAgent": "Los agentes de este hook no tienen ese momento. Cambia para qué agentes es o cuándo corre.",
   "agentHookNotFound": "Tisty no encuentra en este equipo ningún agente de este hook. Busca en el PATH: {{name}}. Instala uno, reinicia Tisty y regístralo de nuevo.",
+  "agentHookRunsAlready": "Otra línea de {{name}} ya lo ejecuta.",
   "agentHookNoMachine": "Este equipo no puede nombrarse, así que no puede guardar un sí propio",
   "agentNoConsent": "Este equipo no le dio permiso a Tisty para leer o escribir archivos de agentes",
   "agentOff": "La sincronización de este agente está en pausa",

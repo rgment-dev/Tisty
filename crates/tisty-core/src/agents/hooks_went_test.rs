@@ -33,6 +33,8 @@ struct World {
     /// Whether Tisty writes in the files of the assistants.
     writes: bool,
     taken_out: Cell<u32>,
+    /// The scripts other entries run in its place.
+    took: Vec<&'static str>,
 }
 
 impl World {
@@ -43,6 +45,7 @@ impl World {
             lets_go: true,
             writes: true,
             taken_out: Cell::new(0),
+            took: Vec::new(),
         };
         world.approves("exit 2\n");
         world
@@ -101,6 +104,7 @@ impl World {
             here: HERE,
             plugin: self.plugin,
             out: self.writes.then_some(&out),
+            took: &|_, _| self.took.iter().map(ToString::to_string).collect(),
         };
         how(&mut HooksWent::open(self.data(), HERE).unwrap(), &ground)
     }
@@ -140,8 +144,8 @@ impl World {
 
     fn cut_at(&self, back: Back) {
         let mut went = HooksWent::open(self.data(), HERE).unwrap();
-        let yes = went.hooks[FILE].yes.clone();
-        went.marks(self.data(), FILE, &yes, back).unwrap();
+        let over = went.hooks[FILE].clone();
+        went.marks(self.data(), FILE, &over, back).unwrap();
     }
 }
 
@@ -403,4 +407,123 @@ fn what_went_over_on_another_computer_says_nothing_here() {
     let world = World::gone_over();
     assert!(HooksWent::answers_for(world.data(), "another", name()).is_none());
     assert!(HooksWent::open(world.data(), "another").unwrap().is_empty());
+}
+
+fn replaced() -> World {
+    let mut world = World::gone_over();
+    world.took = vec![name()];
+    world.agrees();
+    world
+}
+
+#[test]
+fn one_whose_script_another_entry_runs_leaves_the_old_book_for_good_and_goes_on_there() {
+    let mut world = replaced();
+    for took in [vec![name()], Vec::new()] {
+        world.took = took;
+        world.agrees();
+        assert_eq!((world.old(), world.back()), (None, Some(Back::Replaced)));
+        assert!(matches!(world.kept(), Kept::Here(_)));
+    }
+    assert_eq!(world.taken_out.get(), 0);
+}
+
+#[test]
+fn one_that_never_went_over_leaves_the_old_book_too_once_another_entry_runs_its_script() {
+    let mut world = World::new();
+    world.agrees();
+    assert!(world.old().is_some() && world.back().is_none());
+    let (yes, script) = yes_to("exit 3\n");
+    let mut wanted = script_of(&yes, &script, Thing::Doc(DocId::from(7))).unwrap();
+    wanted.name = "another.sh".to_owned();
+    scripts::approve(&world.home(), &wanted, jiff::Timestamp::now()).unwrap();
+    for took in [vec!["another.sh"], Vec::new()] {
+        world.took = took;
+        world.agrees();
+        assert_eq!((world.old(), world.back()), (None, Some(Back::Replaced)));
+    }
+    assert_eq!(world.taken_out.get(), 0);
+
+    scripts::forget(&world.home(), OWNER, "another.sh").unwrap();
+    world.agrees();
+    assert_eq!((world.old(), world.back()), (None, None));
+    assert_eq!(world.taken_out.get(), 1);
+}
+
+#[test]
+fn back_in_the_earlier_plugin_one_replaced_keeps_its_script_until_its_files_let_what_they_had_return()
+ {
+    let mut world = replaced();
+    world.plugin = Plugin::Earlier;
+    for (writes, lets_go) in [(false, true), (true, false)] {
+        (world.writes, world.lets_go) = (writes, lets_go);
+        world.agrees();
+        assert_eq!((world.old(), world.back()), (None, Some(Back::Replaced)));
+        assert!(matches!(world.kept(), Kept::Here(_)));
+    }
+    world.lets_go = true;
+    world.agrees();
+    assert!(world.back().is_none() && matches!(world.kept(), Kept::Absent));
+}
+
+#[test]
+fn one_replaced_that_goes_on_after_a_pause_is_not_told_in_the_old_book_again() {
+    let mut world = replaced();
+    world.rests(Some(Rest::Paused));
+    world.plugin = Plugin::Earlier;
+    world.agrees();
+    world.plugin = Plugin::Keeps;
+    world.took.clear();
+    world.rests(None);
+    world.agrees();
+    assert_eq!((world.old(), world.back()), (None, Some(Back::Replaced)));
+}
+
+#[test]
+fn cut_halfway_out_of_the_old_book_it_ends_the_same() {
+    let world = replaced();
+    world.cut_at(Back::Moving);
+    world.agrees();
+    assert_eq!((world.old(), world.back()), (None, Some(Back::Replaced)));
+}
+
+#[test]
+fn back_in_the_earlier_plugin_one_replaced_is_asked_again_and_what_they_had_returns() {
+    for still in [true, false] {
+        let mut world = replaced();
+        world.plugin = Plugin::Earlier;
+        if !still {
+            world.took.clear();
+        }
+        world.agrees();
+        assert_eq!((world.old(), world.back()), (None, None));
+        assert!(matches!(world.kept(), Kept::Absent));
+        assert_eq!(world.taken_out.get(), 1);
+    }
+}
+
+#[test]
+fn back_in_the_earlier_plugin_nothing_returns_for_one_replaced_and_paused() {
+    for still in [true, false] {
+        let mut world = replaced();
+        world.rests(Some(Rest::Paused));
+        world.plugin = Plugin::Earlier;
+        if !still {
+            world.took.clear();
+        }
+        world.agrees();
+        world.agrees();
+        assert_eq!((world.old(), world.back()), (None, Some(Back::Replaced)));
+        assert_eq!(world.rest(), Some(Rest::Paused));
+        assert_eq!(world.taken_out.get(), 0);
+    }
+}
+
+#[test]
+fn one_replaced_and_registered_again_by_the_old_road_is_as_the_person_said_last() {
+    let mut world = replaced();
+    world.took.clear();
+    let yes = world.approves("exit 1\n");
+    world.agrees();
+    assert_eq!((world.old(), world.back()), (Some(yes), None));
 }
