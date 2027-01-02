@@ -40,10 +40,7 @@ pub enum To {
         from: Option<String>,
     },
     /// Made by `To::browser`.
-    Browser {
-        host: String,
-        address: String,
-    },
+    Browser { host: String, address: String },
     /// `with`: the program that would run it here.
     Script {
         name: String,
@@ -52,9 +49,9 @@ pub enum To {
         #[serde(flatten)]
         works: Works,
     },
-    Folder {
-        at: String,
-    },
+    // What syncs outwards goes through here before plugins talk with agents, and nothing builds it until then.
+    #[allow(dead_code)]
+    Folder { at: String },
 }
 
 /// Where a script works, when it is not an empty folder of Tisty's, whether its plugin reads what it writes and what it is given.

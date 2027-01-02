@@ -875,7 +875,7 @@ pub(crate) fn opened(
         nudge.clone(),
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
-    plugin_next::noticed::listen(app.clone());
+    plugins::running::noticed::listen(app.clone());
     plugins::running::mirrors::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());

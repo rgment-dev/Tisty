@@ -68,15 +68,6 @@ pub fn shelves(session: &Mutex<Session>, plugin: &str) -> Shelves {
     }
 }
 
-/// How many versions with a name it has kept, of every document: they outlive it unless the person says otherwise.
-// The question before a plugin is taken away says it.
-#[allow(dead_code)]
-pub fn named_by(session: &Mutex<Session>, plugin: &str) -> usize {
-    let data = held(session).paths.data().to_path_buf();
-    let all = named::kept_for(&data, plugin).into_iter();
-    all.filter(|one| one.keep.name.is_some()).count()
-}
-
 pub fn let_go(session: &Mutex<Session>, plugin: &str, doc: Option<&str>) -> Answer<()> {
     let paths = held(session).paths.clone();
     Ok(named::dropped(&paths.docs(), paths.data(), plugin, doc)?)

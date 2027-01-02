@@ -2,7 +2,7 @@ use serde_json::json;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
 use super::*;
-use crate::plugin_next::reviews::told_to;
+use crate::plugins::calls::reviews::told_to;
 use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs};
 use crate::plugins::running::mirrors::answering::{settled, shown, whose_is};
 use crate::plugins::running::mirrors::in_settings;

@@ -1,5 +1,7 @@
 pub(crate) mod accounts;
 pub(crate) mod alarms;
+pub(crate) mod assistants;
+pub(crate) mod bars;
 pub(crate) mod bundled;
 pub(crate) mod capture;
 pub(crate) mod cards;
@@ -24,6 +26,8 @@ pub(crate) mod media;
 pub(crate) mod mermaid;
 pub(crate) mod mirrors;
 pub(crate) mod news;
+pub(crate) mod noticed;
+pub(crate) mod one_permission;
 pub(crate) mod open;
 pub(crate) mod placed;
 pub(crate) mod places;
