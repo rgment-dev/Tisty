@@ -17,6 +17,7 @@ use tisty_plugin::placed::{Placed, ends_in};
 use tisty_plugin::record::Installed;
 
 use crate::plugins::kept::mirrors::asked;
+use crate::plugins::kept::mirrors::earlier::HooksBefore;
 use crate::plugins::kept::mirrors::found::Found;
 use crate::plugins::kept::mirrors::keys::KeysHere;
 use crate::plugins::kept::mirrors::{Judging, Mirrored};
@@ -175,8 +176,17 @@ impl<'a> Ground<'a> {
             runs: &runs,
             outside: &found,
             keys: KeysSaid(Some(self.keys.clone())),
+            earlier: HooksBefore::of(self.paths, state, self.places_of_agents()),
         };
         mirror::due(&here, book)
+    }
+
+    fn places_of_agents(&self) -> BTreeMap<String, Option<String>> {
+        let agents = wiring::agents::whose();
+        let all = self.places.iter().filter(|((by, _), _)| *by == agents);
+        all.filter_map(|((_, place), lent)| Some((place.clone(), lent.as_ref().ok()?)))
+            .map(|(place, lent)| (place, lent.distro.clone()))
+            .collect()
     }
 
     /// Asked again right before a file is written, taken away or brought, of a `Ground` made then: this one tells of the

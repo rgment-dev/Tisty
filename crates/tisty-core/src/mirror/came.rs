@@ -459,6 +459,7 @@ fn shown(one: &Thing, comes: Comes<'_>, now: &[u8]) -> Option<String> {
     let covered = || {
         let unsaid = Thing {
             keys: None,
+            calling: None,
             ..one.clone()
         };
         brings(&unsaid, comes, now, true)
@@ -834,6 +835,7 @@ impl Bringing<'_> {
             paused: self.book.paused(self.mirror, &doc, self.place),
             partly: false,
             keys: self.here.keys.clone(),
+            earlier: self.here.earlier.clone(),
             part: None,
             lines: Vec::new(),
             comes: Some(Coming {

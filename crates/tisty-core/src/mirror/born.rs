@@ -402,6 +402,7 @@ impl Bearing<'_> {
             paused: self.book.paused(&self.mirror, &doc, &self.target.place),
             partly: false,
             keys: self.here.keys.clone(),
+            earlier: self.here.earlier.clone(),
             part: None,
             lines: Vec::new(),
             comes: Some(Coming {

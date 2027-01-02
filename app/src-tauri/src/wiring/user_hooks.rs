@@ -211,6 +211,11 @@ fn entry(kind: Kind, place: &Place, hook: &Hook, matcher: Option<&str>) -> Value
     }
 }
 
+/// Whether the person turned Tisty's entry off where it is.
+pub(super) fn off_by_hand(kind: Kind, text: &str, name: &str) -> bool {
+    turned_off(text, root(kind, name).as_deref())
+}
+
 fn turned_off(text: &str, root: Option<&str>) -> bool {
     let Some(root) = root else {
         return false;

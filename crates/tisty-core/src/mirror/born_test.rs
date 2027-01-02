@@ -295,6 +295,7 @@ impl World {
             },
             outside: &Disk(self.bears),
             keys: self.keys.clone(),
+            earlier: Default::default(),
         };
         all_due(&here, &self.book)
     }

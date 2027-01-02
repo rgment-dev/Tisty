@@ -1,5 +1,6 @@
 use super::*;
-use crate::mirror::{Answer, Called, MOST_CALLS, Shell, Side};
+use crate::mirror::parted::tests::Old;
+use crate::mirror::{Answer, Called, EarlierHere, MOST_CALLS, Shell, Side};
 
 const FILE: &str = "s.json";
 const LINE: &str = r#""C:\Tisty\tisty.exe" run-script --name one.example:check.sh"#;
@@ -95,6 +96,25 @@ fn each_computer_writes_its_own_line_once_the_person_says_so() {
     agrees(&mut world);
     assert_eq!(world.turn(), [Act::Write]);
     assert_eq!(steps(&world), json!([{ "run": "mine" }, step(OTHER)]));
+}
+
+#[test]
+fn what_called_the_script_before_goes_on_until_the_yes_and_leaves_in_that_write() {
+    let mut world = world(step("{check}"));
+    world.approved.insert("check.sh".into(), LINE.into());
+    let old = Old {
+        said: r#"{"run":"old"},"#,
+        goes: Ok(()),
+    };
+    world.earlier = EarlierHere(Some(std::rc::Rc::new(old)));
+    let (before, mine) = (json!({ "run": "old" }), json!({ "run": "mine" }));
+    puts(&world, &[before.clone(), mine.clone()]);
+    assert_eq!(world.turn(), [Act::Wait(Why::Asks)]);
+    assert_eq!(steps(&world), json!([before, mine]));
+    agrees(&mut world);
+    assert_eq!(world.turn(), [Act::Write]);
+    assert_eq!(steps(&world), json!([mine, step(LINE)]));
+    assert_eq!(world.turn(), [Act::Rest]);
 }
 
 #[test]

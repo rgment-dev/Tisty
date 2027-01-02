@@ -27,6 +27,7 @@ struct World {
     owned: BTreeMap<String, Owned>,
     /// The line of each script the person approved on this computer.
     approved: BTreeMap<String, String>,
+    earlier: EarlierHere,
 }
 
 fn whose() -> Whose {
@@ -64,6 +65,7 @@ impl World {
             unseen: None,
             owned: BTreeMap::new(),
             approved: BTreeMap::new(),
+            earlier: Default::default(),
         }
     }
 
@@ -186,6 +188,7 @@ impl World {
                 },
                 outside: &Closed,
                 keys: Default::default(),
+                earlier: self.earlier.clone(),
             },
             &self.book,
         )

@@ -128,6 +128,7 @@ impl Room {
             paused: false,
             partly: false,
             keys,
+            calling: None,
             born: Finish::default(),
             plain: false,
             part: None,

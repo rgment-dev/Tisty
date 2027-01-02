@@ -15,8 +15,8 @@ use super::came::{self, Coming, Outside};
 use super::owned::{Of, Owned};
 use super::route::{Astray, asked, laid, literal};
 use super::{
-    Book, Born, Finish, Form, Grant, KeysSaid, Lands, Part, Row, Shape, Shaped, Taken, Thing, Ways,
-    Why,
+    Book, Born, Calling, EarlierHere, Finish, Form, Grant, KeysSaid, Lands, Part, Row, Shape,
+    Shaped, Taken, Thing, Ways, Why,
 };
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
@@ -433,6 +433,8 @@ pub struct Here<'a> {
     /// What there is in the folders a union brings from.
     pub outside: &'a dyn Outside,
     pub keys: KeysSaid,
+    /// What the files of its places called before pieces were put in them.
+    pub earlier: EarlierHere,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -469,6 +471,7 @@ pub struct Due {
     pub(super) comes: Option<Coming>,
     pub(super) shaped: Option<Cut>,
     pub(super) keys: KeysSaid,
+    pub(super) earlier: EarlierHere,
 }
 
 impl Due {
@@ -511,6 +514,12 @@ impl Due {
         &self.root
     }
 
+    fn calling(&self) -> Option<Calling<'_>> {
+        let earlier = self.earlier.0.as_deref()?;
+        let lines = self.lines.as_slice();
+        (!lines.is_empty()).then_some(Calling { lines, earlier })
+    }
+
     pub fn thing(&self) -> Thing<'_> {
         Thing {
             from: &self.from,
@@ -533,6 +542,7 @@ impl Due {
             comes: self.comes.as_ref().map(Coming::told),
             shaped: (self.shaped.as_ref()).map(|cut| Shaped { cut, formed: None }),
             keys: self.keys.0.as_deref(),
+            calling: self.calling(),
         }
     }
 }
@@ -878,6 +888,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
                     keys: here.keys.clone(),
+                    earlier: here.earlier.clone(),
                     part: target.part.clone(),
                     lines,
                     comes: None,
