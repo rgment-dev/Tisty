@@ -9,6 +9,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { build, version } from "vite";
 import { disordered } from "../npm/create-plugin/template/sdk/base.mjs";
+import { doc, read as docRead } from "../npm/create-plugin/template/tests/docs.ts";
+import { mirror } from "../npm/create-plugin/template/tests/mirrors.ts";
 import { atOdds, endedApart, ended, judgedBy, lacking, leaving, misplaced, mistyped, named, OFFICIAL, rebuilt, rewritten, unmatched, untyped } from "../npm/create-plugin/template/sdk/check.mjs";
 import { covered, mapsOf, ran, ranInNode, tied, together } from "../npm/create-plugin/template/sdk/coverage.mjs";
 import { dead, formsIn } from "../npm/create-plugin/template/sdk/forms.mjs";
@@ -705,6 +707,16 @@ test("what the simulated Tisty answers and says is what the types of the API say
   assert.match(againstApi({ ...given, "sync.run": { carried: "off", more: 1 } }).join("\n"), /more/);
   assert.match(againstApi(given, { ...helloIn("en"), look: { ...helloIn("en").look, lift: 0 } }).join("\n"), /number/);
   assert.match(againstApi(given, helloIn("en"), ["forbidden"]).join("\n"), /forbidden/);
+});
+
+test("the sample answers of the template are what the types of the API say", () => {
+  const trip = doc("Trip", { tags: ["work"] });
+  const answers = { DocListed: trip, DocRead: docRead(trip, "Pack."), MirrorCard: mirror(trip.id, "trip.md") };
+  const code = (types) =>
+    Object.entries(answers)
+      .map(([type, one], at) => `import type { ${type} } from ${types};\nexport const answer${at}: ${type} = ${JSON.stringify(one)};\n`)
+      .join("");
+  assert.deepEqual(mistyped(ROOT, "samples", code), []);
 });
 
 test("the simulated Tisty tells a view what the person had open only where the plugin may read it", () => {
@@ -2014,7 +2026,14 @@ test("the kit of 1.1", async (t) => {
     assert.deepEqual(updatedNext(sdk, { from }), { is: "brought", ref: "plugin-api-v1.1.0", changed: ["api.d.ts"] });
     assert.deepEqual([types(), led(plugin), offered(sdk)], ["1.1", undefined, undefined]);
     assert.deepEqual(updatedNext(sdk, { from }), { is: "current", ref: "plugin-api-v1.1.0" });
-    assert.match(grown(plugin, { ...MANIFEST, api: "1.1.0" }).join("\n"), /has more fields since then/);
+    const grew = (said) => grown(plugin, { ...MANIFEST, api: "1.1.0" }, said).join("\n");
+    for (const said of [
+      "error TS2741: Property 'b' is missing in type 'A' but required in type 'B'.",
+      "error TS2739: Type 'A' is missing the following properties from type 'B': b, c",
+      "error TS2740: Type 'A' is missing the following properties from type 'B': b, c, d, e, and 2 more.",
+      "error TS2345: Argument of type 'A' is not assignable to parameter of type 'B'.\n      Property 'b' is missing in type 'A' but required in type 'B'.",
+    ]) assert.match(grew(said), /has more fields since then/, said);
+    assert.equal(grew("error TS2339: Property 'titel' does not exist on type 'TaskCard'."), "");
 
     asks("1.0.0");
     const { publish: publishOlder, from: older } = publishedKit("before its types", { "rules.json": apiIs("1.0.0") });

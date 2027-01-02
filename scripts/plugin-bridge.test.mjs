@@ -5,6 +5,7 @@ import { isInOrder, isRead, isReplaced, isWrite, openLine } from "../npm/create-
 import { wear } from "../npm/create-plugin/template/sdk/look.ts";
 import { patienceFor } from "../npm/create-plugin/template/sdk/patience.ts";
 import { RULES } from "../npm/create-plugin/template/sdk/rules.mjs";
+import { answering, refuses } from "../npm/create-plugin/template/sdk/simulated.mjs";
 
 const HELLO = {
   kind: "hello",
@@ -528,7 +529,7 @@ const lineBusyOnce = () => {
   const [asked, reached] = [[], []];
   let busy = true;
   const line = openLine((why) => why === "busy");
-  const tell = (method, on) =>
+  const tell = (method, on, args) =>
     line(method, async () => {
       asked.push(`${method} ${on}`);
       if (busy) {
@@ -536,14 +537,26 @@ const lineBusyOnce = () => {
         throw "busy";
       }
       reached.push(`${method} ${on}`);
-    });
+    }, args);
   return { asked, reached, tell };
 };
 
 test("what a page shows reaches Tisty whole and in order, though the first finds it busy", async () => {
   const { reached, tell } = lineBusyOnce();
-  await Promise.all([tell("ui.setItems", false), tell("ui.setItems", true)]);
+  const of = (id) => ({ items: [{ kind: "view", id, count: 1 }] });
+  await Promise.all([tell("ui.setItems", false, of("inbox")), tell("ui.setItems", true, of("sent"))]);
   assert.deepEqual(reached, ["ui.setItems false", "ui.setItems true"]);
+});
+
+test("what a newer one sends as undefined does not take the place of what an earlier one says", async () => {
+  const { reached, tell } = lineBusyOnce();
+  const of = (id, says) => ({ items: [{ kind: "view", id, ...says }] });
+  await Promise.all([
+    tell("ui.setItems", "first", of("inbox", { count: 1 })),
+    tell("ui.setItems", "hides", of("sent", { count: 1, hidden: true })),
+    tell("ui.setItems", "counts", of("sent", { count: 2, hidden: undefined })),
+  ]);
+  assert.deepEqual(reached, ["ui.setItems first", "ui.setItems hides", "ui.setItems counts"]);
 });
 
 test("what a page holds goes at once, since the page may go too, and an earlier one is never asked again over it", async () => {
@@ -558,6 +571,53 @@ test("the last one a page holds is asked again when Tisty was busy for it", asyn
   const { reached, tell } = lineBusyOnce();
   await tell("block.hold", "a");
   assert.deepEqual(reached, ["block.hold a"]);
+});
+
+test("what only draws is told once Tisty is free, long after a click would have run out, and only its last word", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const told = { permissions: [{ id: "ui.trees" }], contributes: { blocks: [] }, methods: { "tree.show": RULES.methods["tree.show"] } };
+  let busy = true;
+  const shown = [];
+  const simulated = answering({
+    told,
+    granted: new Set(["ui.trees"]),
+    answers: { "tree.show": ({ rows }) => (busy ? refuses("busy")() : void shown.push(rows[0].doc)) },
+  });
+  let asked = 0;
+  const sent = new Set();
+  const line = openLine((why) => why === "busy");
+  const show = (doc) => {
+    const args = { tree: "agents", rows: [{ doc }] };
+    return line("tree.show", async () => {
+      asked += 1;
+      sent.add(doc);
+      const { ok, error } = await simulated("index.html", "tree.show", args, undefined, "main");
+      if (!ok) throw error;
+    }, args);
+  };
+  const past = async (ms) => {
+    for (let at = 0; at < ms; at += 100) {
+      mock.timers.tick(100);
+      await turn();
+    }
+  };
+  const first = show("a");
+  await past(10_000);
+  assert.ok(asked > 5 && asked < 12, `asked ${asked} times`);
+  busy = false;
+  await past(3_000);
+  await first;
+  busy = true;
+  const old = assert.rejects(show("b"), (why) => why === "busy");
+  await past(10_000);
+  const unsent = show("bb");
+  const last = show("bc");
+  busy = false;
+  await past(5_000);
+  await Promise.all([old, unsent, last]);
+  assert.ok(!sent.has("bb"), "one replaced while it waited its turn is never sent");
+  assert.deepEqual(shown, ["a", "bc"]);
+  mock.timers.reset();
 });
 
 test("each call is read, written, shown in order, replaced by the next, or one that may be asked again", () => {

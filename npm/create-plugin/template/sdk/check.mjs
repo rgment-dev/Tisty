@@ -116,14 +116,19 @@ export function leaving({ api = RULES.api, permissions: asked }, calls, { calls:
   ];
 }
 
+const spawned = (cwd, command, args, how) =>
+  process.platform === "win32"
+    ? spawnSync([command, ...args].join(" "), { cwd, ...how, shell: true })
+    : spawnSync(command, args, { cwd, ...how });
+
 const run = (cwd, command, args, more = {}) => {
-  const env = { ...process.env, ...more };
   console.log(`   ${[command, ...args].join(" ")}`);
-  const said =
-    process.platform === "win32"
-      ? spawnSync([command, ...args].join(" "), { cwd, env, stdio: "inherit", shell: true })
-      : spawnSync(command, args, { cwd, env, stdio: "inherit" });
-  return said.status === 0;
+  return spawned(cwd, command, args, { env: { ...process.env, ...more }, stdio: "inherit" }).status === 0;
+};
+
+const heard = (cwd, command, args) => {
+  const { stdout, stderr } = spawned(cwd, command, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return `${stdout}${stderr}`;
 };
 
 export function rebuilt(folder, build) {
@@ -205,10 +210,12 @@ export function newer(folder, manifest) {
   }
 }
 
+const LACKS = /Property '[^']+' is missing in type|is missing the following properties from type/;
+
 /// Why its types may not hold, which the compiler does not say.
-export function grown(folder, manifest) {
+export function grown(folder, manifest, said) {
   const late = newer(folder, manifest);
-  if (late.length > 0 || isOlder(manifest.api, "1.1")) return late;
+  if (late.length > 0 || isOlder(manifest.api, "1.1") || !LACKS.test(said)) return late;
   return [`if this began as manifest.json went to the API ${manifest.api}: what Tisty answers has more fields since then, and an answer you write yourself, as in a test, needs them too. The errors above name them`];
 }
 
@@ -250,7 +257,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
 
   const passes = (name, args, env, why = () => []) => step(name, run(folder, "npm", args, env) ? [] : [`npm ${args.join(" ")} failed`, ...why()]);
   if (!passes("it installs, with no install script run", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"])) return { failed, unchecked, warned };
-  if (!passes("its types hold", ["run", "types"], {}, () => grown(folder, manifest))) return { failed, unchecked, warned };
+  if (!passes("its types hold", ["run", "types"], {}, () => grown(folder, manifest, heard(folder, "npm", ["run", "types"])))) return { failed, unchecked, warned };
   const unknown = untyped(folder, manifest);
   if (!step("manifest.json has every field it must, and none Tisty does not know", [...unknown, ...(unknown.length > 0 ? newer(folder, manifest) : [])])) return { failed, unchecked, warned };
   step("the first Tisty it runs on has the API it is written for", tooEarly(manifest));
