@@ -1,5 +1,7 @@
 # Propose your plugin
 
+The directory does not take plugins yet. Until it does, you can [share yours](rules.md#sharing-a-plugin-outside-the-directory) as a folder or a `.zip`. These are the steps for when it opens.
+
 A plugin is proposed with a pull request in [Tisty's repository](https://github.com/rgment-dev/Tisty). It adds two files that say which plugin it is and which commit to build. The code stays in your repository.
 
 **Requirements**

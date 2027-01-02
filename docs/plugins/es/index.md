@@ -25,7 +25,7 @@ Para usarlo por primera vez, lee la [ayuda de Tisty](https://www.tisty.app/es/ay
 | Si quieres… | Lee |
 | :-- | :-- |
 | Crear un plugin y verlo en Tisty | [Crea tu primer plugin](primer-plugin.md) |
-| Saber cómo hacer lo que tienes en mente | [Qué quieres hacer](que-quieres-hacer.md) |
+| Saber qué llamada y qué permiso usar | [Qué quieres hacer](que-quieres-hacer.md) |
 | Entender cómo se ejecuta y qué límites tiene | [Cómo funciona un plugin](como-funciona.md) |
 | Saber qué se permite publicar | [Reglas para los plugins](reglas.md) |
 | Elegir en qué parte de Tisty se ve | [Qué puede agregar un plugin](que-puede-agregar.md) |

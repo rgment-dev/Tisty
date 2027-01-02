@@ -55,6 +55,16 @@ const mine = await tisty(t, { without: ["tasks.write"] });
 assert.equal(await mine.command("add-review"), false);
 ```
 
+Sometimes, without the permission an earlier call is refused too, and the one you want to test is never made. For example, `docs.list` and `docs.get` both use `docs.read`. In that case, keep the permission and refuse only that call in `answers`. Import `refuses` from `sdk/simulated.mjs`:
+
+```ts
+const mine = await tisty(t, {
+  answers: { "docs.list": DOCS, "docs.get": refuses("denied") },
+});
+```
+
+`DOCS` is the list your test prepares.
+
 ## What it does not check
 
 The simulated Tisty is not the application. Before publishing, install the plugin in Tisty and look at the interface, the menus and the notices.
@@ -65,4 +75,8 @@ The simulated Tisty is not the application. Before publishing, install the plugi
 npm run check
 ```
 
-This command builds the plugin, runs all the tests and checks the structure, the types, the size, the permissions, the licences and the isolation. The directory requires it to end without errors on Windows and macOS.
+This command builds the plugin, runs all the tests and checks the structure, the types, the size, the licences and the isolation. Of the permissions, it checks that the manifest asks for the ones the plugin uses and for no others.
+
+It does not check the scope of each permission (`folder`, `list`, `hosts`), the names of the files or the length of some texts, among other things. It says so at the end. Tisty does check them when you install the `package` folder, so install it before publishing.
+
+The directory requires it to end without errors on Windows and macOS.

@@ -24,7 +24,7 @@ To use it for the first time, read the [Tisty docs](https://www.tisty.app/docs/)
 | If you want to… | Read |
 | :-- | :-- |
 | Create a plugin and see it in Tisty | [Create your first plugin](first-plugin.md) |
-| Know how to do what you have in mind | [What you want to do](what-you-want-to-do.md) |
+| Know which call and which permission to use | [What you want to do](what-you-want-to-do.md) |
 | Understand how it runs and what its limits are | [How a plugin works](how-it-works.md) |
 | Know what may be published | [Rules for plugins](rules.md) |
 | Choose where in Tisty it is seen | [What a plugin can add](what-it-can-add.md) |

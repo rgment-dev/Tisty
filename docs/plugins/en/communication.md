@@ -66,11 +66,29 @@ If the work takes longer, respond first and continue afterwards. `oneAtATime`, i
 
 ## Ask the person to confirm
 
-Some calls, such as `linked.propose` or `processes.run`, open a Tisty window for the person to decide. The reference says so in each one.
+Some calls, such as `places.ask`, `mirror.set` or `processes.run`, open a Tisty window for the person to decide. The reference says so in each one.
 
-- Make the call within one second of a click or a key in the view. Most of them are also accepted while a command of the plugin is running: the reference says so. In any other case, Tisty refuses it with `denied`.
+- Make the call within one second of a click or a key in the view. Almost all of them also work while a command of the plugin is running. In any other case, Tisty refuses it with `denied`.
 - If the person does not accept, the call answers `declined`. It is not an error. The exception is `permissions.ask`, which returns the permissions that are still not authorized.
 - If the person declines a change to a file, a change to their agents or a script, Tisty does not ask about that same one again. After three in a row, it answers `declined` without asking. Both start over when the person runs one of the plugin's commands from Tisty, and when Tisty restarts.
+
+### Two questions from one click
+
+Each click allows one question. If the person accepts, you have one more second to ask another. That way you can ask for a folder and then create the mirror:
+
+```ts
+const { answer, items } = await call("places.ask", { kind: "folder", uses: ["in"] });
+const chosen = items.at(-1);
+if (answer === "done" && chosen) {
+  await call("mirror.set", {
+    mirrors: [{ mirror: "texts", from: { things: [{ place: chosen.place }] }, way: "in" }],
+  });
+}
+```
+
+- If the person does not accept, the next question needs another click.
+- If the call answers `done` without asking, because the person had already chosen that folder, it uses up the click too. When you already have the folder, call `mirror.set` directly.
+- Accepting a question does not allow copying with `ui.copy` or saving with `ui.save`: those calls need a click of their own.
 
 ## Handle an error
 
@@ -94,5 +112,5 @@ Always decide with `why`. The text of the error may change with the language or 
 
 - **Keep what was already shown.** If a second read fails, leave the previous data on screen.
 - **Protect the person's text.** If something they wrote may be lost, say so before any other message.
-- **Expect new values.** A later version of Tisty may add fields or values to an answer. Use the ones you know and ignore the rest.
+- **Ignore the values you do not know.** A later version of Tisty may add fields or values to an answer, and the plugin must keep working.
 - **Show data as text,** never as HTML. A task can have any title.

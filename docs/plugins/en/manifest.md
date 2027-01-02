@@ -55,7 +55,7 @@
 | `awake` | `boolean` | Keeps `index`, the [background code](how-it-works.md), running at all times. |
 | `bundles` | `object[]` | [Libraries](libraries.md) included in the plugin. |
 | `uses` | `string[]` | Libraries lent by Tisty. Today it is `mermaid@13`, only for a plugin that draws the `mermaid` blocks. |
-| `linked` | `string[]` | Files outside Tisty the plugin may ask for, such as `{home}/.claude/skills/**`. |
+| `linked` | `string[]` | Files a plugin may ask for with `linked.ask`, from API 1.0. Since 1.1, use [`places.ask`](api.md), which does not need this field. |
 | `documents` | `object[]` | Types of document of the plugin's own. |
 | `theme` | `object` | Colours for the light (`light`) and dark (`dark`) modes. |
 

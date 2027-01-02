@@ -32,7 +32,7 @@ Por ejemplo, cuando la persona selecciona una tarea en la plantilla:
 2. Tisty comprueba que el plugin tiene el permiso `ui.open`.
 3. Si lo tiene, Tisty abre la tarea. Si no, rechaza la llamada y avisa a la persona.
 
-La persona puede retirar un permiso en cualquier momento. Por eso, cada llamada debe contemplar un posible rechazo.
+La persona puede retirar un permiso en cualquier momento. Si falta, la llamada lanza un error, y el plugin debe [manejarlo](comunicacion.md#manejar-un-error).
 
 ## Ciclo de vida
 

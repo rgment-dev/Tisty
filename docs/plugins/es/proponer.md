@@ -1,5 +1,7 @@
 # Propón tu plugin
 
+El directorio todavía no recibe plugins. Mientras tanto, puedes [compartir el tuyo](reglas.md#compartir-un-plugin-fuera-del-directorio) como carpeta o como `.zip`. Estos son los pasos para cuando abra.
+
 Un plugin se propone con un pull request en el [repositorio de Tisty](https://github.com/rgment-dev/Tisty). Agrega dos archivos que indican qué plugin es y qué commit se debe compilar. El código permanece en tu repositorio.
 
 **Requisitos**

@@ -12,10 +12,10 @@ The review begins when you open the pull request. The state **Community plugin**
 | 4. Acceptance | The pull request is merged automatically. | Every half hour |
 | 5. Publication | Tisty builds the plugin again, signs it and adds it to the directory. | Every hour |
 
-Each authorization or approval has its scope:
+What happens if you push another commit afterwards:
 
-- **Authorization:** it lets you add more commits, as long as they are of the same plugin and from the same repository.
-- **Approval:** it is valid for a single commit. If you push another one, or if the automatic review stops the version afterwards, it needs a new approval.
+- **To the authorization:** it stays valid, as long as the commits are of the same plugin and from the same repository.
+- **To the approval:** it stops being valid, because it is for a single commit. The version needs another one. So it does if the automatic review stops it afterwards.
 
 The plugin appears in Tisty when the person updates the directory.
 
