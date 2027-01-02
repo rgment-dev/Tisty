@@ -36,7 +36,7 @@ export const isReplaced = (method: string): boolean =>
   /^(?:(?:block|sheet)\.hold|(?:block|card|sheet)\.resize|block\.(?:propose|setDrawing|update))$/.test(
     method,
   );
-// Two of these may speak of different things, so none is left out, and they go in order.
+// Two of these may speak of different things, so only one that says the same is left out, and they go in order.
 export const isInOrder = (method: string): boolean => /^(?:tree\.show|ui\.setItems)$/.test(method);
 // It only draws and asks nobody, so no click runs out while it waits.
 const isDrawing = (method: string): boolean =>
@@ -53,7 +53,9 @@ function subject(method: string, { tree, folder, items }: Told): string {
   // What is not well formed still goes to Tisty, which says so.
   const named = (Array.isArray(items) ? items : []).map((item: unknown) => {
     const { kind, id, ...says } = Object(item) as Record<string, unknown>;
-    return JSON.stringify([kind, id, Object.keys(says).sort()]);
+    // What is sent as undefined does not arrive, so it says nothing.
+    const said = Object.keys(says).filter((key) => says[key] !== undefined);
+    return JSON.stringify([kind, id, said.sort()]);
   });
   return JSON.stringify([method, tree, folder, named.sort()]);
 }

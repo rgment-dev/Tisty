@@ -548,6 +548,17 @@ test("what a page shows reaches Tisty whole and in order, though the first finds
   assert.deepEqual(reached, ["ui.setItems false", "ui.setItems true"]);
 });
 
+test("what a newer one sends as undefined does not take the place of what an earlier one says", async () => {
+  const { reached, tell } = lineBusyOnce();
+  const of = (id, says) => ({ items: [{ kind: "view", id, ...says }] });
+  await Promise.all([
+    tell("ui.setItems", "first", of("inbox", { count: 1 })),
+    tell("ui.setItems", "hides", of("sent", { count: 1, hidden: true })),
+    tell("ui.setItems", "counts", of("sent", { count: 2, hidden: undefined })),
+  ]);
+  assert.deepEqual(reached, ["ui.setItems first", "ui.setItems hides", "ui.setItems counts"]);
+});
+
 test("what a page holds goes at once, since the page may go too, and an earlier one is never asked again over it", async () => {
   const { asked, reached, tell } = lineBusyOnce();
   const said = [tell("sheet.hold", "a"), tell("sheet.hold", "ab")];
