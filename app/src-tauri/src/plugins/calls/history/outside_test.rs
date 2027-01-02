@@ -13,6 +13,7 @@ use tisty_plugin::trust::Provenance;
 use crate::plugins::door::pass::testing::passing;
 
 use super::super::tests::{Page, Room, assistants, grant, holding, record, room};
+use crate::plugins::kept::mirrors::clashes;
 use crate::plugins::kept::placed::standing;
 
 const READS: &[PlaceUse] = &[PlaceUse::Read];
@@ -513,11 +514,22 @@ fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
 impl Lab {
     /// As a round leaves it in its book, for a mirror of that plugin.
     fn keeps(&self, plugin: &str, place: &str, doc: &Page) {
-        self.leaves(plugin, place, doc);
+        self.keeps_to(plugin, doc, json!({ "place": place, "at": FILE }));
+    }
+
+    /// The same, with fixed words above those of the document.
+    fn keeps_under(&self, head: &str, doc: &Page) {
+        let to = json!({ "place": "agents", "at": FILE, "form": { "head": head } });
+        self.keeps_to("scribe", doc, to);
+    }
+
+    fn keeps_to(&self, plugin: &str, doc: &Page, to: Value) {
+        let place = to["place"].as_str().unwrap().to_owned();
+        self.leaves(plugin, &place, doc);
         let by = crate::plugins::kept::synced::whose(&record(plugin, Provenance::Reviewed, vec![]));
         let union = json!({
             "of": { "docs": [doc.id], "fields": {}, "kinds": [], "made_here": false },
-            "to": [{ "place": place, "at": FILE }],
+            "to": [to],
             "ways": { "out": false, "back": true },
         });
         let union = serde_json::from_value(union).unwrap();
@@ -533,7 +545,7 @@ impl Lab {
         let mut book = Book::open(&home, &tisty_core::machine::here().unwrap()).unwrap();
         let yes = tisty_core::api::syncing::mirror::Grant {
             said,
-            roots: [(place.to_owned(), self.root())].into(),
+            roots: [(place, self.root())].into(),
             ..Default::default()
         };
         book.grant(&name, Some(yes));
@@ -820,6 +832,54 @@ fn a_file_chosen_for_this_time_is_compared_and_has_no_copies() {
     assert_eq!(told["items"][0]["change"], "same");
     let said = past.answered("history.list", &json!({ "of": of }));
     assert_eq!(said.unwrap_err().why, Refused::Missing);
+}
+
+#[test]
+fn the_header_of_tisty_is_no_difference() {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::Read, PlaceUse::In]);
+    let who = holding(&["history.read", "files.read", "mirror.in", "docs.read"]);
+    let doc = lab.room.page_in("# Style\n\nshort\n", None);
+    lab.writes(FILE, "> Kept by another.\n\n# Style\n\nlong\n");
+    lab.writes(FILE, "> Kept by another.\n\n# Style\n\nshort\n");
+    let changes = |was: Value, now: Value| {
+        let args = json!({ "was": was, "now": now });
+        let told = lab.room.call(&who, "history.compare", args).unwrap();
+        let all = told["items"].as_array().unwrap().iter();
+        all.filter(|one| one["change"] != "same")
+            .map(|one| one["text"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let kept = json!({ "doc": doc.file });
+    assert_eq!(changes(kept.clone(), now(FILE)), ["> Kept by another.\n"]);
+
+    lab.keeps_under("> Kept by another.\n\n", &doc);
+    assert!(changes(kept.clone(), now(FILE)).is_empty());
+    assert!(changes(now(FILE), kept.clone()).is_empty());
+    let then = lab.then("1");
+    assert_eq!(changes(then, kept), ["long", "short"]);
+
+    let another = lab.room.page_in("# Style\n\nshort\n", None);
+    let another = json!({ "doc": another.file });
+    assert_eq!(changes(another, now(FILE)), ["> Kept by another.\n"]);
+}
+
+#[test]
+fn what_waits_in_a_mirror_is_compared_by_its_review() {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::In]);
+    let who = holding(&["mirror.in", "docs.read"]);
+    let doc = lab.room.page_in("# Style\n\nshort\n", None);
+    lab.writes(FILE, "> Kept by another.\n\n# Style\n\nlong\n");
+    lab.keeps_under("> Kept by another.\n\n", &doc);
+    let (from, id) = ("scribe/rules/agents", doc.id.to_string());
+    let review = clashes::named_by(from, &id, &lab.root_of(FILE), None);
+    let args = json!({ "was": { "doc": doc.file }, "now": { "review": review } });
+    let told = lab.room.call(&who, "history.compare", args).unwrap();
+    let texts: Vec<_> = told["items"].as_array().unwrap().iter().collect();
+    let texts: Vec<_> = texts
+        .iter()
+        .map(|one| one["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(texts, ["# Style\n", "short", "long"]);
 }
 
 const WRITES: &[PlaceUse] = &[PlaceUse::Read, PlaceUse::Out];

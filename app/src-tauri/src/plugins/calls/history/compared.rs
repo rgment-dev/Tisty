@@ -12,6 +12,8 @@ pub(super) enum Side {
     Kept(String),
     Loose(String),
     File(Told),
+    /// What a file outside would make its document say, covered as the file is.
+    Brought(String),
 }
 
 /// What a file outside says, or said, with every password and key under a mark.
@@ -49,9 +51,11 @@ pub(super) fn differences(was: Side, now: Side, from: usize) -> Result<Compared,
     let (was, now, veils) = match (was, now) {
         (Side::Loose(was), Side::Loose(now)) => (was, now, BTreeMap::new()),
         (was, now) => {
-            let outside = [&was, &now].iter().any(|one| matches!(one, Side::File(_)));
+            let outside = [&was, &now]
+                .iter()
+                .any(|one| matches!(one, Side::File(_) | Side::Brought(_)));
             let side = |one| match one {
-                Side::Kept(kept) => as_covered(&kept, outside),
+                Side::Kept(kept) | Side::Brought(kept) => as_covered(&kept, outside),
                 Side::File(told) => without_numbers(&told.covered),
                 Side::Loose(text) => (unnumbered(&text), BTreeMap::new()),
             };

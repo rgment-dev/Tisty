@@ -830,7 +830,7 @@ export interface HistoryCompareArgs {
   /** What it is, any of the same. */
   readonly now: Thing;
   /**
-   * What it was: a document, a file of a place, a version of one, something proposed or loose
+   * What it was: a document, a file of a place, a version of one, something that waits or loose
    * words.
    */
   readonly was: Thing;

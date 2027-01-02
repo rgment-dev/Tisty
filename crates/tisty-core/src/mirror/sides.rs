@@ -48,6 +48,27 @@ pub fn sides(book: &Book, one: &Thing, seen: &Foreseen) -> Option<Sides> {
     })
 }
 
+/// What the file of one that was `seen` says, or why not: gone, or saying something else by now.
+pub fn still(one: &Thing, seen: &Foreseen) -> Result<Vec<u8>, Why> {
+    let now = looked(one)?.ok_or(Why::Gone)?;
+    match Some(printed(&now)) == seen.there {
+        true => Ok(now),
+        false => Err(Why::Moving),
+    }
+}
+
+/// What some words of its file, covered already, would make a document that says `doc` say, to be looked at and never
+/// written. None when Tisty does not make its file out of the document.
+pub fn read_as(one: &Thing, doc: Option<&str>, file: &str) -> Option<String> {
+    if one.part.is_some() || one.shaped.is_some() {
+        return None;
+    }
+    match one.comes.filter(|comes| comes.goes_back.is_none()) {
+        Some(comes) => came::words_of(&one.at, file.as_bytes(), comes.seal).ok(),
+        None => Some(one.form.read(doc, file)),
+    }
+}
+
 /// What a round would do once the person said to keep that side of the thing at `nth`, with nothing said nor written.
 pub fn would(
     home: &Path,

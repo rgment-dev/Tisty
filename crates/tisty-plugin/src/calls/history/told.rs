@@ -151,19 +151,23 @@ impl Described for HistoryGet {
 impl Described for HistoryCompare {
     const TEXT: Text = Text {
         summary: "Tells how two documents, files, versions or texts differ, line by line.",
-        description: "Documents, files of a place, versions of them, what is proposed or loose words, in any mix. A version needs what history.get needs for it, and no more. What a document or a file says now needs what reading it needs, and no history.read; something proposed, that the plugin proposed it itself or reviews.read. All but loose words are compared with their passwords and keys covered, so a password or key that changed is not told.",
+        description: "Documents, files of a place, versions of them, what is proposed or loose words, in any mix. A version needs what history.get needs for it, and no more. What a document or a file says now needs what reading it needs, and no history.read; something proposed, that the plugin proposed it itself or reviews.read. A file that waits in a mirror of the plugin is compared by its review, as its document would say it, once the plugin was told of that review. Next to a document that a mirror of the plugin keeps in it, a file is compared without the header the mirror puts there. All but loose words are compared with their passwords and keys covered, so a password or key that changed is not told.",
         result: "differences",
         refusals: &[
             (Refused::Denied, "The plugin may not read one of them."),
             INVALID,
             MISSING,
+            (
+                Refused::Changed,
+                "What waits in the mirror changed while it was read.",
+            ),
             BARRED,
             BEHIND,
             UNAPPROVED,
             NOT_RUNNING,
             (
                 Refused::Unfit,
-                "One of them is neither a document as a whole, nor a file of a place, nor something proposed, nor loose words, or it is not text, or it is a file where a program keeps passwords or keys.",
+                "One of them is neither a document as a whole, nor a file of a place, nor something proposed, nor what waits in a mirror, nor loose words, or it waits to go out to its file, or the mirror keeps only a piece of that file, or it is not text, or it is a file where a program keeps passwords or keys.",
             ),
             (
                 Refused::TooBig,

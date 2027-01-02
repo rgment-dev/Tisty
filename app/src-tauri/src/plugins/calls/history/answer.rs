@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -9,7 +9,7 @@ use tisty_core::api::documents::history::{self, named};
 use tisty_core::api::documents::policy;
 use tisty_core::api::sharing::veiled::{Hides, Seal, veiled};
 use tisty_core::api::syncing::agents;
-use tisty_core::api::syncing::mirror::{Row, unsigned};
+use tisty_core::api::syncing::mirror::{Row, Thing as Laid, read_as, unsigned};
 use tisty_core::model::DocId;
 use tisty_plugin::bridge::LOCKED;
 use tisty_plugin::calls::docs::LONGEST_BODY;
@@ -39,6 +39,7 @@ use crate::plugins::kept::found::{caught_up, doc_named};
 use crate::plugins::kept::hands;
 use crate::plugins::kept::mirrors::here::{Ground, named as mirror_places};
 use crate::plugins::kept::mirrors::list::Looked as Mirrors;
+use crate::plugins::kept::mirrors::{clashes, comparing};
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{on_this_computer, same};
 use crate::plugins::kept::undo::as_seen;
@@ -209,7 +210,8 @@ impl Past<'_> {
         };
         let keeps = |place: &str, at: &Path| {
             let looked = Mirrors::of(self.session);
-            let docs = mirrored(&looked, self.pass, place, at).unwrap_or_default();
+            let id = |one: &Laid<'_>| one.doc.parse::<DocId>().ok();
+            let docs = mirrored(&looked, self.pass, (place, at), id).unwrap_or_default();
             let docs = docs.into_iter();
             docs.filter_map(|doc| Some(looked.state.docs.get(&doc)?.file.clone()))
                 .collect()
@@ -363,6 +365,14 @@ impl Past<'_> {
         if let Thing::Text { text } = of {
             return Ok(Side::Loose(text.as_str().to_owned()));
         }
+        if let Thing::Review { review } = of
+            && clashes::names(review.as_str())
+        {
+            let reads = |file: &str| self.versions().doc(file, DOCS).is_ok();
+            let with = (&reads as &dyn Fn(&str) -> bool, self.stopped);
+            let says = comparing::waiting(self.session, self.pass, review.as_str(), with)?;
+            return Ok(Side::Brought(says));
+        }
         if let Thing::Review { review } = of {
             let words = reviews::words(&held(self.session), self.pass, review.as_str())?;
             // It may be the plugin's own, so it is told apart from what is kept as a guess would be.
@@ -374,13 +384,7 @@ impl Past<'_> {
             }));
         }
         if let Some(named) = outside::named(of) {
-            let told = match named.version {
-                Some(version) => {
-                    self.outside(&named, Wants::Copies(READ), |file| file.then(version))
-                }
-                None => self.outside(&named, Wants::Now, |file| file.now()),
-            };
-            return Ok(Side::File(told?));
+            return Ok(Side::File(self.outside_now_or_then(&named)?.0));
         }
         let (id, version) = named_in(of)?;
         let needs = version.map_or(DOCS, |_| READ);
@@ -395,9 +399,52 @@ impl Past<'_> {
         }))
     }
 
+    /// What a file says now or said, and where it is.
+    fn outside_now_or_then(&self, named: &Named<'_>) -> Result<(Told, PathBuf), Fault> {
+        let wants = match named.version {
+            Some(_) => Wants::Copies(READ),
+            None => Wants::Now,
+        };
+        self.outside(named, wants, |file| {
+            let told = match named.version {
+                Some(version) => file.then(version),
+                None => file.now(),
+            };
+            Ok((told?, file.at.to_owned()))
+        })
+    }
+
+    /// A file next to the document that a mirror of the plugin keeps in it, without what the mirror puts there.
+    fn file_of(&self, named: &Named<'_>, doc: &Thing) -> Result<(Side, Side), Fault> {
+        let kept = self.side(doc)?;
+        let (told, at) = self.outside_now_or_then(named)?;
+        let (Side::Kept(words), Ok((file, _))) = (&kept, named_in(doc)) else {
+            return Ok((Side::File(told), kept));
+        };
+        let looked = Mirrors::of(self.session);
+        let id = doc_named(&looked.state, file).map(|kept| kept.id.to_string());
+        let brought = |one: &Laid<'_>| {
+            let its = id.as_deref() == Some(one.doc);
+            its.then(|| read_as(one, Some(words), &told.covered))?
+        };
+        let all = mirrored(&looked, self.pass, (named.place, &at), brought);
+        let side = match all.and_then(|all| all.into_iter().next()) {
+            Some(says) => Side::Brought(says),
+            None => Side::File(told),
+        };
+        Ok((side, kept))
+    }
+
     fn compared(&self, asked: &HistoryCompare) -> Result<Compared, Fault> {
         let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
-        let (was, now) = (self.side(&asked.was)?, self.side(&asked.now)?);
+        let (was, now) = match (outside::named(&asked.was), outside::named(&asked.now)) {
+            (Some(named), None) => self.file_of(&named, &asked.now)?,
+            (None, Some(named)) => {
+                let (now, was) = self.file_of(&named, &asked.was)?;
+                (was, now)
+            }
+            _ => (self.side(&asked.was)?, self.side(&asked.now)?),
+        };
         self.going()?;
         differences(was, now, from)
     }
@@ -520,8 +567,14 @@ fn done(made: Thing, print: Option<String>) -> Settled {
     }
 }
 
-/// The documents the mirrors of that plugin keep in that file now. One its mirror left there is no longer kept.
-fn mirrored(looked: &Mirrors, pass: &Pass, place: &str, at: &Path) -> Option<Vec<DocId>> {
+/// What `take` makes of each that the mirrors of that plugin keep in that file now. One its mirror left there is no longer
+/// kept.
+fn mirrored<T>(
+    looked: &Mirrors,
+    pass: &Pass,
+    (place, at): (&str, &Path),
+    take: impl Fn(&Laid<'_>) -> Option<T>,
+) -> Option<Vec<T>> {
     let (book, by) = (looked.book().ok()?, pass.whose());
     let its = |from: &str| unsigned(from).is_some_and(|(one, _, of)| one == by && of == place);
     let there = |row: &&Row| same(&row.at, at) && its(&row.from);
@@ -532,12 +585,12 @@ fn mirrored(looked: &Mirrors, pass: &Pass, place: &str, at: &Path) -> Option<Vec
     on_this_computer(|on| {
         let ground = Ground::asked_by(on, &looked.paths, (pass, &[]), mirror_places(&looked.state));
         let laid = ground.laid(&looked.state, &looked.here, &book);
-        let goes = |row: &&Row| {
+        let goes = |row: &Row| {
             let mut due = laid.due.iter().map(|one| one.thing());
-            due.any(|one| one.doc == row.doc && one.from == row.from && same(&one.at, &row.at))
+            let its = |one: &Laid<'_>| one.doc == row.doc && one.from == row.from;
+            take(&due.find(|one| its(one) && same(&one.at, &row.at))?)
         };
-        let kept = rows.into_iter().filter(goes);
-        kept.filter_map(|row| row.doc.parse().ok()).collect()
+        rows.into_iter().filter_map(goes).collect()
     })
 }
 

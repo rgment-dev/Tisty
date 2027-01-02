@@ -3223,6 +3223,7 @@
       "refusals": [
         "barred",
         "behind",
+        "changed",
         "denied",
         "invalid",
         "missing",

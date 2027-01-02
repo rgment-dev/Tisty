@@ -167,6 +167,33 @@ impl Form {
         }
     }
 
+    /// What the document would say with the words of the file, to be looked at and never written: a file that could not
+    /// be brought is read all the same. Without the document, only what the file says under the fixed words.
+    pub fn read(&self, doc: Option<&str>, file: &str) -> String {
+        let brought = doc.and_then(|doc| self.brought(doc, file.as_bytes()).ok());
+        if let Some((whole, _)) = brought {
+            return whole;
+        }
+        let file = file.replace("\r\n", "\n");
+        let words = self.beheaded(&file).to_owned();
+        let Some(doc) = doc.filter(|_| self.part != Part::Whole) else {
+            return words;
+        };
+        let kept = &doc[..self.begins(doc)];
+        match self.part {
+            Part::Code => format!("{kept}{}", fenced(&words, &language(&doc[kept.len()..]))),
+            _ if front::span(&words).is_some() => words,
+            _ => format!("{kept}{words}"),
+        }
+    }
+
+    fn beheaded<'a>(&self, file: &'a str) -> &'a str {
+        let bare = file.strip_prefix(BOM).unwrap_or(file);
+        let head = self.head.as_deref().map(|head| ended_like(head, bare));
+        head.and_then(|head| bare.strip_prefix(head.as_str()))
+            .unwrap_or(bare)
+    }
+
     // Where the words that go to the file begin.
     fn begins(&self, doc: &str) -> usize {
         let front = match self.part {
@@ -277,12 +304,7 @@ pub(super) fn found(form: &Form, file: &[u8]) -> Finish {
     let Ok(text) = std::str::from_utf8(file) else {
         return Finish::default();
     };
-    let bare = text.strip_prefix(BOM).unwrap_or(text);
-    let head = form.head.as_deref().map(|head| ended_like(head, bare));
-    let words = head
-        .and_then(|head| bare.strip_prefix(head.as_str()))
-        .unwrap_or(bare);
-    Finish::of(words, bare.len() != text.len())
+    Finish::of(form.beheaded(text), text.starts_with(BOM))
 }
 
 fn ended_like(head: &str, words: &str) -> String {

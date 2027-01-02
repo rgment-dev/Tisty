@@ -1055,7 +1055,7 @@ export type Thing =
       readonly script?: never;
       readonly text?: never;
     }
-  /** What waits for the person to decide: what is proposed. */
+  /** What waits for the person to decide: what is proposed, or a file of a mirror. */
   | {
       /** Which one, as reviews.list names it. */
       readonly review: string;
