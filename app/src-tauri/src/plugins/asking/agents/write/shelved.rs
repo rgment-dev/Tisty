@@ -35,7 +35,6 @@ struct Going<'a> {
 impl Desk<'_> {
     /// Its folder says whose computer a document is for, so its header is made to say the same.
     pub(super) fn shelved(&self, wish: Wish, asked: DocsMove) -> Result<Option<Change>, Fault> {
-        self.kept_up()?;
         let route = routed(self.session, self.pass, asked, true)?;
         if route.ops.is_empty() {
             return Ok(None);
@@ -64,7 +63,7 @@ impl Desk<'_> {
         let drafts = docs
             .iter()
             .fold(drafts, |all, one| all.rewritten(&one.file, &one.whole));
-        let expected = self.expected(&drafts);
+        let expected = self.promised(self.expected(&drafts));
         let named: Vec<&str> = all.iter().map(|one| one.was.file.as_str()).collect();
         let untouched = self.untouched(&expected, &named);
         let leaves: BTreeSet<String> = all
