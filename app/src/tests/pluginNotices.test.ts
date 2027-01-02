@@ -89,6 +89,17 @@ describe("a press on it", () => {
     expect(openedTask).not.toHaveBeenCalled();
   });
 
+  it("opens only while its plugin may still open things", async () => {
+    hosted(["notices.show", "ui.open"]);
+    call.mockImplementation(async () => {
+      hosted(["notices.show"]);
+      return null;
+    });
+    await openPressed("pomodoro", { kind: "task", id: "t1" }, show);
+    expect(call).toHaveBeenCalledOnce();
+    expect(openedTask).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["without ui.open", ["notices.show"]],
     ["once notices were taken back", ["ui.open"]],
