@@ -1973,6 +1973,21 @@ test("the kit of 1.1", async (t) => {
     for (const said of [untyped(ROOT, adding({}, "1.0.0")), untypedNext(APART, adding({}, "1.0.0"))]) assert.match(said.join("\n"), /chosen/);
   });
 
+  await t.test("takes what a permission of 1.1 is narrowed to, and only from a plugin of 1.1", async () => {
+    const { untyped: untypedNext } = await its("check.mjs");
+    const account = { signInAt: "https://example.com/authorize", keyFrom: "https://example.com/token", hosts: ["api.example.com"] };
+    const why = "To know.";
+    for (const [field, narrowed] of Object.entries({
+      programs: { id: "device.programs", programs: ["git"] },
+      accounts: { id: "network.signIn", accounts: [account] },
+      mirrors: { id: "events.hear", event: "mirrors" },
+    })) {
+      const asking = (api) => ({ ...MANIFEST, api, permissions: [{ ...narrowed, required: false, why }] });
+      assert.deepEqual(untypedNext(APART, asking("1.1.0")), []);
+      assert.match(untypedNext(APART, asking("1.0.0")).join("\n"), new RegExp(field));
+    }
+  });
+
   await t.test("leaves a plugin the types of the API it asks for, and brings those of 1.1 when it asks for it", async () => {
     const [{ updated: updatedNext }, { misled, offered }, { grown, led, newer }] = await Promise.all(["update.mjs", "kit.mjs", "check.mjs"].map(its));
     const { kit, publish, from } = publishedKit("with its types", { "rules.json": apiIs("1.1.0") });

@@ -36,11 +36,25 @@ export interface PluginPermission {
   readonly root?: "agents";
   // With `network.fetch`, the hosts it asks for, as "api.example.com": no scheme, port or path.
   readonly hosts?: readonly string[];
-  readonly event?: "tasks" | "docs" | "links" | "sync";
+  // With `network.signIn`, and needed there: the one to five services the person may sign in to.
+  readonly accounts?: readonly PluginAccount[];
+  // With `device.programs`, and needed there: up to 20 programs it may ask about, each by its bare name, as "git".
+  readonly programs?: readonly string[];
+  readonly event?: "tasks" | "docs" | "links" | "sync" | "mirrors" | "reviews";
   // The one type of document it is for, needed there: one of its own, `id/name`, for `ui.sheets`; any other, `diary`
   // included, for `ui.sheets-others`; and any for `docs.private`.
   // `diary` with `docs.write` writes in the diary, and in nothing else.
   readonly kind?: string;
+}
+
+// A service the person may sign in to. Both addresses start with https:// and have no port, user, `?` or `#`.
+export interface PluginAccount {
+  // Where the person signs in: no two services share it.
+  readonly signInAt: string;
+  // Where the key comes from.
+  readonly keyFrom: string;
+  // The one to five hosts the key goes to, as "api.example.com".
+  readonly hosts: readonly string[];
 }
 
 // A production library the package carries: each one in its lockfile, never a devDependency.
@@ -75,8 +89,8 @@ export interface PluginDocument {
     // Whether plugins see them. "own" is for the one that declares the type
     // and those given docs.private for it, and "hidden" for none, not even it.
     readonly plugins?: "hidden" | "own" | "visible";
-    // What counts them; each once.
-    readonly indices?: readonly ("brain" | "alike" | "review" | "forgotten")[];
+    // What counts them; each once. "map" is "brain" by another name.
+    readonly indices?: readonly ("brain" | "map" | "alike" | "review" | "forgotten")[];
     readonly notes?: boolean;
   };
 }
