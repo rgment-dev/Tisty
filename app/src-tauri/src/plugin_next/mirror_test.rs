@@ -109,7 +109,7 @@ fn a_document_the_plugin_does_not_reach_is_as_if_it_were_not_there() {
     let now = held(&room.session);
     let reaches = |record: &Installed, id: &str| {
         let kept = doc_named(&now.state, id).unwrap();
-        reached(&now.state, record, kept, "docs.write")
+        StandsNow::of(record).reaches(&now.state, kept, "docs.write")
     };
     for record in [&narrowed, &reads_less] {
         assert!(reaches(record, &near) && !reaches(record, &far));

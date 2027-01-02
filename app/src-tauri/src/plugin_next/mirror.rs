@@ -3,8 +3,8 @@ use std::sync::Mutex;
 use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{Of, Union};
-use tisty_core::model::{DocId, FolderId, Kept};
-use tisty_plugin::bridge::{holds, unlocks};
+use tisty_core::model::{DocId, Kept};
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
     MirrorAsked, MirrorDrop, MirrorList, MirrorPause, MirrorRun, MirrorSet,
 };
@@ -17,10 +17,11 @@ use super::Asked;
 use crate::Session;
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_bridge::lacks;
-use crate::plugins::door::folders::{folder_judged, folder_known};
-use crate::plugins::door::reach::{doc_judged, doc_reached, doc_within};
+use crate::plugins::door::folders::folder_known;
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::mirrors::{DOCS, Mirrored};
 use crate::plugins::kept::stored as store;
 
 mod asked;
@@ -48,8 +49,6 @@ pub mod undoing;
 pub mod yeses;
 
 pub(crate) use asked::needs;
-
-const DOCS: &str = "docs.read";
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -136,7 +135,7 @@ fn union(looked: &list::Looked, record: &Installed, one: MirrorAsked) -> Result<
     let finds = |id: &str| -> Option<DocId> {
         let kept = doc_named(state, id)?;
         (needs.iter())
-            .all(|permission| reached(state, record, kept, permission))
+            .all(|permission| StandsNow::of(record).reaches(state, kept, permission))
             .then_some(kept.id)
     };
     let names = asked::Names {
@@ -171,7 +170,8 @@ fn allowed(state: &State, record: &Installed, union: &Union) -> Result<(), Fault
 /// Whether its plugin could set a mirror again with what it says now, which another computer may have said.
 fn settable(looked: &list::Looked, record: &Installed, union: &Union) -> bool {
     let state: &State = &looked.state;
-    let may = |kept: &Kept| asked::needs(union.ways).all(|one| reached(state, record, kept, one));
+    let judged = StandsNow::of(record);
+    let may = |kept: &Kept| asked::needs(union.ways).all(|one| judged.reaches(state, kept, one));
     let there = |id: &DocId| state.papers().find(|one| one.id == *id).is_some_and(may);
     let keeps = |key: &String| store::keeps(state, &looked.paths.private(), record, key);
     asked::needs(union.ways).all(|one| holds(record, one))
@@ -221,55 +221,6 @@ fn chosen_by_words(union: &Union) -> bool {
 /// Whether all it keeps is what its plugin keeps for itself.
 fn only_own(union: &Union) -> bool {
     !union.own.is_empty() && union.of == Default::default() && !chosen_by_words(union)
-}
-
-// What the plugin could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
-pub(crate) fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
-    doc_within(state, record, kept, permission)
-        && (!holds(record, DOCS) || doc_reached(state, record, kept))
-}
-
-/// Whether a mirror goes on with a document that came by it. That takes no permission to read it, and gives none.
-pub(crate) fn keeps(state: &State, record: &Installed, kept: &Kept) -> bool {
-    let shut = !unlocks(record) && state.shut(kept.id);
-    doc_judged(state, record, kept, "mirror.in", shut)
-}
-
-/// The same, for whoever says by itself what is held back.
-fn reached_when(
-    state: &State,
-    record: &Installed,
-    kept: &Kept,
-    permission: &str,
-    held_back: bool,
-) -> bool {
-    let judged = |one| doc_judged(state, record, kept, one, held_back);
-    judged(permission) && (!holds(record, DOCS) || judged(DOCS))
-}
-
-/// Whether the plugin sees the folder of a mirror it set. One it does not see is as one that is not there: what is in a
-/// folder below it, which it may see, would tell that the one above holds it.
-// What the person put away since stays in its mirror, and there it waits.
-pub(crate) fn folder_seen(
-    state: &State,
-    record: &Installed,
-    folder: FolderId,
-    permission: &str,
-) -> bool {
-    let judged = |one: &str| {
-        let shut = |kept: &Kept| !unlocks(record) && state.shut(kept.id);
-        let takes = |kept: &Kept| reached_when(state, record, kept, one, shut(kept));
-        folder_judged(state, record, one, folder, (false, &takes))
-    };
-    judged(permission) && (!holds(record, DOCS) || judged(DOCS))
-}
-
-/// Whether some permission of the mirrors lets the plugin see that a document is there.
-fn seen_by(state: &State, record: &Installed, kept: &Kept) -> bool {
-    let shut = !unlocks(record) && state.shut(kept.id);
-    let any = ["mirror.out", "mirror.in"];
-    any.iter()
-        .any(|one| holds(record, one) && reached_when(state, record, kept, one, shut))
 }
 
 #[cfg(test)]

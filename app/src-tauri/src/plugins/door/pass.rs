@@ -76,7 +76,7 @@ pub(crate) struct Pass {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum Question {
+pub(super) enum Question {
     Holds(String),
     Doc(String, Place),
     /// That permission over all there is, held to no folder.
@@ -98,7 +98,7 @@ enum Question {
 }
 
 impl Question {
-    fn is_yes(&self, record: &Installed) -> bool {
+    pub(super) fn is_yes(&self, record: &Installed) -> bool {
         match self {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
@@ -525,8 +525,14 @@ impl Pass {
         &self.record
     }
 
+    /// For what is judged beside it in the door.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(super) fn judged(&self) -> &Installed {
+        &self.record
+    }
+
     // Only a yes is leaned on: what was a no cannot be taken back.
-    fn asks(&self, question: Question) -> bool {
+    pub(super) fn asks(&self, question: Question) -> bool {
         let yes = question.is_yes(&self.record);
         let mut used = self.used();
         if yes && !used.contains(&question) {

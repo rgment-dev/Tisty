@@ -15,7 +15,9 @@ use tisty_plugin::watching::MIRROR;
 use super::list::Looked;
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session, held};
 
@@ -141,7 +143,7 @@ fn named(
 ) -> Result<Vec<Pause>, Fault> {
     let (state, by) = (&looked.state, whose(record));
     let place = asked.place.0.as_ref().map(|one| one.as_str().to_owned());
-    let seen = |kept: &_| who == Who::Person || super::seen_by(state, record, kept);
+    let seen = |kept: &_| who == Who::Person || StandsNow::of(record).knows_of(state, kept);
     let of = asked.of.0.as_ref();
     let of = of.map(|of| super::one_of(looked, record, of, &seen));
     let doc = of.transpose()?.map(|of| of.to_string());

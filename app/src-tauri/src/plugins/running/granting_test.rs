@@ -321,7 +321,8 @@ fn a_plugin_is_let_to_send_on_the_yes_of_the_person_only_when_it_asks_for_it() {
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn taking_reading_back_lets_no_other_permission_reach_further() {
-    use crate::plugin_next::mirror::reached;
+    use crate::plugins::door::mirrors::StandsNow;
+    use crate::plugins::kept::mirrors::Mirrored;
     let (mut state, _, folder) = world();
     let id = ulid::Ulid::generate();
     let d = tisty_core::event::DocAdd {
@@ -340,7 +341,8 @@ fn taking_reading_back_lets_no_other_permission_reach_further() {
     };
     before.granted = vec![reading, grant("mirror.out", Reach::Everything)];
     before.declared.clone_from(&before.granted);
-    let reaches = |record: &Installed| reached(&state, record, &state.docs[&id], "mirror.out");
+    let reaches =
+        |record: &Installed| StandsNow::of(record).reaches(&state, &state.docs[&id], "mirror.out");
     assert!(!reaches(&before));
 
     let key = key_of("docs.read", &Reach::Everything);

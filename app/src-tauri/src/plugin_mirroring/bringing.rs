@@ -20,9 +20,10 @@ use tisty_plugin::record::Installed;
 use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, named_anew, writable};
-use crate::plugin_next::mirror::found::takes;
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::kinds::class_kept;
 use crate::plugins::kept::linked_book::linked_to;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::viewing::Stirred;
 
 /// Whether the plugin whose mirror it is may have words brought into that document.
@@ -115,7 +116,9 @@ pub fn takes_new(
     words: &str,
 ) -> Result<(), Why> {
     let places = Places::read(&paths.docs(), state);
-    if !takes(state, record, lands) || places.may_make(lands.folder, Making::Doc).is_err() {
+    if !StandsNow::of(record).brings_to(state, lands)
+        || places.may_make(lands.folder, Making::Doc).is_err()
+    {
         return Err(Why::Unagreed);
     }
     if words.len() as u64 > BODY_AT_MOST {

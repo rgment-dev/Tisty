@@ -31,6 +31,8 @@ pub(crate) mod items;
 pub(crate) mod kinds;
 pub(crate) mod linked_approved;
 pub(crate) mod linked_book;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod mirrors;
 pub(crate) mod os_folders;
 pub(crate) mod own;
 pub(crate) mod own_folders;

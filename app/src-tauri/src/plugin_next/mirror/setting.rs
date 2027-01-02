@@ -28,12 +28,13 @@ use tisty_plugin::watching::MIRROR;
 use ulid::Ulid;
 
 use super::asked::part_of;
-use super::found::takes;
 use super::here::{Ground, named};
 use super::list::{Looked, says, thing, to, word_of};
 use super::naming::{self, ShownScript};
 use crate::plugin_next::live::moved;
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
 use crate::unfinished::Unfinished;
@@ -343,14 +344,17 @@ fn tried(
         && names.iter().zip(all).all(|(name, (_, union))| {
             let grant = prints.get(name).and_then(|one| before.granted(name, one));
             let chosen = |grant: &Grant| {
-                !union.only_comes() || grant.lands.is_some_and(|one| takes(&then, record, one))
+                !union.only_comes()
+                    || grant
+                        .lands
+                        .is_some_and(|one| StandsNow::of(record).brings_to(&then, one))
             };
             grant.is_some_and(|grant| led(name, union, grant) && chosen(grant))
         });
     let lands: Landing = (names.iter().zip(all))
         .map(|(name, (_, union))| {
             let was = before.lands_of(name).filter(|_| union.only_comes());
-            was.filter(|one| takes(&then, record, *one))
+            was.filter(|one| StandsNow::of(record).brings_to(&then, *one))
         })
         .collect();
     let book = granted(before.clone(), &prints, &names, (all, &roots, &lands));
@@ -442,13 +446,13 @@ fn landing(state: &State, record: &Installed, chosen: Option<Lands>) -> ShownLan
         names.reverse();
         names.join(" / ")
     };
-    let open = |id: &FolderId| takes(state, record, Lands { folder: Some(*id) });
+    let open = |id: &FolderId| StandsNow::of(record).brings_to(state, Lands { folder: Some(*id) });
     let all = state.folders.keys().copied().filter(open);
     let mut folders: Vec<_> = (all.map(|id| ShownFolder { id, path: path(id) })).collect();
     folders.sort_by_cached_key(|one| (one.path.to_lowercase(), one.id));
     ShownLands {
         folders,
-        root: takes(state, record, Lands::default()),
+        root: StandsNow::of(record).brings_to(state, Lands::default()),
         chosen,
     }
 }
@@ -494,7 +498,7 @@ pub fn unagreed(
     let all = vec![(key.to_owned(), union.clone())];
     let roots = roots(ground, &by, &all);
     let lands = book.lands_of(&name).filter(|_| union.only_comes());
-    let lands = lands.filter(|one| takes(state, record, *one));
+    let lands = lands.filter(|one| StandsNow::of(record).brings_to(state, *one));
     let agreed = |(place, root): (&String, &PathBuf)| {
         let chosen = |one: &Grant| one.lands.is_none() || lands.is_some();
         grant.is_some_and(|one| one.reaches(place, root) && chosen(one))
@@ -1054,7 +1058,8 @@ fn agreed(
         }
         let mut lands = asked.all.iter().zip(&asked.lands);
         let lands = lands.all(|((_, union), one)| {
-            !union.only_comes() || one.is_some_and(|one| takes(&session.state, record, one))
+            !union.only_comes()
+                || one.is_some_and(|one| StandsNow::of(record).brings_to(&session.state, one))
         });
         if !lands {
             return Err(Refusal::of("mirrorsChanged"));

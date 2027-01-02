@@ -968,12 +968,7 @@ fn a_folder_it_stops_seeing_halfway_is_written_no_more_though_the_document_is_se
     let less = Installed::read(less.to_string().as_bytes()).unwrap();
     {
         let now = held(&room.session);
-        assert!(reached(
-            &now.state,
-            &less,
-            &now.state.docs[&id],
-            "mirror.out"
-        ));
+        assert!(StandsNow::of(&less).reaches(&now.state, &now.state.docs[&id], "mirror.out"));
     }
     let seen = Cell::new(0);
     let told = room.round_with(&|one| {

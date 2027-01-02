@@ -16,6 +16,8 @@ use super::here::{Ground, named};
 use super::list::Looked;
 use super::setting;
 use crate::Session;
+use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer};
 use crate::plugins::kept::synced::whose;
 
@@ -53,7 +55,7 @@ fn names(looked: &Looked, record: &Installed, asked: &MirrorRun) -> Result<Optio
             return Err(Refused::Missing.into());
         }
     }
-    let seen = |kept: &_| super::seen_by(state, record, kept);
+    let seen = |kept: &_| StandsNow::of(record).knows_of(state, kept);
     let of = asked.of.0.as_ref();
     of.map(|of| super::one_of(looked, record, of, &seen))
         .transpose()

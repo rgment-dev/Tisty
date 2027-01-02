@@ -31,8 +31,10 @@ use super::list::{Looked, says, standing_of};
 use super::pausing::Who;
 use crate::plugin_bridge::lacks;
 use crate::plugin_next::live::moved;
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
@@ -298,7 +300,7 @@ fn doc_of(state: &State, record: &Installed, one: &Thing) -> Result<DocId, Fault
         return Err(Fault::invalid("of"));
     };
     let kept = doc_named(state, doc.as_str());
-    let kept = kept.filter(|kept| super::seen_by(state, record, kept));
+    let kept = kept.filter(|kept| StandsNow::of(record).knows_of(state, kept));
     Ok(kept.ok_or(Refused::Missing)?.id)
 }
 
