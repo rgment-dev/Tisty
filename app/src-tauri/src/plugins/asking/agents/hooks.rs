@@ -80,6 +80,8 @@ pub(crate) struct Shown {
     warns: Vec<&'static str>,
     everywhere: bool,
     door: bool,
+    /// The person has it paused, and the yes resumes it.
+    paused: bool,
     files: Vec<Reached>,
     idle: Vec<Idle>,
 }
@@ -619,6 +621,7 @@ fn made(session: &Session, pass: &Pass, wish: Wish, asked: &NewHook) -> Result<C
             warns: Vec::new(),
             everywhere: asked.everyone,
             door: true,
+            paused: false,
             files: Vec::new(),
             idle: Vec::new(),
         },
@@ -663,6 +666,7 @@ fn brought(
             needs: None,
             everywhere: false,
             door: true,
+            paused: false,
             files: one
                 .files
                 .iter()
@@ -702,6 +706,7 @@ pub(crate) fn shown(on: bool, distro: Option<String>, coming: Coming) -> Shown {
         rows,
         leaves,
         returns,
+        paused,
         ..
     } = coming;
     let mut files: Vec<Reached> = Vec::new();
@@ -739,6 +744,7 @@ pub(crate) fn shown(on: bool, distro: Option<String>, coming: Coming) -> Shown {
         warns: Vec::new(),
         everywhere: false,
         door: look.door,
+        paused: on && paused,
         files,
         idle: rows
             .iter()

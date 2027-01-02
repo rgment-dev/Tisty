@@ -223,6 +223,18 @@ fn one_that_rests_leaves_the_old_book_and_comes_back_when_it_goes_on() {
 }
 
 #[test]
+fn a_pause_is_told_by_its_document_or_its_name_and_by_no_other() {
+    let world = World::gone_over();
+    let told = |file: &str, name: &str| world.with(|went, on| went.is_paused(on.home, file, name));
+    assert!(!told(FILE, name()));
+    world.rests(Some(Rest::Paused));
+    assert!(told(FILE, "renamed.sh") && told("other.md", name()));
+    assert!(!told("other.md", "other.sh"));
+    world.rests(Some(Rest::Off));
+    assert!(!told(FILE, name()), "a switch is no pause of theirs");
+}
+
+#[test]
 fn it_rests_too_while_its_plugin_may_not_have_scripts_that_run() {
     let mut world = World::gone_over();
     world.plugin = Plugin::Rests;

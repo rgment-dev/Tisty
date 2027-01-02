@@ -473,6 +473,10 @@ pub(crate) fn yes_kept(
     let kept_yes = yes.clone();
     ledger.register_hook(file, yes);
     ledger.keep(data).map_err(super::agents_sync::refused)?;
+    if distro.is_none() {
+        let (here, home) = (super::agents_sync::here(), session.paths.plugins());
+        HooksWent::registered(data, &here, &home, (file, &kept_yes.name));
+    }
     // Only once the ledger holds the new yes do the older copies go.
     if let Some(name) = renamed_from {
         agents::drop_scripts(&scripts, &name);

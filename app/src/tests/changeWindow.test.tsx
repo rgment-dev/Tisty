@@ -43,6 +43,7 @@ const REGISTERS: NonNullable<AgentChange["registers"]> = {
   warns: [],
   everywhere: false,
   door: true,
+  paused: false,
   files: [{ agent: "Claude Code", at: "~/.claude/settings.json", does: "writes", raw: null }],
   idle: [{ agent: "Codex", why: "no-moment" }],
 };
@@ -109,6 +110,16 @@ describe("the window of a change that waits", () => {
     expect(button("agentApproveOnly")?.disabled).toBe(false);
     act(() => reached(true));
     await press("agentApproveRegister");
+    expect(said.mock.calls).toEqual([["register"]]);
+  });
+
+  it("says that a hook the person paused resumes if it is registered here", async () => {
+    const said = shown({ ...HOOK, registers: { ...REGISTERS, paused: true } });
+    expect(screen.getByText(t("agentHookWasPaused"))).toBeTruthy();
+    expect(button("agentApproveRegister")).toBeNull();
+    expect(button("agentApproveOnly")).toBeTruthy();
+    act(() => reached(true));
+    await press("agentApproveResume");
     expect(said.mock.calls).toEqual([["register"]]);
   });
 

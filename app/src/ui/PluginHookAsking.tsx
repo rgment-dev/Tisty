@@ -24,6 +24,7 @@ const YES = {
   makes: "agentHookMake",
   brings: "pluginHookBringsYes",
   registers: "agentHookAskYes",
+  resumes: "agentHookAskResume",
   unregisters: "agentHookUnregisterYes",
 } as const;
 
@@ -69,6 +70,7 @@ export function hookWarnings(asked: Omit<HookAsked, "kind" | "plugin">, now: Dat
       (came.via
         ? fill("agentHookCame", came.via, stamped(came.at, now))
         : fill("agentHookCameSomeone", "", stamped(came.at, now))),
+    asked.paused && t("agentHookWasPaused"),
     runs && !asked.door && t("agentHookDoorShut"),
     runs &&
       shortOnEveryTool({ event: asked.event, tools: asked.tools, timeout: asked.seconds }) &&
@@ -212,7 +214,7 @@ export default function PluginHookAsking({ asked, question }: Asking<HookAsked>)
           aria-describedby={runs ? why : undefined}
           onClick={() => yes([])}
         >
-          {t(returns ? "agentHookOriginalPutBackYes" : YES[asked.does])}
+          {t(returns ? "agentHookOriginalPutBackYes" : YES[asked.paused ? "resumes" : asked.does])}
         </button>
       </div>
     </Modal>

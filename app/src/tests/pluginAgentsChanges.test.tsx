@@ -131,6 +131,7 @@ it("tells it was approved though the hook could not be registered here", async (
     warns: [],
     everywhere: false,
     door: true,
+    paused: false,
     files: [],
     idle: [],
   } as const;

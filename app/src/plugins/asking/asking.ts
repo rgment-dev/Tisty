@@ -244,6 +244,8 @@ export interface HookAsked {
   readonly everywhere: boolean;
   // Whether agents may work in Tisty: with it shut, the hook lets every call through.
   readonly door: boolean;
+  /** The person has it paused, and their yes resumes it. */
+  readonly paused: boolean;
   readonly files: readonly {
     readonly agent: string;
     readonly at: string;

@@ -153,6 +153,28 @@ impl HooksWent {
         self.hooks.contains_key(file)
     }
 
+    /// Whether a new yes in the old book to that document, by that name, would lift a pause of the person.
+    pub fn is_paused(&self, home: &Path, file: &str, name: &str) -> bool {
+        let its = self.hooks.get(file).map(|one| one.yes.name.as_str());
+        let mut touched = its.into_iter().chain([name]);
+        touched.any(|name| scripts::was_paused(home, OWNER, name))
+    }
+
+    /// Ends the pause of a hook the person just registered in the old book: of one whose script Agents dropped, and of one
+    /// whose pause that book was not told yet, as the same yes would not read as a new one.
+    pub fn registered(data: &Path, here: &str, home: &Path, (file, name): (&str, &str)) {
+        if matches!(scripts::kept(home, OWNER, name), Kept::Absent) {
+            let _ = scripts::forget(home, OWNER, name);
+        }
+        let Some(mut went) = Self::open(data, here) else {
+            return;
+        };
+        let over = went.hooks.get(file).cloned();
+        if let Some(over) = over.filter(|one| scripts::was_paused(home, OWNER, &one.yes.name)) {
+            let _ = went.marks(data, file, &over.yes, Back::Left);
+        }
+    }
+
     /// Has the old book say of each what the person says of its script now, for an earlier Tisty to go by. One that cannot
     /// be settled stays as it was until the next time.
     pub fn agree(&mut self, on: &Ground<'_>) {

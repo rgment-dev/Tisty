@@ -5,6 +5,7 @@ use tisty_plugin::record::{Installed, RECORDS};
 use super::super::Crossed;
 use super::super::tests::{ALL, Lab, agents_of, machine};
 use super::*;
+use crate::answers::hooks_foreseen::{register, registering};
 use crate::answers::hooks_original::tests::{Set, registered, set, take};
 use crate::answers::user_hooks::{none_retired, retired_at};
 
@@ -47,6 +48,11 @@ impl Hooked {
     fn hooks(&self) -> bool {
         let place = || Some(self.place.clone());
         self.lab.with(|one| one.hooks(&place))
+    }
+
+    fn registers(&self, print: &str) {
+        let session = held(&self.lab.session);
+        register(&session, &self.file, print, None, Some(&self.place)).unwrap();
     }
 
     fn archives(&self) {
@@ -188,4 +194,66 @@ fn paused_and_its_document_gone_it_leaves_whole_and_what_they_had_comes_back_onl
     assert!(!now.contains("run-hook") && now.contains("bash ~/.claude/hooks/guard.sh"));
     assert!(!one.as_a_script() && !one.told_in_the_old_book());
     assert!(!one.hooks());
+}
+
+#[test]
+fn registering_one_they_paused_says_that_it_resumes_and_their_yes_does_it() {
+    let one = Hooked::new();
+    one.keeps();
+    one.hooks();
+    let home = one.lab.paths().plugins();
+    let asked = || registering(&held(&one.lab.session), &one.file, None, Some(&one.place)).unwrap();
+    assert!(!asked().paused, "it runs");
+
+    scripts::pause(&home, "agents", NAME, true).unwrap();
+    one.hooks();
+    let coming = asked();
+    assert!(coming.paused && !coming.settled);
+    one.hooks();
+    assert!(
+        scripts::was_paused(&home, "agents", NAME),
+        "asking lifts nothing"
+    );
+
+    one.registers(&coming.look.print);
+    one.hooks();
+    assert!(one.as_a_script() && one.told_in_the_old_book());
+    assert!(!scripts::was_paused(&home, "agents", NAME));
+    assert!(!asked().paused);
+}
+
+#[test]
+fn a_pause_the_old_book_was_not_told_yet_ends_with_their_yes_too() {
+    let one = Hooked::new();
+    one.keeps();
+    one.hooks();
+    let home = one.lab.paths().plugins();
+    scripts::pause(&home, "agents", NAME, true).unwrap();
+    assert!(one.told_in_the_old_book());
+    let look = registering(&held(&one.lab.session), &one.file, None, Some(&one.place)).unwrap();
+    one.registers(&look.look.print);
+    one.hooks();
+    assert!(one.as_a_script() && one.told_in_the_old_book());
+    assert!(!scripts::was_paused(&home, "agents", NAME));
+}
+
+#[test]
+fn one_they_paused_says_so_too_once_its_script_was_dropped_and_their_yes_ends_it() {
+    let one = Hooked::new();
+    one.keeps();
+    one.hooks();
+    let home = one.lab.paths().plugins();
+    scripts::pause(&home, "agents", NAME, true).unwrap();
+    one.hooks();
+    assert!(scripts::dropped(&home, "agents", NAME).unwrap());
+    one.hooks();
+    one.hooks();
+    let asked = || registering(&held(&one.lab.session), &one.file, None, Some(&one.place)).unwrap();
+    let coming = asked();
+    assert!(coming.paused);
+
+    one.registers(&coming.look.print);
+    assert!(!scripts::was_paused(&home, "agents", NAME));
+    one.hooks();
+    assert!(one.as_a_script() && one.told_in_the_old_book());
 }
