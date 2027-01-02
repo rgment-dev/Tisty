@@ -832,43 +832,30 @@ mod with_an_account {
         assert!(kept.key_from.accept().is_err());
     }
 
-    // An address nothing answers at, so the request is still under way when the account goes.
     #[test]
     fn an_account_taken_back_while_it_waits_ends_the_call() {
         let kept = kept();
         let private = kept.paths.private();
-        let account = Account {
-            at: Url::parse("https://accounts.example.com/authorize").unwrap(),
-            client: "calendar".to_owned(),
-            key_from: "https://accounts.example.com/token".parse().unwrap(),
-            sites: vec!["192.0.2.1".to_owned()],
-        };
-        let keys = Keys {
-            access: "access-of-the-silent-one".to_owned(),
-            refresh: None,
-            until: None,
-        };
-        let name = accounts::keep(&private, ID, account, &keys).unwrap();
-        let mut asked = asked_with("https://api.example.com/v1", &name);
-        asked.url = Url::parse("https://192.0.2.1/").unwrap();
-        asked.account.as_mut().unwrap().given[0].hosts = vec!["192.0.2.1".to_owned()];
-        asked.patience = std::time::Duration::from_secs(30);
-        let key = Key {
-            header: AUTHORIZATION,
-            value: HeaderValue::from_static("Bearer access-of-the-silent-one"),
-            host: "192.0.2.1".to_owned(),
-            hidden: Hidden::of(&How::Bearer, "access-of-the-silent-one"),
-        };
-        let folder = private.clone();
-        let taking = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(500));
+        let watched = asked_of(&kept, "https://api.example.com/v1", &kept.name);
+        let door = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut sent = watched.clone();
+        sent.url = Url::parse(&format!("http://{}/", door.local_addr().unwrap())).unwrap();
+        sent.patience = std::time::Duration::from_secs(30);
+        let (folder, name) = (private.clone(), kept.name.clone());
+        let (arrives, arrived) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (line, _) = door.accept().unwrap();
             accounts::let_go(&folder, ID, &name).unwrap();
+            arrives.send(line).unwrap();
         });
+        let stopped = taken_back(watched, private, &|| false);
 
-        let said = reached(asked, Some(key), &kept.paths, true, &|| false);
+        let said = fetched(sent, None, false, &stopped);
 
         assert_eq!(said.err(), Some(Refused::Cancelled));
-        taking.join().unwrap();
+        arrived
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .unwrap();
     }
 
     #[test]
