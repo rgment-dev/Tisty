@@ -10,7 +10,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
-use crate::plugin_bridge::answer;
+use crate::plugins::door::bridge::answer;
 
 const DECEMBER: &str = "# December\n\n## Saturday 26\n\nMine.\n\n> [!IDEA] 2026-12-26 10:11 · pink · right\n> Buy stamps\n\n**2026-12-26 11:30** · Helper\n\nDone.\n\n## Day 31\n\nLast.\n";
 

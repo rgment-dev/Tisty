@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::*;
-use crate::plugin_bridge::{Planned, answer, plan};
 use crate::plugins::calls::tasks::searched::asked as tasks_asked;
+use crate::plugins::door::bridge::{Planned, answer, plan};
 use crate::plugins::door::pass::let_in;
 use crate::plugins::door::sight::sight;
 use crate::plugins::kept::searching as search;
@@ -1078,7 +1078,7 @@ fn a_plugin_lists_the_diagrams_folder_only_with_a_document_in_it_and_bare() {
 
 mod next {
     use super::*;
-    use crate::plugin_bridge::plan_until;
+    use crate::plugins::door::bridge::plan_until;
     use crate::plugins::door::pass::testing::passing;
     use jiff::civil::date;
     use tisty_core::event::Refer;

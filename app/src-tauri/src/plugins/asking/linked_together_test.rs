@@ -803,7 +803,7 @@ fn the_check_answers_its_items_with_no_next_page() {
     let room = room();
     let who = plugin("t-check-empty");
 
-    let said = crate::plugin_bridge::call_until(
+    let said = crate::plugins::door::bridge::call_until(
         &room.session,
         &who,
         Method::LinkedCheck,
@@ -822,7 +822,7 @@ fn the_answer_of_a_call_for_several_files_is_a_together_with_its_files() {
     let made = room.doc("# Made\n\nnew");
     let args = changes(vec![writes(&made, A), removes(B)]);
 
-    let said = crate::plugin_bridge::call_until(
+    let said = crate::plugins::door::bridge::call_until(
         &room.session,
         &who,
         Method::LinkedPropose,

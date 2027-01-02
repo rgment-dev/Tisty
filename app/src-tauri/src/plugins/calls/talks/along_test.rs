@@ -6,6 +6,7 @@ use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::held;
+use crate::plugins::door::bridge::called;
 use crate::plugins::door::pass::let_in;
 
 const DOCS: &str = "docs.read";
@@ -56,7 +57,7 @@ fn what_goes_along_ends_with_the_leave_that_let_it_be_read_and_with_no_other() {
     let pass = calling(holding(&[SEND, DOCS, TASKS]), SEND);
     let approved = Approved::default();
     assert!(approved.open(holding(&[SEND, DOCS, TASKS])));
-    let along = Along::of(&pass, &session, &approved, &|| false);
+    let along = Along::of(&pass, (&session, Reads(called)), &approved, &|| false);
 
     assert!(matches!(along.brings(&doc), Ok(Beside::Text(said)) if said.contains("A quay.")));
     assert!(!along.ended());
@@ -77,7 +78,7 @@ fn a_thing_it_may_not_read_does_not_go_along_and_ends_nothing() {
     let pass = calling(holding(&[SEND, TASKS]), SEND);
     let approved = Approved::default();
     assert!(approved.open(holding(&[SEND, TASKS])));
-    let along = Along::of(&pass, &session, &approved, &|| false);
+    let along = Along::of(&pass, (&session, Reads(called)), &approved, &|| false);
 
     assert!(along.brings(&doc).is_err());
     approved.open(holding(&[SEND]));

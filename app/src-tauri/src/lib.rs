@@ -46,10 +46,8 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
-mod plugin_bridge;
 mod plugin_events;
 mod plugin_lending;
-mod plugin_next;
 mod plugin_passing;
 #[cfg(test)]
 #[path = "plugin_samples_test.rs"]
@@ -1010,6 +1008,8 @@ pub fn run() {
         .setup(|app| {
             #[cfg(tisty_flag = "plugin_talks")]
             app.manage(plugins::calls::talks::Talks::default());
+            #[cfg(tisty_flag = "plugin_talks")]
+            app.manage(plugins::calls::talks::Reads(plugins::door::bridge::called));
             #[cfg(tisty_flag = "plugin_talks")]
             app.manage(plugins::calls::talks::settling::Tries::default());
             app.manage(plugins::calls::device::programs::Looking::default());

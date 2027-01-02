@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::sync::Mutex;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Refused};
@@ -13,10 +13,18 @@ use crate::Session;
 use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 
+type Reading =
+    fn(&Mutex<Session>, &Pass, Method, &Value, &dyn Fn() -> bool) -> Result<Value, Fault>;
+
+/// How a call that reads is answered, for whoever brings what the plugin may read.
+#[derive(Clone, Copy)]
+pub struct Reads(pub Reading);
+
 pub struct Along<'a> {
     pass: &'a Pass,
     session: &'a Mutex<Session>,
     approved: &'a Approved,
+    reads: Reads,
     stopped: &'a dyn Fn() -> bool,
     /// What let each thing be read: with one taken back, none of it goes.
     read: RefCell<Vec<Pass>>,
@@ -25,7 +33,7 @@ pub struct Along<'a> {
 impl<'a> Along<'a> {
     pub const fn of(
         pass: &'a Pass,
-        session: &'a Mutex<Session>,
+        (session, reads): (&'a Mutex<Session>, Reads),
         approved: &'a Approved,
         stopped: &'a dyn Fn() -> bool,
     ) -> Self {
@@ -33,6 +41,7 @@ impl<'a> Along<'a> {
             pass,
             session,
             approved,
+            reads,
             stopped,
             read: RefCell::new(Vec::new()),
         }
@@ -57,7 +66,7 @@ impl<'a> Along<'a> {
         };
         let pass = self.pass.also(method)?;
         let ended = || self.ended() || !pass.keeps_its_yeses(self.approved);
-        let read = crate::plugin_bridge::called(self.session, &pass, method, &args, &ended)?;
+        let read = (self.reads.0)(self.session, &pass, method, &args, &ended)?;
         self.read.borrow_mut().push(pass);
         Ok(Beside::Text(read.to_string()))
     }

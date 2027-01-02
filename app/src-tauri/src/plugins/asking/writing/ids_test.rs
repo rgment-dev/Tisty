@@ -12,7 +12,7 @@ fn newer() -> Installed {
 
 impl Room {
     fn asks(&self, who: &Installed, method: Method, args: Value) -> Result<Value, Fault> {
-        crate::plugin_bridge::call_until(&self.session, who, method, &args, &|| false)
+        crate::plugins::door::bridge::call_until(&self.session, who, method, &args, &|| false)
     }
 
     fn entries(&self, who: &Installed, doc: &Doc) -> Value {

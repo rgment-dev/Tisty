@@ -12,10 +12,10 @@ use tisty_plugin::watching::watched;
 
 use super::pass::again;
 use super::patience::patience;
-use crate::plugin_bridge::answered;
 use crate::plugins::Pass;
 use crate::plugins::asking::writing::HandAt;
 use crate::plugins::calls::live::{Told, whole};
+use crate::plugins::door::bridge::answered;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::calls::{Calls, until_free};
 use crate::plugins::kept::watches::{Key, Watch, Watches};

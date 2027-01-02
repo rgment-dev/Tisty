@@ -31,9 +31,6 @@ use crate::plugins::kept::sight::Sight;
 use crate::plugins::kept::why;
 use crate::{Session, held};
 
-#[path = "plugin_bridge_agents.rs"]
-pub mod agents;
-
 use crate::plugins::asking::run_once;
 use crate::plugins::asking::words::Words;
 use crate::plugins::calls::docs::listing;
@@ -482,7 +479,7 @@ pub(crate) fn answered(
             stopped: &stopped,
             asking: &|now| ticket.waits_on_the_person(now),
         };
-        return crate::plugin_next::answered(&called).map_err(ended);
+        return crate::plugins::door::families::answered(&called).map_err(ended);
     }
     let apart = pass.asked_apart(&session);
     let apart = apart.map_err(|why| ended(why.into()))?;
@@ -589,9 +586,9 @@ pub fn plugin_cancel(calls: tauri::State<'_, Calls>, id: String, call: String) {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_test.rs"]
+#[path = "bridge_test.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "plugin_bridge_brain_test.rs"]
+#[path = "bridge_brain_test.rs"]
 mod brain_tests;

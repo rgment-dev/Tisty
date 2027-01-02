@@ -12,7 +12,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
-use crate::plugin_bridge::{answer_in, call_until};
+use crate::plugins::door::bridge::{answer_in, call_until};
 use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::aside;
 use crate::plugins::kept::stored::Store;

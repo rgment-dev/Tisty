@@ -23,7 +23,7 @@ fn keeper() -> Installed {
 }
 
 fn asks(room: &Room, who: &Installed, method: Method, args: Value) -> Result<Value, Fault> {
-    crate::plugin_bridge::call_until(&room.session, who, method, &args, &|| false)
+    crate::plugins::door::bridge::call_until(&room.session, who, method, &args, &|| false)
 }
 
 fn listed(room: &Room, who: &Installed, doc: &Doc) -> Value {

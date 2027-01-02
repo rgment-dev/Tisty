@@ -36,7 +36,8 @@ impl Room {
     fn entries(&self, who: &Installed, doc: &str) -> Vec<Value> {
         let args = said!({ "id": doc });
         let method = Method::DocsListEntries;
-        let all = crate::plugin_bridge::call_until(&self.session, who, method, &args, &|| false);
+        let all =
+            crate::plugins::door::bridge::call_until(&self.session, who, method, &args, &|| false);
         all.unwrap()["items"].as_array().unwrap().clone()
     }
 

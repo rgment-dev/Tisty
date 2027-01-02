@@ -6,7 +6,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
-use crate::plugin_bridge::call_until;
+use crate::plugins::door::bridge::call_until;
 
 struct Room {
     session: Housed<Mutex<Session>>,

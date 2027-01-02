@@ -47,7 +47,7 @@ struct One {
 
 fn listed(room: &Room, who: &Installed, doc: &str) -> Vec<Value> {
     let args = said!({ "id": doc });
-    let all = crate::plugin_bridge::call_until(
+    let all = crate::plugins::door::bridge::call_until(
         &room.session,
         who,
         Method::DocsListEntries,

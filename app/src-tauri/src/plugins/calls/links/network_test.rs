@@ -11,7 +11,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
-use crate::plugin_bridge::call_until;
+use crate::plugins::door::bridge::call_until;
 
 const MAP: &str = "attachments/map-1a2b3c4d.png";
 const PLAN: &str = "attachments/plan-5e6f7a8b.png";

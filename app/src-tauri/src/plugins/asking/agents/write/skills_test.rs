@@ -987,7 +987,7 @@ fn settling_skills_takes_writing_and_reading_reach_and_asking_writes_nothing() {
         lab.record.granted = granted;
         lab.record.granted.retain(|one| one.id == DOCS);
         assert_eq!(
-            crate::plugin_bridge::call_until(
+            crate::plugins::door::bridge::call_until(
                 &lab.lent.session,
                 &lab.record,
                 Method::AgentsResolveShort,
