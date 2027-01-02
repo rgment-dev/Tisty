@@ -292,6 +292,20 @@ describe("a plugin that asks to connect to an address", () => {
     await asked;
   });
 
+  it("tells the plugin that it changed under a yes, and leaves only to close", async () => {
+    yes.mockRejectedValueOnce({ code: "stopped" });
+    render(<PluginAsking />);
+    const refused = expect(ask()).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    await press(t("pluginSiteLook"));
+    await press(t("pluginSiteYes"));
+    expect(screen.getByRole("alert").textContent).toBe(t("stopped"));
+    for (const name of ["pluginSiteYes", "pluginSiteChange"] as const)
+      expect(screen.queryByRole("button", { name: t(name) })).toBeNull();
+    await press(t("close"));
+    await refused;
+  });
+
   it("keeps the question when what they said could not be kept", async () => {
     yes.mockRejectedValueOnce({ code: "sitesFull" });
     render(<PluginAsking />);

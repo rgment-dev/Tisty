@@ -3,7 +3,7 @@ import type { SiteLooked } from "../api/pluginGivenSites";
 import { fill, t } from "../locales";
 import type { SiteAsked } from "../plugins/asking/asking";
 import { troubleOf } from "../plugins/kept/keeping";
-import { type Asking, Trouble, useAnswer } from "./AskingParts";
+import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
 import { mild, strong } from "./Rows";
@@ -50,7 +50,8 @@ function Found({ found, asks }: { found: SiteLooked; asks: boolean }) {
 
 /** Where the person writes or takes the address a plugin may connect to, and sees where it leads before they say yes. */
 export default function SiteAsking({ asked, question }: Asking<SiteAsked>) {
-  const { ready, busy, trouble, no, yes } = useAnswer(question);
+  const answer = useAnswer(question);
+  const { ready, busy, trouble, spent, no } = answer;
   const [said, setSaid] = useState(asked.address);
   const [found, setFound] = useState<SiteLooked>();
   const [looking, setLooking] = useState(false);
@@ -87,22 +88,20 @@ export default function SiteAsking({ asked, question }: Asking<SiteAsked>) {
           <Found found={found} asks={asked.asks} />
           <p className="mt-3 text-[11.5px] leading-relaxed text-faint">{t("pluginSiteHere")}</p>
           <Trouble said={trouble} />
-          <div className="mt-5 flex justify-end gap-2">
-            <button type="button" className={`${mild} mr-auto`} disabled={busy} onClick={back}>
-              {t("pluginSiteChange")}
-            </button>
-            <button type="button" className={mild} disabled={busy} onClick={no}>
-              {t("pluginTargetsNo")}
-            </button>
-            <button
-              type="button"
-              className={strong}
-              disabled={!ready || !seen}
-              onClick={() => yes([found.ticket])}
-            >
-              {t("pluginSiteYes")}
-            </button>
-          </div>
+          <Answers
+            answer={answer}
+            yes={t("pluginSiteYes")}
+            no={t("pluginTargetsNo")}
+            unread={!seen}
+            marked={[found.ticket]}
+            beside={
+              !spent && (
+                <button type="button" className={`${mild} mr-auto`} disabled={busy} onClick={back}>
+                  {t("pluginSiteChange")}
+                </button>
+              )
+            }
+          />
         </>
       ) : (
         <form onSubmit={(e) => void look(e)}>

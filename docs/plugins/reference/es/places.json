@@ -20,6 +20,7 @@
         "distros": "Con `true`, también busca lo que sugiere en cada distribución de Linux de este equipo. Requiere `platform.wsl`."
       },
       "errors": {
+        "changed": "El plugin, o lo que puede hacer, cambió mientras la persona miraba. No se dio ningún lugar.",
         "denied": "Falta un permiso, como `platform.wsl` para `distros`, o la persona no hizo clic ni presionó una tecla justo antes.",
         "invalid": "Falta un parámetro, no existe o no está bien formado, como `place` junto con `suggest`.",
         "missing": "El plugin no tiene el lugar indicado en `place`."

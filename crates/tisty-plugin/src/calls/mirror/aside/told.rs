@@ -145,6 +145,10 @@ impl Described for FilesForgetAside {
                 Refused::Unfit,
                 "Tisty cannot show the piece with its passwords and keys covered, so it does not ask.",
             ),
+            (
+                Refused::Changed,
+                "The plugin, or what it may do, changed while the person looked, so the piece is still kept.",
+            ),
         ],
         limits: &[],
         ..NEXT

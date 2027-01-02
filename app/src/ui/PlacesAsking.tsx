@@ -3,12 +3,12 @@ import type { PlaceOffer } from "../api/pluginPlaces";
 import { fill, t } from "../locales";
 import type { PlacesAsked } from "../plugins/asking/asking";
 import { troubleOf } from "../plugins/kept/keeping";
-import { type Asking, Trouble, useAnswer } from "./AskingParts";
+import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
 import PlaceSaid from "./PlaceSaid";
 import { placeEndingsSaid, placeUseSaid } from "./placeWords";
-import { mild, strong } from "./Rows";
+import { mild } from "./Rows";
 import { plainToSee } from "./unseen";
 
 function Offer({
@@ -47,7 +47,8 @@ function Offer({
 
 /** Where the person says which folders or files of theirs a plugin may use, and for what. Only here is where each is told. */
 export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
-  const { ready, busy, trouble, no, yes } = useAnswer(question);
+  const answer = useAnswer(question);
+  const { busy, trouble, spent, no } = answer;
   const { shown } = asked;
   const [picked, setPicked] = useState<readonly PlaceOffer[]>([]);
   const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
@@ -82,13 +83,17 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
       setPicking(false);
     }
   };
+  const yes = (tickets: readonly string[]) => {
+    setUnfit(undefined);
+    answer.yes(tickets);
+  };
   const rows = (some: readonly PlaceOffer[]) =>
     some.map((one) => (
       <Offer
         key={one.ticket}
         one={one}
         marked={marked.has(one.ticket)}
-        busy={busy || picking}
+        busy={busy || picking || spent}
         onTurn={() => turn(one.ticket)}
       />
     ));
@@ -130,7 +135,7 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
       <button
         type="button"
         className={`${mild} mt-3`}
-        disabled={busy || picking}
+        disabled={busy || picking || spent}
         onClick={() => void look()}
       >
         {t(folder ? "pluginPlacesLookFolder" : "pluginPlacesLookFiles")}
@@ -147,19 +152,13 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
         <p className="mt-2 text-[11.5px] leading-relaxed text-faint">{t("pluginPlacesHeld")}</p>
       )}
       <Trouble said={unfit ?? trouble} />
-      <div className="mt-5 flex justify-end gap-2">
-        <button type="button" className={mild} disabled={busy} onClick={no}>
-          {t("pluginTargetsNo")}
-        </button>
-        <button
-          type="button"
-          className={strong}
-          disabled={!ready || picking || marked.size === 0}
-          onClick={() => yes([...marked])}
-        >
-          {fill("pluginTargetsYes", String(marked.size))}
-        </button>
-      </div>
+      <Answers
+        answer={{ ...answer, yes }}
+        yes={fill("pluginTargetsYes", String(marked.size))}
+        no={t("pluginTargetsNo")}
+        unread={picking || marked.size === 0}
+        marked={[...marked]}
+      />
     </Modal>
   );
 }

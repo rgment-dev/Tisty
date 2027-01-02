@@ -35,8 +35,16 @@ export const changeTrouble = (problem: unknown): string =>
 
 const codeOf = (problem: unknown) => (problem as { code?: unknown } | undefined)?.code;
 
+// A yes to these may be tried again, unless the plugin is no longer what it was.
+const MAY_TRY_AGAIN: readonly Question["asked"]["kind"][] = [
+  "scripts",
+  "places",
+  "site",
+  "account",
+];
+
 const noLonger = (kind: Question["asked"]["kind"], problem: unknown) =>
-  kind === "scripts"
+  MAY_TRY_AGAIN.includes(kind)
     ? codeOf(problem) === "stopped"
     : ONE_CHANGE.includes(kind) && codeOf(problem) !== "notWritten";
 

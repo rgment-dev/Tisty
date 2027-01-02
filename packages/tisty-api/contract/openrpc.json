@@ -35583,6 +35583,9 @@
         },
         {
           "$ref": "#/components/errors/missing"
+        },
+        {
+          "$ref": "#/components/errors/changed"
         }
       ],
       "examples": [
@@ -35761,6 +35764,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "changed": "The plugin, or what it may do, changed while the person looked, so no place was given.",
         "denied": "The plugin lacks the permission, or the person pressed nothing right before.",
         "invalid": "An argument is missing, unknown or not well formed.",
         "missing": "The plugin has no such place."
@@ -39466,6 +39470,9 @@
         },
         {
           "$ref": "#/components/errors/unfit"
+        },
+        {
+          "$ref": "#/components/errors/changed"
         }
       ],
       "examples": [
@@ -39527,6 +39534,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "changed": "The plugin, or what it may do, changed while the person looked, so the piece is still kept.",
         "denied": "The plugin lacks the permission, or the person pressed nothing right before.",
         "invalid": "An argument is missing, unknown or not well formed.",
         "missing": "What it names is not there, or is out of the reach of the plugin.",
@@ -39661,6 +39669,9 @@
         },
         {
           "$ref": "#/components/errors/unfit"
+        },
+        {
+          "$ref": "#/components/errors/changed"
         }
       ],
       "examples": [
@@ -39730,6 +39741,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "changed": "The plugin, or what it may do, changed while the person looked, or it asked again from another window, so no address was given.",
         "denied": "The plugin lacks the permission, or the person pressed nothing right before.",
         "invalid": "An argument is missing, unknown or not well formed.",
         "unfit": "The address proposed is not one Tisty connects to."
@@ -39763,6 +39775,9 @@
         },
         {
           "$ref": "#/components/errors/full"
+        },
+        {
+          "$ref": "#/components/errors/changed"
         }
       ],
       "examples": [
@@ -39851,6 +39866,7 @@
       },
       "x-tisty-asks-the-person": true,
       "x-tisty-errors": {
+        "changed": "The plugin, or what it may do, changed before the person finished, or it asked again from another window, so no account was kept.",
         "denied": "The plugin lacks the permission, or the person pressed nothing right before.",
         "full": "What the plugin may keep, or do in a while, is at its limit.",
         "invalid": "An argument is missing, unknown or not well formed, or signInAt is none of those the manifest names."

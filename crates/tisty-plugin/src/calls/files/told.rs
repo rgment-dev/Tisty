@@ -46,6 +46,10 @@ impl Described for PlacesAsk {
             NO_CLICK,
             INVALID,
             (Refused::Missing, "The plugin has no such place."),
+            (
+                Refused::Changed,
+                "The plugin, or what it may do, changed while the person looked, so no place was given.",
+            ),
         ],
         limits: &[("suggestedMost", MOST_SUGGESTED as u64)],
         ..NEXT

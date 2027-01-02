@@ -209,8 +209,10 @@ fn said_of(why: Keyless) -> Refusal {
 #[derive(Debug, PartialEq, Eq)]
 enum Back<T> {
     With(T),
-    /// The person said no there, or gave it up here.
+    /// The person said no there.
     Declined,
+    /// It stopped here first.
+    Left,
     Late,
     Failed,
 }
@@ -223,7 +225,7 @@ fn waited<T>(
     let until = Instant::now() + within;
     loop {
         if left() {
-            return Back::Declined;
+            return Back::Left;
         }
         match answered(GLANCE) {
             Ok(said) => return Back::With(said),
@@ -231,6 +233,24 @@ fn waited<T>(
             Err(Ended::NoAnswer) => return Back::Late,
             Err(Ended::Dropped | Ended::Failed(Hitch::Lost)) => return Back::Declined,
             Err(Ended::Failed(_)) => return Back::Failed,
+        }
+    }
+}
+
+impl Sheet {
+    /// What to say of a sign in that stopped here: the person gave it up, or the plugin is no longer what it was.
+    fn stopped(&self) -> Answer<SignedIn> {
+        match self.left.load(Ordering::SeqCst) {
+            true => Ok(DECLINED),
+            false => Err(Refusal::of("stopped")),
+        }
+    }
+
+    fn unsent(&self, why: &Refused) -> Answer<SignedIn> {
+        match why {
+            Refused::Declined => Ok(DECLINED),
+            Refused::Cancelled | Refused::Lacks(_) => self.stopped(),
+            _ => Err(Refusal::of("accountFailed")),
         }
     }
 }
@@ -259,15 +279,19 @@ fn signed_in(app: &tauri::AppHandle, record: &Installed, sheet: &Sheet) -> Answe
     .map_err(failed)?
     .given_by(wanted.at());
     let page = Url::parse(&asking.url).map_err(|_| Refusal::of("accountFailed"))?;
-    let page = match Letting::of(app, record, &left).map(|way| way.out(Page(page))) {
-        Ok(Ok(pass)) => pass.spent().0,
-        _ => return Ok(DECLINED),
+    let let_out = Letting::of(app, record, &left)
+        .map_err(Fault::from)
+        .and_then(|way| way.out(Page(page)));
+    let page = match let_out {
+        Ok(pass) => pass.spent().0,
+        Err(fault) => return sheet.unsent(&fault.why),
     };
     crate::linking::sent_out(page.as_str())?;
     let (code, mut browser) =
         match waited(FINISHED_WITHIN, &left, &|within| asking.answered(within)) {
             Back::With(said) => said,
             Back::Declined => return Ok(DECLINED),
+            Back::Left => return sheet.stopped(),
             Back::Late => return Err(Refusal::of("accountLate")),
             Back::Failed => return Err(Refusal::of("accountUnfit")),
         };
@@ -282,10 +306,14 @@ fn signed_in(app: &tauri::AppHandle, record: &Installed, sheet: &Sheet) -> Answe
         .map_err(said_of)
         .and_then(|keys| kept(app, record, wanted, &keys, &left));
     tell_browser(&mut browser, kept.is_ok());
-    Ok(SignedIn {
-        answer: Outcome::Done,
-        account: Some(kept?),
-    })
+    match kept {
+        Ok(name) => Ok(SignedIn {
+            answer: Outcome::Done,
+            account: Some(name),
+        }),
+        Err(why) if why.code == "stopped" => sheet.stopped(),
+        Err(why) => Err(why),
+    }
 }
 
 fn kept(

@@ -2,10 +2,10 @@ import { type ReactNode, useState } from "react";
 import type { AccountSite } from "../api/pluginAccounts";
 import { fill, perCount, t } from "../locales";
 import type { AccountAsked } from "../plugins/asking/asking";
-import { type Asking, Trouble, useAnswer } from "./AskingParts";
+import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
-import { mild, strong } from "./Rows";
+import { mild } from "./Rows";
 import { plainToSee } from "./unseen";
 
 function Site({ site }: { site: AccountSite }) {
@@ -58,7 +58,8 @@ function Listed({ label, warns, children }: ListedProps) {
 
 /** What signing in would give a plugin, before the browser opens, and the wait while it is open. */
 export default function AccountAsking({ asked, question }: Asking<AccountAsked>) {
-  const { ready, busy, trouble, no, yes } = useAnswer(question);
+  const answer = useAnswer(question);
+  const { busy, trouble, no } = answer;
   const [leaving, setLeaving] = useState(false);
 
   const leave = () => {
@@ -103,21 +104,15 @@ export default function AccountAsking({ asked, question }: Asking<AccountAsked>)
         </>
       )}
       <Trouble said={trouble} />
-      <div className="mt-5 flex justify-end gap-2">
-        <button
-          type="button"
-          className={mild}
-          disabled={busy && leaving}
-          onClick={busy ? leave : no}
-        >
-          {t(busy ? "cancel" : "pluginTargetsNo")}
-        </button>
-        {!busy && (
-          <button type="button" className={strong} disabled={!ready} onClick={() => yes([])}>
-            {t("pluginAccountYes")}
+      {busy ? (
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" className={mild} disabled={leaving} onClick={leave}>
+            {t("cancel")}
           </button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <Answers answer={answer} yes={t("pluginAccountYes")} no={t("pluginTargetsNo")} />
+      )}
     </Modal>
   );
 }

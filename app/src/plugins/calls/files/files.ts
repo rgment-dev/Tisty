@@ -9,6 +9,7 @@ import { type Hand, handless } from "../../kept/gesture";
 import { LONGEST_BOUNDED_IN_RUST, type Waiting } from "../../kept/method";
 import { saidEnough, saidNo, saidYes } from "../../kept/noes";
 import { askedForOnce } from "../../kept/placesOnce";
+import { BridgeRefusal, wasStopped } from "../../kept/refusal";
 import type { FileRead, PlaceCard, PlacesChosen } from "../../kept/types";
 
 export const PLACES_ASK = "places.ask";
@@ -36,6 +37,7 @@ async function askedOnce(
   // From now on its page says when it goes, so that a yes still on its way is kept for no other.
   if (shown.once) askedForOnce(plugin.id);
   let chosen: readonly PlaceCard[] = [];
+  let changed = false;
   const marked = await waiting(
     askPerson(
       {
@@ -46,7 +48,12 @@ async function askedOnce(
         pick: () => pluginPlacedPick(plugin.id, shown.sheet),
       },
       async (tickets) => {
-        chosen = await pluginPlacedYes(plugin.id, shown.sheet, tickets);
+        try {
+          chosen = await pluginPlacedYes(plugin.id, shown.sheet, tickets);
+        } catch (problem) {
+          changed = wasStopped(problem);
+          throw problem;
+        }
       },
       signal,
     ),
@@ -56,6 +63,7 @@ async function askedOnce(
       saidNo(plugin, []);
       hand.refused();
     }
+    if (changed) throw new BridgeRefusal("changed");
     return DECLINED;
   }
   saidYes(plugin);

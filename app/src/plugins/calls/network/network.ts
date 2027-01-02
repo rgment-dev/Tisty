@@ -12,6 +12,7 @@ import type { Family } from "../../kept/family";
 import { type Hand, handless } from "../../kept/gesture";
 import type { Waiting } from "../../kept/method";
 import { saidEnough, saidNo, saidYes } from "../../kept/noes";
+import { BridgeRefusal, wasStopped } from "../../kept/refusal";
 import type { SignedIn, SiteGiven } from "../../kept/types";
 
 export const ASK_SITE = "network.askSite";
@@ -41,6 +42,7 @@ async function askedSite(
     return had;
   }
   let given = DECLINED;
+  let changed = false;
   const yes = await waiting(
     askPerson(
       {
@@ -53,7 +55,12 @@ async function askedSite(
         look: (said) => pluginSiteLook(plugin.id, sheet, said),
       },
       async ([ticket = ""]) => {
-        given = await pluginSiteYes(plugin.id, sheet, ticket);
+        try {
+          given = await pluginSiteYes(plugin.id, sheet, ticket);
+        } catch (problem) {
+          changed = wasStopped(problem);
+          throw problem;
+        }
       },
       signal,
     ),
@@ -63,6 +70,7 @@ async function askedSite(
       saidNo(plugin, []);
       hand.refused();
     }
+    if (changed) throw new BridgeRefusal("changed");
     return DECLINED;
   }
   saidYes(plugin);
@@ -86,6 +94,7 @@ async function askedAccount(
     signal,
   )) as AccountShown;
   let signed = UNSIGNED;
+  let changed = false;
   const leave = () => pluginAccountLeave(plugin.id, sheet);
   const gone = () => void leave().catch(() => undefined);
   signal?.addEventListener("abort", gone, { once: true });
@@ -102,7 +111,12 @@ async function askedAccount(
         leave,
       },
       async () => {
-        signed = await pluginAccountOpen(plugin.id, sheet);
+        try {
+          signed = await pluginAccountOpen(plugin.id, sheet);
+        } catch (problem) {
+          changed = wasStopped(problem);
+          throw problem;
+        }
       },
       signal,
     ),
@@ -112,6 +126,7 @@ async function askedAccount(
       saidNo(plugin, []);
       hand.refused();
     }
+    if (changed) throw new BridgeRefusal("changed");
     return UNSIGNED;
   }
   saidYes(plugin);

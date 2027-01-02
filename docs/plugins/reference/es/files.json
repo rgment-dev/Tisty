@@ -160,6 +160,7 @@
         "aside": "Lo que dio `files.setAside` o `files.listAside`."
       },
       "errors": {
+        "changed": "El plugin, o lo que puede hacer, cambió mientras la persona miraba. El fragmento se sigue guardando.",
         "denied": "Falta un permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
         "invalid": "Falta un parámetro, no existe o no está bien formado.",
         "missing": "El plugin no tiene apartado ese fragmento.",

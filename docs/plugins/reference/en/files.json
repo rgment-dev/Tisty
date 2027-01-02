@@ -160,6 +160,7 @@
         "aside": "What `files.setAside` or `files.listAside` gave."
       },
       "errors": {
+        "changed": "The plugin, or what it may do, changed while the person looked. The piece is still kept.",
         "denied": "A permission is missing, or the person did not click or press a key right before.",
         "invalid": "A parameter is missing, unknown or not well formed.",
         "missing": "The plugin has no such piece set aside.",
