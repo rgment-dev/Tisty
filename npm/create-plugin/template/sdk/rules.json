@@ -2243,6 +2243,13 @@
         "runningAtOnce": 4
       },
       "arguments": {
+        "items": {
+          "maxItems": 50,
+          "minItems": 1
+        },
+        "items[].text": {
+          "minLength": 1
+        },
         "text": {
           "minLength": 1
         }

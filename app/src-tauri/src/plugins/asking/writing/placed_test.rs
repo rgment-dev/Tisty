@@ -205,6 +205,87 @@ fn a_plugin_made_for_the_first_minor_is_refused_what_a_new_document_takes_now() 
         made(&next(scribe()), args).unwrap();
     }
     made(&scribe(), json!({"text": "# New"})).unwrap();
+    let several = json!({"items": [{"text": "# New"}]});
+    assert_eq!(why(made(&scribe(), several.clone())), invalid("items"));
+    made(&next(scribe()), several).unwrap();
+}
+
+#[test]
+fn several_documents_are_made_in_one_call_each_in_its_folder() {
+    let room = room();
+    let mine = room.folder("Mine", None);
+    let who = next(scribe());
+    let args = json!({"items": [
+        {"text": "# One", "folder": mine.to_string()},
+        {"text": "# Two"},
+        {"text": "# Three", "folder": mine.to_string()},
+    ]});
+    let hand = Hand::default();
+    let written = call(
+        &room.session,
+        &who,
+        Method::DocsCreate,
+        &args,
+        &hand,
+        &|| false,
+    )
+    .unwrap();
+
+    let said = &written.said;
+    let named: Vec<&str> = said["things"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["doc"].as_str().unwrap())
+        .collect();
+    assert_eq!(written.docs, named);
+    let ends = (&said["answer"], &said["id"], &said["print"]);
+    assert_eq!(ends, (&json!("done"), &json!(""), &json!("")));
+    let now = crate::held(&room.session);
+    let kept = |file: &str| doc_named(&now.state, file).unwrap();
+    let folders = named.iter().map(|one| kept(one).folder);
+    assert!(folders.eq([Some(mine), None, Some(mine)]));
+    let bodies = named
+        .iter()
+        .map(|one| tisty_core::docs::read(&now.paths.docs(), one).unwrap());
+    assert!(bodies.eq(["# One\n", "# Two\n", "# Three\n"]));
+    assert!(kept(named[0]).order < kept(named[2]).order);
+}
+
+#[test]
+fn one_document_that_cannot_be_made_makes_none_of_them() {
+    let room = room();
+    let mine = room.folder("Mine", None);
+    let who = holds(&[("docs.add", Reach::Folder(mine.to_string()))]);
+    let there = || {
+        let now = crate::held(&room.session);
+        let on_disk = std::fs::read_dir(now.paths.docs()).map_or(0, Iterator::count);
+        (now.state.docs.len(), on_disk)
+    };
+    let before = there();
+    let at = mine.to_string();
+    let good = json!({"text": "# One", "folder": at});
+    let beside = |other: Value| json!({"items": [good, other]});
+    let big = json!({"text": "x".repeat(500 * 1024), "folder": at});
+    let invalid = Fault::invalid;
+    for (args, refused) in [
+        (beside(json!({"text": "# Two"})), Refused::Missing.into()),
+        (
+            beside(json!({"text": CARD, "folder": at})),
+            Refused::Unfit.into(),
+        ),
+        (beside(json!({"text": " ", "folder": at})), invalid("text")),
+        (json!({"items": vec![big; 11]}), Refused::TooBig.into()),
+        (json!({"items": vec![&good; 51]}), invalid("items")),
+        (json!({"items": []}), invalid("items")),
+        (json!({}), invalid("text")),
+        (json!({"items": [good], "text": "# One"}), invalid("text")),
+        (json!({"items": [good], "folder": at}), invalid("folder")),
+    ] {
+        let fault = does(&room, &who, Method::DocsCreate, args).unwrap_err();
+        assert_eq!(fault, refused);
+    }
+    assert_eq!(there(), before);
 }
 
 #[test]

@@ -1054,7 +1054,7 @@ fn an_entry_answers_the_file_id_of_the_document_it_wrote() {
     let now = crate::held(&room.session);
     let sheet = now.state.docs.values().next().unwrap();
     assert_eq!(written.said["id"], json!(sheet.file));
-    assert_eq!(written.doc, sheet.file);
+    assert_eq!(written.docs, [sheet.file.as_str()]);
 }
 
 #[test]

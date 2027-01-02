@@ -271,11 +271,25 @@
         {
           "since": "1.1.0",
           "said": "Un documento para un agente, con `agent` en su encabezado, necesita `docs.add` sobre la carpeta Agentes, y la persona lo lee completo antes de que se cree. Si el plugin tiene `reviews.propose` y no hubo un clic ni una tecla justo antes, queda esperando a la persona y `answer` es `waiting`. Sin ninguna de las dos cosas, la llamada se rechaza con `denied`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Con `items` creas hasta 50 documentos en una sola llamada, cada uno en su carpeta: se crean todos o no se crea ninguno. Ninguno puede ser un documento para un agente, que todavía va de a uno."
         }
       ],
       "params": {
-        "text": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
+        "text": {
+          "said": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Contenido del documento, en Markdown. Su primer título es el título del documento. Solo lo omites si envías `items`."
+          }
+        },
         "folder": "Identificador de la carpeta donde se crea. Si se omite, el documento queda sin carpeta.",
+        "items": {
+          "since": "1.1.0",
+          "said": "Varios documentos, en lugar de `text` y `folder`. Se crean todos o ninguno."
+        },
         "leaveTaken": {
           "since": "1.1.0",
           "said": "Si es `true` y un archivo al que llegaría el documento ya dice otra cosa, la llamada sigue: ese archivo no se toca y queda pendiente para que la persona decida. Si se omite, la respuesta es `unfit`. Solo cuenta en documentos para un agente."
@@ -288,9 +302,21 @@
       "errors": {
         "denied": "El plugin no tiene `docs.write`.",
         "missing": "La carpeta no existe o está fuera del alcance del plugin. También ocurre si se omite `folder` y el permiso se limita a una carpeta.",
-        "invalid": "El texto está vacío o contiene caracteres de control, o `folder` no es un identificador.",
+        "invalid": {
+          "said": "El texto está vacío o contiene caracteres de control, o `folder` no es un identificador.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El texto está vacío o contiene caracteres de control, `folder` no es un identificador, o `items` está vacío, tiene más de 50 o llega junto con `text` o `folder`."
+          }
+        },
         "locked": "La carpeta está bloqueada o archivada.",
-        "too-big": "El documento superaría los 500 KB.",
+        "too-big": {
+          "said": "El documento superaría los 500 KB.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Un documento superaría los 500 KB, o todos los de `items` juntos superarían los 5 MB."
+          }
+        },
         "unfit": "El texto declara un tipo de documento que no pertenece al plugin, la carpeta no admite este documento, o un archivo al que llegaría ya dice otra cosa y no enviaste `leaveTaken`.",
         "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma.",
         "full": { "since": "1.1.0", "said": "Ya hay demasiado de tu plugin esperando a la persona." }
@@ -1025,7 +1051,17 @@
       "is": "Parámetros de `docs.create`.",
       "fields": {
         "folder": "Identificador de la carpeta donde se crea. Si se omite, el documento queda sin carpeta.",
-        "text": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
+        "items": {
+          "since": "1.1.0",
+          "said": "Varios documentos, en lugar de `text` y `folder`. Se crean todos o ninguno."
+        },
+        "text": {
+          "said": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Contenido del documento, en Markdown. Su primer título es el título del documento. Solo lo omites si envías `items`."
+          }
+        },
         "leaveTaken": {
           "since": "1.1.0",
           "said": "Si la llamada sigue cuando un archivo al que llegaría el documento ya dice otra cosa."
@@ -1034,6 +1070,14 @@
           "since": "1.1.0",
           "said": "Si solo se comprueba, sin crear nada."
         }
+      }
+    },
+    "DocNew": {
+      "since": "1.1.0",
+      "is": "Uno de varios documentos que se crean a la vez.",
+      "fields": {
+        "text": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
+        "folder": "Identificador de la carpeta donde se crea. Si se omite, el documento queda sin carpeta."
       }
     },
     "DocsUnflagArgs": {
@@ -1790,9 +1834,9 @@
       "is": "Resultado de crear un documento o de agregarle texto.",
       "fields": {
         "answer": "Cómo terminó. Con `try`, `done` dice que se puede crear. `waiting` y `declined` solo llegan con un documento para asistentes.",
-        "id": "Id del documento. Queda vacío si no se creó ninguno.",
-        "print": "Huella del contenido actual, para `docs.update`. Queda vacía si no se escribió nada.",
-        "things": "Con `try`, los archivos propios a los que iría el documento, solo los que están en lugares que tu plugin lee. En los demás casos queda vacía.",
+        "id": "Identificador del documento. Está vacío si no se creó ninguno o si enviaste `items`.",
+        "print": "Huella del contenido actual, para `docs.update`. Está vacía si no se escribió nada o si enviaste `items`.",
+        "things": "Con `items`, cada documento creado, en el orden en que los pediste. Con `try`, los archivos propios a los que iría el documento, solo los que están en lugares que tu plugin lee. Vacío en los demás casos.",
         "entry": "En estas dos llamadas siempre es `null`.",
         "review": "Nombre de lo que quedó esperando a la persona, o `null` si no quedó nada."
       }

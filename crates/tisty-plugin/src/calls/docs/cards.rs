@@ -392,11 +392,11 @@ pub struct DocAgreed {
     /// Done once it was written, or once a try told it may be. Only a document for assistants may end otherwise: waiting when it is left for the person, and declined when they said no.
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub answer: crate::calls::things::Outcome,
-    /// The id of the document. Empty when none was made.
+    /// The id of the document. Empty when none was made, and when items was sent.
     pub id: String,
-    /// Names what it says now, to send to docs.update. Empty when nothing was written.
+    /// Names what it says now, to send to docs.update. Empty when nothing was written, and when items was sent.
     pub print: String,
-    /// With try, each file of its own the document would go to, among those in places the plugin reads. Empty otherwise.
+    /// With items, each document made, in the order they were asked for. With try, each file of its own the document would go to, among those in places the plugin reads. Empty otherwise.
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub things: Vec<crate::calls::things::Thing>,
     /// Always null in these two calls.

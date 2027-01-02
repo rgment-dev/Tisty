@@ -2,6 +2,7 @@ use serde_json::json;
 use tisty_core::model;
 
 use super::*;
+use crate::answers::papers::made_with;
 
 impl Room {
     fn made(&self, body: &str) -> Doc {

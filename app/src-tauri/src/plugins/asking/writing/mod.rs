@@ -5,7 +5,6 @@ use serde_json::Value;
 use tisty_core::api::documents::diary;
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
 use tisty_core::api::documents::kinds::{self, Mode};
-use tisty_core::api::documents::places::Making;
 use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::syncing::agents;
@@ -16,17 +15,14 @@ use tisty_core::model::TaskId;
 use tisty_markdown::front;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::{
-    DocsAddEntry, DocsAppend, DocsCreate, DocsMoveEntry, DocsUnflag, DocsUpdate, EntryGoes,
-    EntryMoved,
+    DocsAddEntry, DocsAppend, DocsMoveEntry, DocsUnflag, DocsUpdate, EntryGoes, EntryMoved,
 };
 use tisty_plugin::calls::{Fault, Refused, json, read};
-use tisty_plugin::manifest::Root;
 
 use crate::answers::laying::held_alone;
-use crate::answers::papers::{made_with, writable};
+use crate::answers::papers::writable;
 use crate::plugins::Pass;
 use crate::plugins::kept::found::{caught_up, doc_named};
-use crate::plugins::kept::kinds::own_kinds;
 use crate::plugins::kept::linked_book::linked_to;
 use crate::plugins::kept::prints::Prints;
 use crate::plugins::kept::why::{because, told, unread};
@@ -39,6 +35,7 @@ pub mod drafted;
 mod entries;
 pub(crate) mod fields;
 mod hand;
+mod made;
 pub mod many;
 pub(crate) mod moving;
 mod open;
@@ -62,7 +59,7 @@ pub struct Made {
 #[derive(Debug)]
 pub struct Written {
     pub said: Value,
-    pub doc: String,
+    pub docs: Vec<String>,
     pub stirred: Vec<Stirred>,
     pub told: bool,
     pub task: Option<Made>,
@@ -72,7 +69,7 @@ impl Written {
     const fn nothing() -> Self {
         Self {
             said: Value::Null,
-            doc: String::new(),
+            docs: Vec::new(),
             stirred: Vec::new(),
             told: false,
             task: None,
@@ -114,7 +111,9 @@ pub fn call(
         return Ok(written);
     }
     if matches!(method, Method::DocsAppend | Method::DocsCreate) {
-        written.said["things"] = Value::Array(Vec::new());
+        if written.said["things"].is_null() {
+            written.said["things"] = Value::Array(Vec::new());
+        }
         written.said["answer"] = json(&tisty_plugin::calls::things::Outcome::Done)?;
         written.said["review"] = Value::Null;
     }
@@ -147,11 +146,13 @@ pub fn said(app: &tauri::AppHandle, pass: &Pass, written: Written) -> Value {
         return written.said;
     }
     if written.told {
-        let told = Told {
-            plugin: pass.id().to_owned(),
-            doc: written.doc,
-        };
-        let _ = ToWindow::PluginDoc(told).to(app, "main");
+        for doc in written.docs {
+            let told = Told {
+                plugin: pass.id().to_owned(),
+                doc,
+            };
+            let _ = ToWindow::PluginDoc(told).to(app, "main");
+        }
     }
     written.said
 }
@@ -379,7 +380,7 @@ impl<'a> Asked<'a> {
         let left =
             docs::hold(&root).and_then(|alone| self.put(&mut now, alone, leaving, whose).ok());
         let said = EntryMoved {
-            id: arrived.doc.clone(),
+            id: arrived.docs.concat(),
             removed: left.is_some(),
             title: arrived.task.as_ref().map(|made| made.title.clone()),
             print: self
@@ -414,7 +415,7 @@ impl<'a> Asked<'a> {
         })?;
         Ok(Written {
             said: Value::Null,
-            doc: made.id.to_string(),
+            docs: vec![made.id.to_string()],
             stirred: Vec::new(),
             told: whose.told(),
             task: Some(made),
@@ -602,44 +603,6 @@ impl<'a> Asked<'a> {
             .filter_map(|one| docs::read(root, &one.file).err())
             .find(tisty_core::Error::held_open);
         held.map_or(Ok(()), |why| Err(unread(why)))
-    }
-
-    fn created(&self, asked: &DocsCreate) -> Result<Written, Fault> {
-        let seed = body(&asked.text)?;
-        if agents::claimed(seed)
-            && self
-                .pass
-                .holds_root(tisty_plugin::bridge::ADD, Root::Agents)
-        {
-            return Err(shown_first());
-        }
-        if agents::claimed(seed) || !own_kinds(seed, self.pass.id()) {
-            return Err(Refused::Unfit.into());
-        }
-        let folder = asked.folder.0.map(|at| at.0);
-        let mut now = crate::held(self.session);
-        let reached = |one: &str| self.pass.reaches_into(&now.state, folder, one);
-        let reached = |one: &str| reached(one) || reached(tisty_plugin::bridge::ADD);
-        if !reached(PERMISSION) || folder.is_some_and(|at| !now.state.folders.contains_key(&at)) {
-            return Err(Refused::Missing.into());
-        }
-        if let Some(at) = folder {
-            crate::folder_open(&now.state, at, true).map_err(refused)?;
-        }
-        crate::answers::placing::may_make(&now, folder, None, Making::Doc)
-            .map_err(|_| Refused::Unfit)?;
-        if (self.stopped)() {
-            return Err(Refused::Cancelled.into());
-        }
-        if asked.only_tries() {
-            return Ok(Written::nothing());
-        }
-        let made = self
-            .signing(&mut now, Whose::Plugin, |now| {
-                made_with(now, folder, None, seed)
-            })
-            .map_err(refused)?;
-        self.written(&now, &made.id, ("", &docs::settled(seed)), true)
     }
 
     fn signing<T>(

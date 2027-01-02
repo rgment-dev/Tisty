@@ -57,9 +57,9 @@ fn in_order(card: &Card, there: &[Card]) -> bool {
 impl Desk<'_> {
     /// A new document that an assistant obeys, told by its header: Tisty names no kind of it to the plugin.
     pub(super) fn founded(&self, wish: Wish, asked: DocsCreate) -> Result<Option<Change>, Fault> {
-        let text = self.here_named(&docs::settled(body(&asked.text)?));
+        let (said, folder) = asked.one()?;
+        let text = self.here_named(&docs::settled(body(said)?));
         let (card, odd) = self.new_card(&text)?;
-        let folder = asked.folder.0.map(|at| at.0);
         let drafts = Drafts::over(self.session);
         let drafts = match folder {
             Some(at) => {
@@ -106,8 +106,9 @@ impl Desk<'_> {
 
     /// Where a new one would go, with none made. What stands there is not told, nor whether another document has it.
     pub(super) fn founds_at(&self, asked: &DocsCreate) -> Result<Vec<PathBuf>, Fault> {
-        let (card, _) = self.fits(&self.here_named(&docs::settled(body(&asked.text)?)))?;
-        match asked.folder.0.map(|at| at.0) {
+        let (said, folder) = asked.one()?;
+        let (card, _) = self.fits(&self.here_named(&docs::settled(body(said)?)))?;
+        match folder {
             Some(at) => self.takes_in(at, &card)?,
             None => drop(self.room_for(&card)?),
         }

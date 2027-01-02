@@ -163,7 +163,7 @@ impl By<'_> {
         };
         Ok(Written {
             said: json(&said)?,
-            doc: file.to_owned(),
+            docs: vec![file.to_owned()],
             stirred: vec![Stirred::of(file, was, whole)],
             told,
             task: None,
