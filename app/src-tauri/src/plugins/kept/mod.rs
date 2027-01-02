@@ -52,6 +52,8 @@ pub(crate) mod sites;
 pub(crate) mod stored;
 pub(crate) mod synced;
 pub(crate) mod talked;
+#[cfg(tisty_flag = "plugin_talks")]
+pub(crate) mod talks;
 pub(crate) mod trade;
 pub(crate) mod trees;
 pub(crate) mod turns;

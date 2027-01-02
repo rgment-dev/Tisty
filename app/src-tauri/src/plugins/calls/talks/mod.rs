@@ -14,30 +14,28 @@ use tisty_plugin::calls::talks::{
 };
 use tisty_plugin::calls::things::{Opened, Outcome, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
-use tisty_plugin::record::Installed;
 use tisty_talks::agents::FAMILIAR;
 use tisty_talks::open::{Open, Opening, Patience};
 use tisty_talks::pieces::By;
 use tisty_talks::talk::{self, Beside, Errand, State, Why};
 
-use super::Called;
 use crate::Session;
 use crate::platform::{Current, Lead};
+use crate::plugin_next::Called;
 use crate::plugin_passing::{self, Holding, Reading, Source, SourceKind, Toward, Word};
 use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::talks::added::{self, Added, All};
+use crate::plugins::kept::talks::earlier::earlier;
 use crate::wiring::talkers::found;
 
-pub mod added;
 mod along;
 mod covering;
 mod held;
-pub mod kept;
 pub mod opening;
 pub mod settling;
 mod told;
 
-use added::{Added, All};
 use along::Along;
 pub use held::Talks;
 use held::{Field, Judge, May, Places, Rights, SEND, Talking};
@@ -104,7 +102,7 @@ fn list(
     }
     let open = talks.of(own);
     let mut all: Vec<TalkCard> = open.iter().map(|one| card(one)).collect();
-    let earlier = kept::earlier(private, own);
+    let earlier = earlier(private, own);
     let earlier = earlier
         .into_iter()
         .filter(|one| open.iter().all(|open| open.id != one.talk));
@@ -316,7 +314,7 @@ fn close(
     match talks.one(own, asked.talk) {
         Ok(one) => one.open.close(),
         Err(_)
-            if kept::earlier(private, own)
+            if earlier(private, own)
                 .iter()
                 .any(|one| one.talk == asked.talk) => {}
         Err(why) => return Err(why.into()),
@@ -447,38 +445,6 @@ impl Seen {
     }
 }
 
-/// Goes with the rest of what the plugin keeps, and never before.
-pub fn forget(private: &std::path::Path, plugin: &str) -> std::io::Result<()> {
-    kept::forget(private, plugin)?;
-    added::forget(private, plugin)
-}
-
-/// Another package takes its place. Unless both were reviewed it may be of anybody, so it begins with no agent. Gives back
-/// those the one before had, for when it stays after all.
-pub fn replaced(
-    private: &std::path::Path,
-    was: &Installed,
-    by: &Installed,
-) -> std::io::Result<Vec<String>> {
-    let rule = tisty_plugin::permission::rule_of("talks.open");
-    let reviewed = |one: &Installed| rule.is_some_and(|rule| one.provenance.allows(rule));
-    if reviewed(was) && reviewed(by) {
-        return Ok(Vec::new());
-    }
-    added::taken_from(private, &by.id)
-}
-
-/// The one that was to be replaced stays, with the agents it had.
-pub fn stayed(private: &std::path::Path, plugin: &str, had: &[String]) {
-    if !had.is_empty() {
-        let _ = added::change(private, |all| {
-            for one in all.agents.iter_mut().filter(|one| had.contains(&one.id)) {
-                one.plugins.insert(plugin.to_owned());
-            }
-        });
-    }
-}
-
 /// Where each conversation keeps what it needs, on this computer alone.
 fn places(session: &Session) -> Places {
     Places {
@@ -511,5 +477,5 @@ fn with(all: &All, one: &Talking) -> Option<Added> {
 }
 
 #[cfg(test)]
-#[path = "talks/rights_test.rs"]
+#[path = "rights_test.rs"]
 mod tests;

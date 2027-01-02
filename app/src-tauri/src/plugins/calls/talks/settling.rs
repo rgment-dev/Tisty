@@ -7,10 +7,10 @@ use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tisty_plugin::calls::{Fault, Refused, plain};
 
-use super::added::{self, Added, Limits, Tried, Works};
 use super::{Seen, places};
 use crate::platform::{Current, Lead};
 use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::talks::added::{self, Added, Limits, Tried, Works};
 use crate::wiring::talkers::found;
 use crate::{Session, held};
 

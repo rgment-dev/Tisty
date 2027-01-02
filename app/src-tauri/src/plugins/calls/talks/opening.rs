@@ -13,13 +13,13 @@ use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_talks::agents::FAMILIAR;
 use tisty_talks::open::Patience;
 
-use super::added::{self, Added, Works};
 use super::held::{Asked, OPEN};
-use super::kept::{self, Earlier};
 use super::{Talks, judge, places};
 use crate::platform::{Current, Lead};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::talks::added::{self, Added, Works};
+use crate::plugins::kept::talks::earlier::{self, Earlier};
 use crate::{Session, held};
 
 const TOLD_IN: &str = "main";
@@ -93,7 +93,7 @@ fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault>
     let earlier = match asked.resume.0 {
         None => None,
         Some(Thing::Talk { talk }) => {
-            let mut all = kept::earlier(&private, id).into_iter();
+            let mut all = earlier::earlier(&private, id).into_iter();
             Some(all.find(|one| one.talk == talk).ok_or(Refused::Missing)?)
         }
         Some(_) => return Err(Refused::Absent.into()),

@@ -441,7 +441,7 @@ fn the_installers_copy_that_goes_back_waiting_can_be_answered_unless_the_newer_o
 #[cfg(all(tisty_flag = "community_plugins", tisty_flag = "plugin_talks"))]
 #[test]
 fn another_package_with_no_signature_begins_with_none_of_the_agents() {
-    use crate::plugin_next::talks::{added, replaced};
+    use crate::plugins::kept::talks::{added, replaced};
 
     let mut world = World::with(&[perm("store.own", true)]);
     let private = held(&world.session).paths.private();

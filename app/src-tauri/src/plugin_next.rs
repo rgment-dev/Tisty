@@ -12,9 +12,6 @@ use crate::plugins::calls::{
 use crate::plugins::kept::mirrors::waking;
 pub(crate) use crate::plugins::kept::watches as live;
 
-#[cfg(tisty_flag = "plugin_talks")]
-pub mod talks;
-
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
 pub struct Called<'a> {
     pub app: &'a AppHandle,
@@ -56,7 +53,7 @@ fn answers(name: &str) -> Option<Answers> {
         "store" => store::answer,
         "tasks" => tasks::tending::answer,
         #[cfg(tisty_flag = "plugin_talks")]
-        "talks" => talks::answer,
+        "talks" => calls::talks::answer,
         "texts" => texts::answer,
         _ => return None,
     })
