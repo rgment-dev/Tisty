@@ -118,7 +118,7 @@ pub fn weighed(
             let folder = folder.or_else(|| agents::root_of(state));
             return Ok(Weighed {
                 docs: BTreeMap::new(),
-                folder: Some(folder.ok_or(Refused::Unfit)?),
+                folder,
                 title: docs::titled(text),
             });
         }

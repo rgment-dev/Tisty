@@ -1,10 +1,10 @@
 use tisty_core::api::documents::awaiting::{Became, Called, Name, Shelf};
-use tisty_core::event::Whose;
+use tisty_core::event::{Thing, Whose};
 use tisty_plugin::calls::things::{Outcome, Settled};
 
 use super::*;
 use crate::Answer;
-use crate::plugins::asking::reviews::called::leave;
+use crate::plugins::asking::reviews::called::{leave, waiting_at};
 use crate::plugins::asking::reviews::calls::{self, CallShown, Caller};
 use crate::plugins::asking::reviews::shown_to;
 use crate::plugins::calls::reviews::told_to;
@@ -357,6 +357,68 @@ fn a_new_one_is_told_to_who_asked_for_it_once_the_person_makes_it() {
     let made = lab.shelf().made(id, &lab.whose()).unwrap().unwrap();
     let now = held(&lab.lent.session);
     assert_eq!(Some(&now.state.docs[&made].file), written.id.as_ref());
+}
+
+#[test]
+fn a_new_one_waits_with_no_agents_folder_and_is_told_to_who_would_reach_all_of_it() {
+    let mut lab = adding(room());
+    proposing(&mut lab);
+    let id = lab.left(Method::DocsCreate, &json!({ "text": VOICE }));
+    let listed = |reach: Reach| {
+        let mut other = organizer(reach.clone());
+        other.granted = ["docs.read", "reviews.read"]
+            .map(|id| grant(id, reach.clone()))
+            .to_vec();
+        let all = told_to(&lab.lent.session, &other, "reviews.list", &json!({})).unwrap();
+        all["items"].as_array().unwrap().clone()
+    };
+    let elsewhere = Reach::Folder(ulid::Ulid::generate().to_string());
+    assert_eq!(listed(elsewhere), Vec::<Value>::new());
+    for reach in [Reach::Everything, Reach::Root(Root::Agents)] {
+        let told = listed(reach);
+        assert_eq!((told.len(), &told[0]["of"]), (1, &Value::Null));
+    }
+    assert_eq!(lab.told(), 1);
+
+    let asked = lab.question(id);
+    assert!(agents::root_of(&held(&lab.lent.session).state).is_none());
+    let file = lab.says_yes(id, &asked).unwrap().id.unwrap();
+
+    let now = held(&lab.lent.session);
+    let root = agents::root_of(&now.state).unwrap();
+    let mut docs = now.state.docs.values();
+    let at = docs.find(|one| one.file == file).unwrap().folder.unwrap();
+    assert!(agents::tree(&now.state, root).contains(&at));
+}
+
+#[test]
+fn a_new_one_waiting_from_before_the_agents_folder_is_told_in_it_once_it_is_there() {
+    let mut lab = adding(room());
+    proposing(&mut lab);
+    let other = "---\nagent: global/rule/tone.md\n---\nKind.\n";
+    let [first, _] = [VOICE, other].map(|text| {
+        let args = json!({ "text": text });
+        lab.left(Method::DocsCreate, &args)
+    });
+    lab.says_yes(first, &lab.question(first)).unwrap();
+
+    let now = held(&lab.lent.session);
+    let root = agents::root_of(&now.state).map(Thing::Folder);
+    assert_eq!(waiting_at(&now, root.as_ref()).unwrap().len(), 1);
+    drop(now);
+    assert_eq!(lab.told(), 1);
+}
+
+#[test]
+fn who_would_not_reach_the_agents_folder_leaves_nothing_waiting_before_there_is_one() {
+    let mut lab = adding(room());
+    proposing(&mut lab);
+    lab.record.granted.retain(|one| one.id != "docs.add");
+    let elsewhere = Reach::Folder(ulid::Ulid::generate().to_string());
+    lab.record.granted.push(grant("docs.add", elsewhere));
+    let left = lab.leaves(Method::DocsCreate, &json!({ "text": VOICE }));
+    assert_eq!(left, Err(Refused::Missing));
+    assert_eq!(lab.waits(), []);
 }
 
 #[test]

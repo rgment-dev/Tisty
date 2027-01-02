@@ -192,9 +192,15 @@ fn words_and_calls_share_the_room_of_a_plugin() {
     let longer = format!("{long}x");
     let too_long = calling(&other, &longer, &docs);
     assert_eq!(shelf.leave(&too_long).unwrap(), Proposed::TooLong);
-    let of_nothing = BTreeMap::new();
-    let unfit = calling(&other, "{}", &of_nothing);
-    assert_eq!(shelf.leave(&unfit).unwrap(), Proposed::Unfit);
+}
+
+#[test]
+fn something_new_may_wait_before_there_is_a_folder_for_it() {
+    let (_dir, shelf) = desk();
+    let (me, none) = (by("acme"), BTreeMap::new());
+    let id = left(&shelf, &calling(&me, "{}", &none));
+    let call = shelf.call(id).unwrap();
+    assert!(call.docs.is_empty() && call.folder.is_none());
 }
 
 #[test]

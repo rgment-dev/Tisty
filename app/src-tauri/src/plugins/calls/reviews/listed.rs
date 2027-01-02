@@ -13,8 +13,8 @@ use super::weighed;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_next::mirror::list::{Torn, torn};
 use crate::plugins::asking::reviews::{
-    Place, follows, headers_told, is_own, may_read, place_of, shown, shown_to, told_print,
-    told_there, waits, with_agents,
+    Place, follows, goes_into, headers_told, is_own, may_read, place_of, shown, shown_to,
+    told_print, told_there, waits, with_agents,
 };
 use crate::plugins::kept::cards;
 use crate::plugins::kept::found::{doc_named, folders_up};
@@ -170,7 +170,9 @@ impl Desk<'_> {
         let place = place_of(now, one);
         let title = Some(veiled_text(&one.title)).filter(|title| !title.trim().is_empty());
         let kept = match place {
-            Some(Place::In(kept)) => Some(kept).filter(|kept| may_read(now, self.pass, kept)),
+            Some(Place::In(kept)) => {
+                Some(kept).filter(|kept| may_read(&now.state, self.pass, kept))
+            }
             _ => None,
         };
         let called = kept.and_then(|kept| kept.title.as_deref().map(veiled_text));
@@ -218,9 +220,7 @@ impl Only {
     fn holds_any(&self, now: &Session, call: &awaiting::Called) -> bool {
         let mut docs = call.docs.keys().filter_map(|id| now.state.docs.get(id));
         docs.any(|kept| self.holds(now, Place::In(kept)))
-            || call
-                .folder
-                .is_some_and(|at| self.holds(now, Place::Into(Some(at))))
+            || goes_into(now, call).is_some_and(|at| self.holds(now, Place::Into(Some(at))))
     }
 
     fn holds(&self, now: &Session, place: Place<'_>) -> bool {
