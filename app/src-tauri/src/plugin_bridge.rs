@@ -12,7 +12,7 @@ use tisty_plugin::calls::json;
 use tisty_plugin::calls::own::SettingsGet;
 use tisty_plugin::calls::tasks::{TaskRead, TasksListLists};
 pub use tisty_plugin::calls::{Fault, Refused};
-#[cfg(any(test, tisty_flag = "plugin_talks"))]
+#[cfg(test)]
 use tisty_plugin::record::Installed;
 
 use crate::plugins::Pass;
@@ -344,7 +344,7 @@ pub fn answer_in(
 }
 
 // The session lock is held only to take the state's snapshot; the snapshot is dropped before any file or index is read.
-#[cfg(any(test, tisty_flag = "plugin_talks"))]
+#[cfg(test)]
 pub fn call_until(
     session: &Mutex<Session>,
     record: &Installed,
@@ -356,7 +356,7 @@ pub fn call_until(
     called(session, &pass, method, args, stopped)
 }
 
-fn called(
+pub(crate) fn called(
     session: &Mutex<Session>,
     pass: &Pass,
     method: Method,

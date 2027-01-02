@@ -19,7 +19,7 @@ impl Approved {
         self.is_open_as(id, |now| holds(now, permission))
     }
 
-    // Whether a call let in with `record` still may go on: its plugin open, and what `method` needs granted as it was.
+    // Whether a call of 1.0 let in with `record` still may go on: its plugin open, and what `method` needs granted as it was.
     pub fn stands(&self, record: &Installed, method: Method) -> bool {
         let of = |one: &Installed| {
             let its = one.granted.iter().filter(|it| match method {
@@ -34,11 +34,7 @@ impl Approved {
             });
             its.cloned().collect::<Vec<_>>()
         };
-        // A call of the next minor may lean on more than what opened it, as what it names or watches: any taken back ends it.
-        let given = |now: &Installed| match method {
-            Method::Next(_) => record.granted.iter().all(|one| now.granted.contains(one)),
-            _ => of(now) == of(record),
-        };
+        let given = |now: &Installed| of(now) == of(record);
         // What more it reads of came only with these: one given meanwhile ends nothing, and one taken back does.
         let read = |now: &Installed| {
             let mut all = record.granted.iter();

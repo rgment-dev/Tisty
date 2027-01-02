@@ -10,7 +10,6 @@ pub fn passing(record: &Installed) -> Pass {
         record: record.clone(),
         method: Method::DocsGet,
         used: Mutex::default(),
-        whole: AtomicBool::new(false),
     }
 }
 

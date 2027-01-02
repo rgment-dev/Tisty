@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Id, Refused};
-use tisty_plugin::record::Installed;
 use tisty_talks::agents::Familiar;
 use tisty_talks::open::{Held, Open, Opening, Patience, Tell};
 use tisty_talks::pieces::By;
@@ -17,6 +16,9 @@ use tisty_talks::talk::{Errand, State, Talk};
 
 use super::added::{Added, Limits};
 use super::kept::{self, Earlier};
+
+pub const OPEN: &str = "talks.open";
+pub const SEND: &str = "talks.send";
 
 pub const OPEN_AT_MOST: usize = 6;
 pub const OPEN_EACH_AT_MOST: usize = 3;
@@ -36,15 +38,11 @@ pub struct Rights {
 }
 
 impl Rights {
-    pub fn of(record: &Installed) -> Self {
-        Self::told(|id| tisty_plugin::bridge::holds(record, id))
-    }
-
     pub fn told(holds: impl Fn(&str) -> bool) -> Self {
-        let open = holds("talks.open");
+        let open = holds(OPEN);
         Self {
             open,
-            send: open && holds("talks.send"),
+            send: open && holds(SEND),
         }
     }
 }
