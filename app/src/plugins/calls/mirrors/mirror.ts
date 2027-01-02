@@ -90,11 +90,15 @@ async function askedOnce<T, S>(
   signal?: AbortSignal,
   waiting: Waiting = (asked) => asked,
 ): Promise<T> {
-  if (!(await hand.claimToAsk())?.()) throw handless();
+  const claim = await hand.claimToAsk();
+  if (!claim?.()) throw handless();
   if (saidEnough(plugin)) return asks.declined;
   const told = (await called(plugin.id, asks.name, args, signal)) as S;
   const done = asks.done(told);
-  if (done) return done;
+  if (done) {
+    claim.back();
+    return done;
+  }
   const asked = await asks.asked(told);
   let said = asks.declined;
   let stopped: keyof typeof STOPPED | undefined;

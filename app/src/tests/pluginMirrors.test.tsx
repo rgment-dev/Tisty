@@ -16,7 +16,7 @@ import { type MirrorShown, type MirrorsShown, pluginMirroredYes } from "../api/p
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
 import { MIRROR_SET, mirror } from "../plugins/calls/mirrors/mirror";
-import { handOf } from "../plugins/kept/gesture";
+import { handOf, oneGesture } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import type { MirrorsSet } from "../plugins/kept/types";
 import PluginAsking from "../ui/PluginAsking";
@@ -78,12 +78,16 @@ const shown = (...mirrors: MirrorShown[]): MirrorsShown => ({
   done: null,
 });
 
-const ask = (args: unknown = {}, pressed = true, signal?: AbortSignal) =>
-  mirror(
-    plugin as unknown as OpenPlugin,
-    handOf(() => pressed),
-    () => true,
-  )[MIRROR_SET].run(args, signal) as Promise<MirrorsSet>;
+const ask = (
+  args: unknown = {},
+  pressed = true,
+  signal?: AbortSignal,
+  hand = handOf(() => pressed),
+) =>
+  mirror(plugin as unknown as OpenPlugin, hand, () => true)[MIRROR_SET].run(
+    args,
+    signal,
+  ) as Promise<MirrorsSet>;
 
 const settle = () => act(() => vi.advanceTimersByTimeAsync(SETTLES_MS + 50));
 const press = (name: string) => user.click(screen.getByRole("button", { name }));
@@ -151,6 +155,20 @@ describe("a plugin that asks to keep files in step", () => {
     render(<PluginAsking />);
     expect(await ask()).toEqual(kept);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the click for the next question when the person agreed to them already", async () => {
+    const gesture = oneGesture();
+    gesture.made();
+    call.mockResolvedValueOnce({ sheet: "", mirrors: [], done: kept });
+    render(<PluginAsking />);
+    await expect(ask({}, true, undefined, gesture)).resolves.toMatchObject({ answer: "done" });
+
+    const asked = ask({}, true, undefined, gesture);
+    await settle();
+    await press(t("cancel"));
+    await expect(asked).resolves.toMatchObject({ answer: "declined" });
+    await expect(ask({}, true, undefined, gesture)).rejects.toMatchObject({ message: "denied" });
   });
 
   it("stops asking after so many noes in a row", async () => {

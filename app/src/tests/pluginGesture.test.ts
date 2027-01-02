@@ -148,6 +148,39 @@ describe("a gesture of the person", () => {
     expect((await gesture.claim())?.()).toBe(true);
   });
 
+  it("is given back for one more question, and never past its second", async () => {
+    const gesture = oneGesture();
+    gesture.made();
+    const quiet = await gesture.claimToAsk();
+    expect(quiet?.()).toBe(true);
+    vi.advanceTimersByTime(GESTURE_MS - 1);
+    quiet?.back();
+    const asks = await gesture.claimToAsk();
+    expect(asks?.()).toBe(true);
+    quiet?.back();
+    await expect(settled(gesture.claimToAsk())).resolves.toBeUndefined();
+
+    gesture.made();
+    const slow = await gesture.claimToAsk();
+    expect(slow?.()).toBe(true);
+    vi.advanceTimersByTime(GESTURE_MS);
+    slow?.back();
+    await expect(settled(gesture.claimToAsk())).resolves.toBeUndefined();
+  });
+
+  it("is given back by whoever spent it alone, and never after a no", async () => {
+    const gesture = oneGesture();
+    gesture.made();
+    const [spends, late] = await Promise.all([gesture.claimToAsk(), gesture.claimToAsk()]);
+    expect([spends?.(), late?.()]).toEqual([true, false]);
+    late?.back();
+    await expect(settled(gesture.claimToAsk())).resolves.toBeUndefined();
+
+    gesture.refused();
+    spends?.back();
+    await expect(settled(gesture.claimToAsk())).resolves.toBeUndefined();
+  });
+
   it("was recent whether or not it was spent", async () => {
     const gesture = oneGesture();
     expect(gesture.recent()).toBe(false);
@@ -169,6 +202,18 @@ describe("the hand of the person", () => {
     here = false;
     expect(claim?.()).toBe(false);
     await expect(hand.claim()).resolves.toBeUndefined();
+  });
+
+  it("gives nothing back once they left", async () => {
+    let here = true;
+    const gesture = oneGesture();
+    const hand = handWhile(() => here, gesture);
+    gesture.made();
+    const claim = await hand.claimToAsk();
+    expect(claim?.()).toBe(true);
+    here = false;
+    claim?.back();
+    await expect(settled(gesture.claimToAsk())).resolves.toBeUndefined();
   });
 
   it("lasts as long as the command they ran", async () => {

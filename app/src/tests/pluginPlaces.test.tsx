@@ -27,7 +27,7 @@ import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
 import { fileDrawn } from "../plugins/calls/blocks/pictured";
 import { files, PLACES_ASK } from "../plugins/calls/files/files";
-import { handOf } from "../plugins/kept/gesture";
+import { handOf, oneGesture } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import { pageGone } from "../plugins/kept/placesOnce";
 import type { PlaceCard, PlaceState, PlacesChosen, PlaceUse } from "../plugins/kept/types";
@@ -75,12 +75,11 @@ const shown = (over: Partial<PlacesShown> = {}): PlacesShown => ({
   ...over,
 });
 
-const ask = (signal?: AbortSignal, pressed = true) =>
-  files(fileDrawn)(
-    plugin as unknown as OpenPlugin,
-    handOf(() => pressed),
-    () => true,
-  )[PLACES_ASK].run({}, signal) as Promise<PlacesChosen>;
+const ask = (signal?: AbortSignal, pressed = true, hand = handOf(() => pressed)) =>
+  files(fileDrawn)(plugin as unknown as OpenPlugin, hand, () => true)[PLACES_ASK].run(
+    {},
+    signal,
+  ) as Promise<PlacesChosen>;
 
 const settle = () => act(() => vi.advanceTimersByTimeAsync(SETTLES_MS + 50));
 const box = (name: string) =>
@@ -141,6 +140,20 @@ describe("a plugin that asks for a place", () => {
     render(<PluginAsking />);
     expect(await ask()).toEqual({ answer: "done", items: [card("notes")] });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the click for the next question when it had nothing to ask", async () => {
+    const gesture = oneGesture();
+    gesture.made();
+    call.mockResolvedValueOnce(shown({ offers: [], whole: true, had: [card("notes")] }));
+    render(<PluginAsking />);
+    expect(await ask(undefined, true, gesture)).toMatchObject({ answer: "done" });
+
+    const asked = ask(undefined, true, gesture);
+    await settle();
+    await user.click(screen.getByRole("button", { name: t("pluginTargetsNo") }));
+    expect(await asked).toMatchObject({ answer: "declined" });
+    await expect(ask(undefined, true, gesture)).rejects.toMatchObject({ message: "denied" });
   });
 
   it("is refused before anything is looked at when the person pressed nothing", async () => {

@@ -22,7 +22,7 @@ import {
 } from "../plugins/calls/files/aside";
 import { changedSaid } from "../plugins/calls/files/filesSaid";
 import { callFinished } from "../plugins/door/methods";
-import { handOf } from "../plugins/kept/gesture";
+import { handOf, oneGesture } from "../plugins/kept/gesture";
 import { troubleOf } from "../plugins/kept/keeping";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import { asksSure } from "../sure";
@@ -66,12 +66,12 @@ const ask = (
     | typeof FILES_FORGET_ASIDE = FILES_SET_ASIDE,
   pressed = true,
   signal?: AbortSignal,
+  hand = handOf(() => pressed),
 ) =>
-  aside(
-    plugin as unknown as OpenPlugin,
-    handOf(() => pressed),
-    () => true,
-  )[name].run(name === FILES_SET_ASIDE ? ARGS : { aside: "01A" }, signal);
+  aside(plugin as unknown as OpenPlugin, hand, () => true)[name].run(
+    name === FILES_SET_ASIDE ? ARGS : { aside: "01A" },
+    signal,
+  );
 
 const settle = () => act(() => vi.advanceTimersByTimeAsync(SETTLES_MS + 50));
 const press = (name: string) => user.click(screen.getByRole("button", { name }));
@@ -137,6 +137,16 @@ describe("a plugin that asks to take a piece out of a file", () => {
       expect(ipc).not.toHaveBeenCalled();
     },
   );
+
+  it("takes the click for one look, even when the file says it already", async () => {
+    const gesture = oneGesture();
+    gesture.made();
+    call.mockResolvedValue({ sheet: "", looked: null, done: { ...LEFT, answer: "done" } });
+    const back = () => ask(FILES_PUT_BACK, true, undefined, gesture);
+    await expect(back()).resolves.toMatchObject({ answer: "done" });
+    await expect(back()).rejects.toMatchObject({ message: "denied" });
+    expect(call).toHaveBeenCalledOnce();
+  });
 
   it("does not ask again for the very change the person said no to, and does for another", async () => {
     render(<PluginAsking />);
