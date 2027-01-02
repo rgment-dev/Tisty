@@ -27,7 +27,8 @@ async function askedSite(
   signal?: AbortSignal,
   waiting: Waiting = (asked) => asked,
 ): Promise<SiteGiven> {
-  if (!(await hand.claimToAsk())?.()) throw handless();
+  const claim = await hand.claimToAsk();
+  if (!claim?.()) throw handless();
   if (saidEnough(plugin)) return DECLINED;
   const { sheet, address, why, had, asks } = (await called(
     plugin.id,
@@ -35,7 +36,10 @@ async function askedSite(
     args,
     signal,
   )) as SiteShown;
-  if (had) return had;
+  if (had) {
+    claim.back();
+    return had;
+  }
   let given = DECLINED;
   const yes = await waiting(
     askPerson(

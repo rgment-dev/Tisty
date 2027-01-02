@@ -15,7 +15,15 @@ const MOST_PRESSES = 20;
 // A write told to try again is still what the person did, though the second that lasts went by meanwhile.
 const TRIED_AGAIN_MS = 10_000;
 
-export type Claim = () => boolean;
+/** Spends what the person did, and tells whether it was still there to spend. */
+export interface Claim {
+  (): boolean;
+  /** Nothing was asked after all: what this one spent counts again, for what was left of its second. */
+  back(): void;
+}
+
+const claiming = (spend: () => boolean, back: () => void): Claim =>
+  Object.assign(() => spend(), { back });
 
 /** One thing the person pressed or typed, taken by the write it stands for and given back only when the same write is to come again. */
 export interface Press {
@@ -44,6 +52,7 @@ export interface Gesture extends Hand {
 interface Act {
   readonly at: number;
   spent: boolean;
+  refused: boolean;
 }
 
 export function oneGesture(lasts = GESTURE_MS): Gesture {
@@ -51,16 +60,24 @@ export function oneGesture(lasts = GESTURE_MS): Gesture {
   let yes: Act | undefined;
   let presses: { readonly at: number; readonly until: number }[] = [];
   const waiting = new Set<() => void>();
-  const act = (): Act => ({ at: performance.now(), spent: false });
+  const act = (): Act => ({ at: performance.now(), spent: false, refused: false });
   const fresh = (one?: Act) => one !== undefined && performance.now() - one.at < lasts;
   const held = (...acts: (Act | undefined)[]): Claim | undefined => {
     const one = acts.find((each) => fresh(each) && !each?.spent);
     if (!one) return undefined;
-    return () => {
-      const good = !one.spent;
-      one.spent = true;
-      return good;
-    };
+    let mine = false;
+    return claiming(
+      () => {
+        const good = !one.spent;
+        one.spent = true;
+        mine ||= good;
+        return good;
+      },
+      () => {
+        if (mine && !one.refused) one.spent = false;
+        mine = false;
+      },
+    );
   };
   const next = () =>
     new Promise<void>((done) => {
@@ -83,7 +100,11 @@ export function oneGesture(lasts = GESTURE_MS): Gesture {
       yes = act();
     },
     refused() {
-      for (const one of [last, yes]) if (one) one.spent = true;
+      for (const one of [last, yes]) {
+        if (!one) continue;
+        one.spent = true;
+        one.refused = true;
+      }
     },
     recent: () => fresh(last) || fresh(yes),
     async press() {
@@ -123,7 +144,13 @@ export function oneGesture(lasts = GESTURE_MS): Gesture {
 export function handWhile(here: () => boolean, hand: Hand): Hand {
   const stillHere = async (claim: Hand["claim"]) => {
     const one = here() ? await claim() : undefined;
-    return one && (() => here() && one());
+    if (!one) return undefined;
+    return claiming(
+      () => here() && one(),
+      () => {
+        if (here()) one.back();
+      },
+    );
   };
   return {
     claim: () => stillHere(hand.claim),
@@ -146,7 +173,7 @@ export function commanded(running: () => boolean, hand: Hand): Hand {
 
 // A command the person ran is their hand for as long as it runs, however many things it asks. It is no press of theirs.
 export function handOf(running: () => boolean): Hand {
-  const claim = async () => (running() ? running : undefined);
+  const claim = async () => (running() ? claiming(running, () => undefined) : undefined);
   return {
     claim,
     claimToAsk: claim,

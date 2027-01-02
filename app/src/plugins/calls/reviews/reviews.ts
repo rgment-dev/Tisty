@@ -105,7 +105,10 @@ export const reviews: Family = (plugin, hand) => {
     const { review, suggest } = args as ReviewsOpenArgs;
     const question = await questionOf(plugin, opening, suggest ?? null);
     if (!claim()) throw handless();
-    if (!question) return { answer: "done", things: [] };
+    if (!question) {
+      claim.back();
+      return { answer: "done", things: [] };
+    }
     const settled: Answer = await waiting(askPerson(question.asked, question.act, signal));
     if (settled) {
       saidYes(plugin);

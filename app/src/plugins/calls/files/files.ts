@@ -25,10 +25,14 @@ async function askedOnce(
   waiting: Waiting = (asked) => asked,
 ): Promise<PlacesChosen> {
   // Before anything is looked at, or how long that took would tell what is on the disk.
-  if (!(await hand.claimToAsk())?.()) throw handless();
+  const claim = await hand.claimToAsk();
+  if (!claim?.()) throw handless();
   if (saidEnough(plugin)) return DECLINED;
   const shown = (await called(plugin.id, PLACES_ASK, args, signal)) as PlacesShown;
-  if (shown.whole) return { answer: "done", items: shown.had };
+  if (shown.whole) {
+    claim.back();
+    return { answer: "done", items: shown.had };
+  }
   // From now on its page says when it goes, so that a yes still on its way is kept for no other.
   if (shown.once) askedForOnce(plugin.id);
   let chosen: readonly PlaceCard[] = [];
