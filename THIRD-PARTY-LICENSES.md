@@ -2,7 +2,7 @@
 
 <!-- Written by `pnpm run notices`. Do not edit by hand. -->
 
-The licence texts of the 382 crates named in
+The licence texts of the 383 crates named in
 [THIRD-PARTY-BUNDLED.md](https://github.com/rgment-dev/Tisty/blob/main/THIRD-PARTY-BUNDLED.md), each written once with
 the crates that carry it: 257 texts. A text is read in full from the
 crate as it is published, from its licence, copying and notice files and its
@@ -12,7 +12,7 @@ names.
 
 ## Text 1
 
-Carried by `addr2line` 0.27.1, `arrayvec` 0.7.9, `atomic-waker` 1.1.2, `backtrace` 0.3.77, `base64` 0.23.1, `bitflags` 2.13.2, `bumpalo` 3.20.4, `cfg-if` 1.0.5, `core_detect` 1.0.0, `core-foundation` 0.9.4, `core-foundation` 0.10.1, `core-foundation-sys` 0.8.7, `core-graphics` 0.25.0, `core-graphics-types` 0.2.0, `crossbeam-channel` 0.5.17, `crossbeam-utils` 0.8.23, `equivalent` 1.0.3, `errno` 0.3.15, `fastrand` 2.5.0, `filetime` 0.2.30, `flate2` 1.1.11, `fnv` 1.0.7, `form_urlencoded` 1.2.3, `fs4` 1.1.1, `gif` 0.14.2, `gimli` 0.34.0, `glob` 0.3.4, `global-hotkey` 0.8.0, `hashbrown` 0.17.2, `html5ever` 0.40.1, `httparse` 1.10.1, `hyper-rustls` 0.27.10, `idna` 1.1.0, `idna_adapter` 1.2.2, `indexmap` 2.14.2, `keyboard-types` 0.7.0, `keyboard-types` 0.8.3, `lock_api` 0.4.14, `log` 0.4.35, `maplit` 1.0.2, `markup5ever` 0.40.0, `mime` 0.3.18, `muda` 0.22.2, `num-traits` 0.2.19, `object` 0.40.0, `once_cell` 1.21.4, `parking_lot` 0.12.5, `parking_lot_core` 0.9.12, `percent-encoding` 2.3.2, `png` 0.18.1, `regex` 1.13.2, `regex-automata` 0.4.19, `regex-syntax` 0.8.12, `roxmltree` 0.21.3, `rustc-demangle` 0.1.28, `rustix` 1.1.6, `rustls` 0.23.49, `rustls-native-certs` 0.8.5, `scopeguard` 1.2.0, `security-framework` 3.7.0, `security-framework-sys` 2.17.0, `serde_with` 3.25.0, `smallvec` 1.16.6, `socket2` 0.6.5, `stable_deref_trait` 1.2.1, `string_cache` 0.11.0, `system-configuration` 0.7.0, `system-configuration-sys` 0.6.0, `tar` 0.4.46, `tempfile` 3.27.0, `tendril` 0.5.1, `tray-icon` 0.27.0, `unicase` 2.10.0, `unicode-normalization` 0.1.26, `unicode-segmentation` 1.13.3, `url` 2.5.9, `uuid` 1.29.3, `web_atoms` 0.3.0, `weezl` 0.1.12, `window-vibrancy` 0.8.1, `wry` 0.58.2, `xattr` 1.7.0.
+Carried by `addr2line` 0.27.1, `arrayvec` 0.7.9, `atomic-waker` 1.1.2, `backtrace` 0.3.77, `base64` 0.23.1, `bitflags` 2.13.2, `bumpalo` 3.20.4, `cfg-if` 1.0.5, `core_detect` 1.0.0, `core-foundation` 0.9.4, `core-foundation` 0.10.1, `core-foundation-sys` 0.8.7, `core-graphics` 0.25.0, `core-graphics-types` 0.2.0, `crossbeam-channel` 0.5.17, `crossbeam-utils` 0.8.23, `equivalent` 1.0.3, `errno` 0.3.15, `fastrand` 2.5.0, `filetime` 0.2.30, `flate2` 1.1.11, `fnv` 1.0.7, `form_urlencoded` 1.2.3, `fs4` 1.1.1, `gif` 0.14.2, `gimli` 0.34.0, `glob` 0.3.4, `global-hotkey` 0.8.0, `hashbrown` 0.17.2, `html5ever` 0.40.1, `httparse` 1.10.1, `hyper-rustls` 0.27.10, `idna` 1.1.0, `idna_adapter` 1.2.2, `indexmap` 2.14.2, `keyboard-types` 0.7.0, `keyboard-types` 0.8.3, `lock_api` 0.4.14, `log` 0.4.35, `maplit` 1.0.2, `markup5ever` 0.40.0, `mime` 0.3.18, `muda` 0.22.2, `num-traits` 0.2.19, `object` 0.40.0, `once_cell` 1.21.4, `parking_lot` 0.12.5, `parking_lot_core` 0.9.12, `percent-encoding` 2.3.2, `png` 0.18.1, `regex` 1.13.2, `regex-automata` 0.4.19, `regex-syntax` 0.8.12, `roxmltree` 0.21.3, `rustc-demangle` 0.1.28, `rustix` 1.1.6, `rustls` 0.23.49, `rustls-native-certs` 0.8.5, `scopeguard` 1.2.0, `security-framework` 3.7.0, `security-framework-sys` 2.17.0, `serde_with` 3.25.0, `smallvec` 1.16.6, `socket2` 0.6.5, `stable_deref_trait` 1.2.1, `string_cache` 0.11.0, `system-configuration` 0.7.0, `system-configuration-sys` 0.6.0, `tar` 0.4.46, `tempfile` 3.27.0, `tendril` 0.5.1, `tray-icon` 0.27.0, `unicase` 2.10.0, `unicode-normalization` 0.1.26, `unicode-segmentation` 1.13.3, `url` 2.5.9, `uuid` 1.29.3, `web_atoms` 0.3.0, `weezl` 0.1.12, `window-vibrancy` 0.8.1, `window-vibrancy` 0.9.0, `wry` 0.58.2, `xattr` 1.7.0.
 
 ```text
 Apache License
@@ -479,7 +479,7 @@ limitations under the License.
 
 ## Text 5
 
-Carried by `adler2` 2.0.1, `anyhow` 1.0.105, `atomic-waker` 1.1.2, `dtoa` 1.0.11, `erased-serde` 0.4.11, `fastrand` 2.5.0, `itoa` 1.0.19, `once_cell` 1.21.4, `pin-project-lite` 0.2.19, `rustc-hash` 2.1.4, `rustix` 1.1.6, `semver` 1.0.28, `serde` 1.0.230, `serde_core` 1.0.230, `serde_json` 1.0.157, `serde-untagged` 0.1.9, `thiserror` 2.0.21, `typed-path` 0.13.0, `typeid` 1.0.3, `zmij` 1.0.23.
+Carried by `adler2` 2.0.1, `anyhow` 1.0.105, `atomic-waker` 1.1.2, `dtoa` 1.0.11, `erased-serde` 0.4.11, `fastrand` 2.5.0, `itoa` 1.0.19, `once_cell` 1.21.4, `pin-project-lite` 0.2.19, `rustc-hash` 2.1.4, `rustix` 1.1.6, `semver` 1.0.28, `serde` 1.0.230, `serde_core` 1.0.230, `serde_json` 1.0.157, `serde-untagged` 0.1.9, `thiserror` 2.0.30, `typed-path` 0.13.0, `typeid` 1.0.3, `zmij` 1.0.23.
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -1141,7 +1141,7 @@ SOFTWARE.
 
 ## Text 16
 
-Carried by `anyhow` 1.0.105, `constant_time_eq` 0.6.2, `dtoa` 1.0.11, `erased-serde` 0.4.11, `itoa` 1.0.19, `libc` 0.2.191, `osakit` 0.3.1, `rustc-hash` 2.1.4, `ryu` 1.0.23, `semver` 1.0.28, `serde` 1.0.230, `serde_core` 1.0.230, `serde_json` 1.0.157, `serde_urlencoded` 0.7.1, `serde-untagged` 0.1.9, `stable-arena` 0.3.0, `thiserror` 2.0.21, `typed-path` 0.13.0, `typeid` 1.0.3.
+Carried by `anyhow` 1.0.105, `constant_time_eq` 0.6.2, `dtoa` 1.0.11, `erased-serde` 0.4.11, `itoa` 1.0.19, `libc` 0.2.192, `osakit` 0.3.1, `rustc-hash` 2.1.4, `ryu` 1.0.23, `semver` 1.0.28, `serde` 1.0.230, `serde_core` 1.0.230, `serde_json` 1.0.157, `serde_urlencoded` 0.7.1, `serde-untagged` 0.1.9, `stable-arena` 0.3.0, `thiserror` 2.0.30, `typed-path` 0.13.0, `typeid` 1.0.3.
 
 ```text
 Apache License
@@ -8898,7 +8898,7 @@ SOFTWARE.
 
 ## Text 130
 
-Carried by `libc` 0.2.191.
+Carried by `libc` 0.2.192.
 
 ```text
 Copyright (c) The Rust Project Developers
@@ -13751,7 +13751,7 @@ SOFTWARE.
 
 ## Text 221
 
-Carried by `tokio` 1.54.2, `tokio-util` 0.7.20.
+Carried by `tokio` 1.55.0, `tokio-util` 0.7.20.
 
 ```text
 MIT License
@@ -14967,7 +14967,7 @@ SOFTWARE.
 
 ## Text 244
 
-Carried by `window-vibrancy` 0.8.1.
+Carried by `window-vibrancy` 0.8.1, `window-vibrancy` 0.9.0.
 
 ```text
 MIT License

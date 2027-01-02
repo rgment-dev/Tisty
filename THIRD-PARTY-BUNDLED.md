@@ -107,7 +107,7 @@ written once with the crates that carry it.
 | `style-mod` | 4.1.5 | MIT |
 | `w3c-keyname` | 2.2.8 | MIT |
 
-## In the core (382 crates)
+## In the core (383 crates)
 
 | Crate | Version | Licence |
 | --- | --- | --- |
@@ -266,7 +266,7 @@ written once with the crates that carry it.
 | `keyboard-types` | 0.8.3 | MIT OR Apache-2.0 |
 | `keyring-core` | 1.1.0 | MIT OR Apache-2.0 |
 | `kstring` | 2.0.5 | MIT OR Apache-2.0 |
-| `libc` | 0.2.191 | MIT OR Apache-2.0 |
+| `libc` | 0.2.192 | MIT OR Apache-2.0 |
 | `libsqlite3-sys` | 0.41.0 | MIT |
 | `litemap` | 0.8.3 | Unicode-3.0 |
 | `lock_api` | 0.4.14 | MIT OR Apache-2.0 |
@@ -411,13 +411,13 @@ written once with the crates that carry it.
 | `tauri-winrt-notification` | 0.8.1 | MIT OR Apache-2.0 |
 | `tempfile` | 3.27.0 | MIT OR Apache-2.0 |
 | `tendril` | 0.5.1 | MIT OR Apache-2.0 |
-| `thiserror` | 2.0.21 | MIT OR Apache-2.0 |
+| `thiserror` | 2.0.30 | MIT OR Apache-2.0 |
 | `tiff` | 0.11.3 | MIT |
 | `time` | 0.3.55 | MIT OR Apache-2.0 |
 | `time-core` | 0.1.9 | MIT OR Apache-2.0 |
 | `tinystr` | 0.8.5 | Unicode-3.0 |
 | `tinyvec` | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
-| `tokio` | 1.54.2 | MIT |
+| `tokio` | 1.55.0 | MIT |
 | `tokio-rustls` | 0.26.6 | MIT OR Apache-2.0 |
 | `tokio-util` | 0.7.20 | MIT |
 | `toml` | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 |
@@ -458,6 +458,7 @@ written once with the crates that carry it.
 | `winapi` | 0.3.9 | MIT/Apache-2.0 |
 | `winapi-util` | 0.1.11 | Unlicense OR MIT |
 | `window-vibrancy` | 0.8.1 | Apache-2.0 OR MIT |
+| `window-vibrancy` | 0.9.0 | Apache-2.0 OR MIT |
 | `windows` | 0.62.2 | MIT OR Apache-2.0 |
 | `windows_x86_64_msvc` | 0.52.6 | MIT OR Apache-2.0 |
 | `windows-collections` | 0.3.2 | MIT OR Apache-2.0 |
