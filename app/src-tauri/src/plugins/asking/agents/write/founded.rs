@@ -11,8 +11,8 @@ use tisty_plugin::bridge::ADD;
 use tisty_plugin::calls::docs::{DocsAppend, DocsCreate};
 use tisty_plugin::calls::{Cause, Fault};
 
-use super::super::header::Header;
 use super::super::hooks::{known_agent, misread};
+use super::odd::{Odd, odd_in, stands_already};
 use super::worded::{Beyond, THIS_COMPUTER, headers, hides, same_place, same_skill};
 use super::{Change, Desk, Wish, Written, assistant_of, made_by};
 use crate::Session;
@@ -58,7 +58,7 @@ impl Desk<'_> {
     /// A new document that an assistant obeys, told by its header: Tisty names no kind of it to the plugin.
     pub(super) fn founded(&self, wish: Wish, asked: DocsCreate) -> Result<Option<Change>, Fault> {
         let text = self.here_named(&docs::settled(body(&asked.text)?));
-        let card = self.new_card(&text)?;
+        let (card, odd) = self.new_card(&text)?;
         let folder = asked.folder.0.map(|at| at.0);
         let drafts = Drafts::over(self.session);
         let drafts = match folder {
@@ -84,6 +84,7 @@ impl Desk<'_> {
         let mut change = self.over_files(wish, title, whom(&card)?, one)?;
         change.untouched = untouched;
         change.everywhere = card.computer.is_none();
+        change.odd = odd;
         change.beyond = Some(Beyond::Founds { text, folder });
         Ok(Some(change))
     }
@@ -105,7 +106,7 @@ impl Desk<'_> {
 
     /// Where a new one would go, with none made. What stands there is not told, nor whether another document has it.
     pub(super) fn founds_at(&self, asked: &DocsCreate) -> Result<Vec<PathBuf>, Fault> {
-        let card = self.fits(&self.here_named(&docs::settled(body(&asked.text)?)))?;
+        let (card, _) = self.fits(&self.here_named(&docs::settled(body(&asked.text)?)))?;
         match asked.folder.0.map(|at| at.0) {
             Some(at) => self.takes_in(at, &card)?,
             None => drop(self.room_for(&card)?),
@@ -168,30 +169,28 @@ impl Desk<'_> {
         [&header.replace(THIS_COMPUTER, me), words].concat()
     }
 
-    fn new_card(&self, text: &str) -> Result<Card, Fault> {
-        let card = self.fits(text)?;
+    fn new_card(&self, text: &str) -> Result<(Card, Vec<Odd>), Fault> {
+        let (card, odd) = self.fits(text)?;
         let there: Vec<Card> = bodies(self.session)
             .iter()
             .filter_map(|(_, body)| Card::of(body))
             .collect();
         let taken = there.iter().any(|one| same_place(one, &card));
-        match taken || !in_order(&card, &there) {
-            true => Err(Refused::Unfit.into()),
-            false => Ok(card),
+        let brought = || stands_already(self.homes, &self.ledger.readers(), &card, text);
+        match !taken && in_order(&card, &there) && (odd.is_empty() || brought()) {
+            true => Ok((card, odd)),
+            false => Err(Refused::Unfit.into()),
         }
     }
 
-    /// Whether these words may be a new one at all, whatever the person already has.
-    fn fits(&self, text: &str) -> Result<Card, Fault> {
+    /// Whether these words may be a new one at all, whatever the person already has, and what is odd of them.
+    fn fits(&self, text: &str) -> Result<(Card, Vec<Odd>), Fault> {
         let card = Card::of(text).ok_or(Refused::Unfit)?;
         let mine = card
             .computer
             .as_ref()
             .is_none_or(|one| one == self.session.store.device());
-        let fits = mine
-            && own_kinds(text, self.pass.id())
-            && card.kind != Kind::Memory
-            && agents::new_name(&card.name);
+        let fits = mine && own_kinds(text, self.pass.id()) && agents::new_name(&card.name);
         if !fits {
             return Err(Refused::Unfit.into());
         }
@@ -200,7 +199,12 @@ impl Desk<'_> {
         }
         let script = agents::rendered(text).map_err(|_| Refused::Unfit)?;
         match card.kind {
-            Kind::Skill => self.of_a_skill(text, &card)?,
+            Kind::Skill => {
+                let own = heads(&card) && super::own(agents::skill_of(&card.name));
+                if own || !agent_skills::whom_fits(&card.level) {
+                    return Err(Refused::Unfit.into());
+                }
+            }
             Kind::Hook => {
                 let known = |one: &agents::Trigger| one.agents.iter().all(|id| known_agent(id));
                 let script = String::from_utf8_lossy(&script);
@@ -210,39 +214,8 @@ impl Desk<'_> {
             }
             _ => drop(assistant_of(&card.level)?),
         }
-        Ok(card)
-    }
-
-    fn of_a_skill(&self, text: &str, card: &Card) -> Result<(), Fault> {
-        if !agent_skills::whom_fits(&card.level) {
-            return Err(Refused::Unfit.into());
-        }
-        if !heads(card) {
-            return Ok(());
-        }
-        let name = agents::skill_of(&card.name);
-        if super::own(name) || !agent_skills::name_fits(name) {
-            return Err(Refused::Unfit.into());
-        }
-        let inner = front::inner(text).map_or("", |at| &text[at..]);
-        let fields = front::fields(inner);
-        let says = |key: &str| {
-            let mut all = fields
-                .iter()
-                .filter(|one| one.key.eq_ignore_ascii_case(key));
-            all.next().and_then(|one| one.values.first()).cloned()
-        };
-        let (named, about) = (says("name"), says("description"));
-        if named.as_deref() != Some(name) || about.is_none() {
-            return Err(Refused::Unfit.into());
-        }
-        Header::of_words(named, about)
-            .over(self.pass, card, text)
-            .map(|_| ())
-            .map_err(|fault| match fault.why {
-                Refused::Invalid => Refused::Unfit.into(),
-                _ => fault,
-            })
+        let odd = odd_in(self.pass, text, &card)?;
+        Ok((card, odd))
     }
 
     /// A folder the plugin names has to be one of assistants, for the same computer the header says.
