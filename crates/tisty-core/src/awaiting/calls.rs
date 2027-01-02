@@ -25,7 +25,7 @@ pub struct Called {
     pub method: String,
     /// Every document it would change, with the print of what each said when it was left.
     pub docs: BTreeMap<DocId, String>,
-    /// Where it would put something new.
+    /// Where it would put something new. With none and no document, in the folder of agents.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<FolderId>,
     pub title: String,
@@ -59,9 +59,6 @@ fn named(by: &Whose, method: &str, args: &str) -> String {
 impl Shelf {
     /// Leaves a call waiting. The same one again is the one that waits already, and all share the room of its proposals.
     pub fn leave(&self, asked: &Calling<'_>) -> Result<Proposed> {
-        if asked.docs.is_empty() && asked.folder.is_none() {
-            return Ok(Proposed::Unfit);
-        }
         if asked.args.len() > LONGEST {
             return Ok(Proposed::TooLong);
         }

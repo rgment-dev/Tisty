@@ -54,7 +54,7 @@ fn told_of(now: &Session, pass: &Pass, one: &Waits, place: Place<'_>) -> bool {
 
 pub(crate) fn told_there(now: &Session, pass: &Pass, place: Place<'_>) -> bool {
     match place {
-        Place::In(kept) => read_through(now, pass, kept, READ),
+        Place::In(kept) => read_through(&now.state, pass, kept, READ),
         Place::Into(folder) => {
             let into = |one: &str| pass.makes_in(&now.state, folder, one);
             into(READ) && into(DOCS)
@@ -71,13 +71,13 @@ fn would_read(now: &Session, pass: &Pass, one: &Waits, folder: Option<FolderId>)
     proposal.is_some_and(|one| reads_once_made(now, pass, (id, folder), &one.text))
 }
 
-pub(crate) fn reads_once_made(
+fn reads_once_made(
     now: &Session,
     pass: &Pass,
     (id, folder): (ulid::Ulid, Option<FolderId>),
     text: &str,
 ) -> bool {
-    would_be(now, id, folder, text).is_some_and(|made| read_through(now, pass, &made, READ))
+    would_be(now, id, folder, text).is_some_and(|made| read_through(&now.state, pass, &made, READ))
 }
 
 pub(crate) fn would_be(
@@ -113,14 +113,14 @@ pub(crate) fn follows(now: &Session, pass: &Pass, place: Place<'_>) -> bool {
 }
 
 /// Where it learns what a document says: that opens no more than reading it does.
-pub(super) fn read_through(now: &Session, pass: &Pass, kept: &Paper, permission: &str) -> bool {
-    pass.doc_within(&now.state, kept, permission) && pass.reads(&now.state, kept)
+pub(super) fn read_through(state: &State, pass: &Pass, kept: &Paper, permission: &str) -> bool {
+    pass.doc_within(state, kept, permission) && pass.reads(state, kept)
 }
 
-pub(crate) fn may_read(now: &Session, pass: &Pass, kept: &Paper) -> bool {
+pub(crate) fn may_read(state: &State, pass: &Pass, kept: &Paper) -> bool {
     OF_ITS_OWN
         .iter()
-        .any(|permission| read_through(now, pass, kept, permission))
+        .any(|permission| read_through(state, pass, kept, permission))
 }
 
 /// What a plugin is told its words by. That of a clash comes made.

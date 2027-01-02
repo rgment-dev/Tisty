@@ -14,7 +14,7 @@ use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::record::Installed;
 
 pub(crate) use brought::{became, made, proposed_as};
-pub(crate) use called::{files, reads, sent, shown_to, take_back, waits};
+pub(crate) use called::{files, goes_into, reads, sent, shown_to, take_back, waits};
 pub(crate) use fits::{assistants_run, fits_a_change, fits_something_new};
 pub(crate) use told::{
     Place, follows, is_own, may_read, place_of, shown, told_print, told_there, with_agents, within,

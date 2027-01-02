@@ -1,5 +1,6 @@
 //! What something that waits says, for who may be shown it.
 
+use std::borrow::Cow;
 use std::sync::Mutex;
 
 use crate::plugins::Pass;
@@ -59,9 +60,15 @@ pub(crate) fn readable(now: &Session, pass: &Pass, one: &Waits) -> Option<String
     if !shown(now, pass, one) {
         return None;
     }
-    let (id, folder, page_of) = match place_of(now, one)? {
-        Place::In(kept) => (kept.id, kept.folder, kept.page_of),
-        Place::Into(folder) => (ulid::Ulid::generate(), folder, None),
+    let here = Cow::Borrowed(&*now.state);
+    let new = ulid::Ulid::generate();
+    let (state, id, folder, page_of) = match (place_of(now, one)?, &one.name) {
+        (Place::In(kept), _) => (here, kept.id, kept.folder, kept.page_of),
+        (Place::Into(folder), Name::Called(_)) => {
+            let (state, at) = called::ground(now, true, folder)?;
+            (state, new, Some(at), None)
+        }
+        (Place::Into(folder), _) => (here, new, folder, None),
     };
     let text = whole(now, one)?;
     let made = Paper {
@@ -70,7 +77,7 @@ pub(crate) fn readable(now: &Session, pass: &Pass, one: &Waits) -> Option<String
     };
     let told = match one.name {
         // No call shows a plugin the words of one that waits, so they are told as those of a document are.
-        Name::Called(_) => may_read(now, pass, &made),
+        Name::Called(_) => may_read(&state, pass, &made),
         _ => follows(now, pass, Place::In(&made)),
     };
     told.then_some(text)
