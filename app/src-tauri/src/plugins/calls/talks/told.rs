@@ -8,7 +8,7 @@ use tisty_talks::pieces::{By, Does, End, Kind, Notice, Piece, Step, Tool, whole_
 use tisty_talks::talk::{State, Talk};
 
 use super::covering::{Cover, HALF_A_LINE, hides};
-use crate::plugin_passing::Word;
+use crate::plugins::kept::passing::Word;
 
 /// What one answer brings, near enough: a page more is asked for with what it says to send back.
 const PAGE: usize = 300_000;

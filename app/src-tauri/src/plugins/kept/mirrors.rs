@@ -6,7 +6,7 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_passing::Outlets;
+use crate::plugins::kept::passing::Outlets;
 use crate::plugins::kept::stored::Store;
 
 pub(crate) mod allowed;

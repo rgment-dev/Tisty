@@ -46,7 +46,6 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
-mod plugin_passing;
 mod plugins;
 mod queued;
 mod quick_keys;
@@ -886,7 +885,7 @@ pub(crate) fn opened(
     app.manage(plugins::asking::mirrors::undoing::Undoing::default());
     app.manage(plugins::door::mirrors::removing::Removing::default());
     app.manage(plugins::asking::site::Giving::default());
-    app.manage(plugin_passing::Passing::default());
+    app.manage(plugins::asking::passing::Passing::default());
     app.manage(plugins::asking::sign_in::Signing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);

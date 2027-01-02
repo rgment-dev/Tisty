@@ -18,8 +18,9 @@ use super::attached::kept_in;
 use super::picture;
 use super::places::{in_a_place, place_of, private_of, to_read};
 use super::shaping::{BYTES_AT_MOST, Given, given};
-use crate::plugin_passing::{self, Holding, Reading, Source, SourceKind, Toward, Word};
 use crate::plugins::asking::called::Called;
+use crate::plugins::asking::passing::Reading;
+use crate::plugins::kept::passing::{Holding, Source, SourceKind, Toward, Word};
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::reading::{Unasked, about, taken};
 use crate::plugins::kept::placed::standing::Here;
@@ -129,7 +130,7 @@ pub fn opened(asked: &Called<'_>, args: &FilesRead, goes: Goes) -> Result<Opened
                 let name = at.file_name().unwrap_or_default().to_string_lossy();
                 let from = Source {
                     toward: Toward::Read,
-                    place: plugin_passing::kept::source_of(named),
+                    place: crate::plugins::kept::passing::kept::source_of(named),
                     title: place.title.clone(),
                     mark: place.real.to_string_lossy().into_owned(),
                     kind: SourceKind::Folder,
@@ -203,10 +204,17 @@ fn shown(
             };
             match goes {
                 Goes::ToThePlugin => {
-                    let said = plugin_passing::said_of(reading(asked), &[holding], from)?;
+                    let said =
+                        crate::plugins::asking::passing::said_of(reading(asked), &[holding], from)?;
                     said.first().copied().unwrap_or(Word::Covered)
                 }
-                Goes::Away if plugin_passing::left_out(&reading(asked), &holding, from) => {
+                Goes::Away
+                    if crate::plugins::asking::passing::left_out(
+                        &reading(asked),
+                        &holding,
+                        from,
+                    ) =>
+                {
                     Word::LeftOut
                 }
                 Goes::Away => Word::Covered,

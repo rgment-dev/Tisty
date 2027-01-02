@@ -21,10 +21,11 @@ use tisty_talks::talk::{self, Beside, Errand, State, Why};
 
 use crate::Session;
 use crate::platform::{Current, Lead};
-use crate::plugin_passing::{self, Holding, Reading, Source, SourceKind, Toward, Word};
 use crate::plugins::Pass;
 use crate::plugins::asking::called::Called;
+use crate::plugins::asking::passing::Reading;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::passing::{Holding, Source, SourceKind, Toward, Word};
 use crate::plugins::kept::talks::added::{self, Added, All};
 use crate::plugins::kept::talks::earlier::earlier;
 use crate::wiring::talkers::found;
@@ -167,7 +168,7 @@ fn passing(asked: &Called<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<
         stopped: asked.stopped,
         asking: asked.asking,
     };
-    plugin_passing::said_of(reading, &holding, &from)
+    crate::plugins::asking::passing::said_of(reading, &holding, &from)
 }
 
 type Says<'a> = &'a dyn Fn(&Talking, &[told::Held]) -> Result<Vec<Word>, Refused>;

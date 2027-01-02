@@ -15,9 +15,9 @@ use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
-use crate::plugin_passing::{self, Outlets, Readers, Source, SourceKind, Toward, Word, kept};
 use crate::plugins::asking::mirrors::setting::tests::{Shows, set_by_the_person};
 use crate::plugins::kept::mirrors::here::tests::{RUNS, approves};
+use crate::plugins::kept::passing::{Outlets, Readers, Source, SourceKind, Toward, Word, kept};
 use crate::plugins::kept::placed::standing::Linux;
 
 const MACHINE: &str = "dev_here";
@@ -588,7 +588,13 @@ fn a_password_let_in_is_given_to_the_plugin_only_until_the_person_takes_it_back_
         let says = |word| {
             let told =
                 Readers::in_a_round(&paths, &Outlets::now(&record), (Toward::In, true)).unwrap();
-            plugin_passing::says(&paths.private(), &record.id, (&from, None), word, &told);
+            crate::plugins::kept::passing::says(
+                &paths.private(),
+                &record.id,
+                (&from, None),
+                word,
+                &told,
+            );
         };
         says(Word::AsIs);
         let (given, passes) = (RefCell::new(Vec::new()), Cell::new(true));

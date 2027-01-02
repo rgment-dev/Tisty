@@ -33,6 +33,7 @@ pub(crate) mod own;
 pub(crate) mod own_folders;
 pub(crate) mod pace;
 pub(crate) mod parts;
+pub(crate) mod passing;
 pub(crate) mod pictures;
 pub(crate) mod placed;
 pub(crate) mod plain;

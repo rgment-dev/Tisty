@@ -1,12 +1,14 @@
 use std::cell::Cell;
 
 use super::*;
+use crate::plugins::asking::passing::Passing;
 
 const ID: &str = "home-board";
 
 fn told(private: &Path, stop: Answer<()>) -> (bool, Result<(), String>) {
     let ran = Cell::new(false);
-    let said = unsaid_and_stopped((private, &Passing::default()), ID, "notes", || {
+    let forget = |place: &str| Passing::default().let_go(private, (ID, place), None);
+    let said = unsaid_and_stopped(forget, "notes", || {
         ran.set(true);
         stop
     });

@@ -11,6 +11,7 @@ pub(crate) mod lending;
 pub(crate) mod mirrors;
 pub(crate) mod pages;
 pub(crate) mod pass;
+pub(crate) mod passing;
 pub(crate) mod patience;
 pub(crate) mod reach;
 pub(crate) mod returning;

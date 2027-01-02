@@ -8,7 +8,6 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use crate::plugin_passing;
 use crate::plugins::door::mirrors::as_it_stands;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::from_window::{main_or_its_own, only};
@@ -213,14 +212,14 @@ fn asked(window: &tauri::WebviewWindow, review: &str) -> Answer<bool> {
     let record = app.state::<Approved>().record(&plugin);
     let record = record.ok_or_else(|| Refusal::of("clashGone"))?;
     let stopped = || app.get_webview_window(window.label()).is_none();
-    match plugin_passing::asked_in_a_review(app, &record, &all, &from, &stopped) {
+    match crate::plugins::door::passing::asked_in_a_review(app, &record, &all, &from, &stopped) {
         Ok(_) => {}
         Err(Refused::Cancelled) => return Ok(false),
         Err(Refused::Changed) => return Err(Refusal::of("reviewChanged")),
         Err(Refused::Failed) => return Err(Refusal::of("unwritable")),
         Err(_) => return Err(Refusal::of("clashGone")),
     }
-    let said = plugin_passing::kept_of(app, &record, &from, &all[0]).is_some();
+    let said = crate::plugins::door::passing::kept_of(app, &record, &from, &all[0]).is_some();
     if said {
         noted(app);
         wake(app, Wake::Look);

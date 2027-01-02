@@ -13,8 +13,8 @@ use super::lacks;
 use super::pass::{Pass, Question};
 use super::reach::{Place, held_back, put_away};
 use crate::folder_open;
-use crate::plugin_passing::Outlets;
 use crate::plugins::kept::mirrors::{AsItAsked, BACK, DOCS, Judging, Mirrored};
+use crate::plugins::kept::passing::Outlets;
 use crate::plugins::kept::stored::Store;
 use crate::plugins::kept::synced::whose;
 

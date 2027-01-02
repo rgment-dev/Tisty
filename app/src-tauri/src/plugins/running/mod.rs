@@ -33,6 +33,7 @@ pub(crate) mod noticed;
 pub(crate) mod notices;
 pub(crate) mod one_permission;
 pub(crate) mod open;
+pub(crate) mod passing;
 pub(crate) mod placed;
 pub(crate) mod places;
 pub(crate) mod refusals;

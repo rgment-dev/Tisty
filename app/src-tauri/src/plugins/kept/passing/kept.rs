@@ -217,5 +217,5 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
-#[path = "passing_kept_test.rs"]
+#[path = "kept_test.rs"]
 mod tests;
