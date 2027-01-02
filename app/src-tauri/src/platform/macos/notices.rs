@@ -43,7 +43,7 @@ const OF_A_PLUGIN: &str = "plugin-";
 
 fn pressed(app: &AppHandle, key: &str) {
     if let Some(plugin) = key.strip_prefix(OF_A_PLUGIN) {
-        return crate::plugin_bridge::notice_pressed(app, plugin);
+        return crate::plugins::running::notices::pressed(app, plugin);
     }
     if let Some(task) = task_of(key) {
         crate::viewing::to_task(app, task.to_string());

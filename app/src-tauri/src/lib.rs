@@ -621,7 +621,7 @@ async fn leave_here(
         runs::ended();
         // This way out raises no exit event, so what a plugin runs is let go here.
         Current.let_go_of_all();
-        plugin_bridge::notices_gone();
+        plugins::running::notices::gone();
         std::process::exit(0);
     }
     Ok(left)
@@ -1048,7 +1048,7 @@ pub fn run() {
                 Current.let_go_of_all();
                 {
                     app.state::<plugins::running::launch::Launch>().left();
-                    plugin_bridge::notices_gone();
+                    plugins::running::notices::gone();
                 }
             }
             Current.ran(app, &event)

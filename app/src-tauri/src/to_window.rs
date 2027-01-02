@@ -95,7 +95,7 @@ pub(crate) enum ToWindow {
     PluginPermission(Option<String>),
     PluginAtMirror(Option<String>),
     PluginsChanged(crate::plugins::running::setup::Changed),
-    PluginNotice(crate::plugin_bridge::NoticePressed),
+    PluginNotice(crate::plugins::running::notices::Pressed),
     Calendar,
     Carried(&'static str),
     Carrying(Afoot),

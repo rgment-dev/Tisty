@@ -653,7 +653,7 @@ pub fn heard(app: &AppHandle, argv: &[String], cwd: Option<&Path>) -> bool {
     let found = wanted(argv, cwd);
     let any = !found.is_empty();
     show(app, found);
-    let noticed = crate::plugin_bridge::notices_told(app, argv);
+    let noticed = crate::plugins::running::notices::told(app, argv);
     any || tasked || papers || noticed
 }
 
