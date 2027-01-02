@@ -31,6 +31,7 @@ jobs:
       rust: ${{ steps.look.outputs.rust }}
       rust_fmt: ${{ steps.look.outputs.rust_fmt }}
       rust_os: ${{ steps.look.outputs.rust_os }}
+      mcp: ${{ steps.look.outputs.mcp }}
       news_data: ${{ steps.look.outputs.news_data }}
       locales_data: ${{ steps.look.outputs.locales_data }}
       window: ${{ steps.look.outputs.window }}
@@ -286,6 +287,51 @@ jobs:
           cargo test -p tisty-locales
           cargo test -p tisty-cli --bin tisty i18n
 
+  # An own pull request that builds nothing but the program of the MCP and the hooks runs its tests here, and main runs them with every crate.
+  mcp:
+    name: test / mcp on ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/dev-drive
+        if: runner.os == 'Windows'
+      - uses: ./.github/actions/toolchain
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v1-rust
+          shared-key: ${{ runner.os == 'Windows' && 'workspace-Windows' || 'crates-on-linux' }}
+          save-if: false
+          workspaces: ${{ runner.os == 'Windows' && '. -> ../dev-drive/target' || '. -> target' }}
+      - uses: ./.github/actions/officials
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: nextest
+      - run: cargo clippy -p tisty-cli --all-targets -- -D warnings
+      - if: runner.os == 'Linux'
+        run: mkdir -p "$RUNNER_TEMP/tests" && echo "TMPDIR=$RUNNER_TEMP/tests" >> "$GITHUB_ENV"
+      - run: cargo nextest run -p tisty-cli
+      - name: No test left a store in the temp folder
+        shell: bash
+        run: node scripts/leftover-stores.mjs "${TMPDIR:-$TEMP}"
+      - name: Every test passes with every flag on
+        if: runner.os == 'Linux'
+        env:
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_talks
+        run: cargo nextest run -p tisty-cli
+
   # The phone takes arm64 alone; the window's crate is the desktop's and never builds for it.
   crates-on-android:
     name: check / android arm64 crates
@@ -401,7 +447,7 @@ jobs:
   tests:
     name: tests
     if: always()
-    needs: [changes, test, test-no-community, test-mac, crates-on-linux, crates-on-android, crates-on-ios, apk-on-android, installer, desktop]
+    needs: [changes, test, mcp, test-no-community, test-mac, crates-on-linux, crates-on-android, crates-on-ios, apk-on-android, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -416,6 +462,8 @@ jobs:
           LOCALES_DATA: ${{ needs.changes.outputs.locales_data }}
           NEED_INSTALLER: ${{ needs.changes.outputs.installer }}
           RESULT: ${{ needs.test.result }}
+          NEED_MCP: ${{ needs.changes.outputs.mcp }}
+          MCP: ${{ needs.mcp.result }}
           NEED_NO_COMMUNITY: ${{ needs.changes.outputs.no_community }}
           NO_COMMUNITY: ${{ needs.test-no-community.result }}
           ON_MAC: ${{ needs.test-mac.result }}
@@ -430,6 +478,8 @@ jobs:
           [ "$LOOKED" = "success" ] || { echo "::error::what the branch touched could not be read ($LOOKED)"; exit 1; }
           [ "$RESULT" = "success" ] || { [ "$RUST_OS" = "false" ] && [ "$RESULT" = "skipped" ]; } \
             || { echo "::error::the OS tests ended as $RESULT"; exit 1; }
+          [ "$MCP" = "success" ] || { [ "$NEED_MCP" = "false" ] && [ "$MCP" = "skipped" ]; } \
+            || { echo "::error::the MCP tests ended as $MCP"; exit 1; }
           [ "$NO_COMMUNITY" = "success" ] || { [ "$NEED_NO_COMMUNITY" = "false" ] && [ "$NO_COMMUNITY" = "skipped" ]; } \
             || { echo "::error::the tests without community plugins ended as $NO_COMMUNITY"; exit 1; }
           if [ "$EVENT" = "pull_request" ] && [ "$OUTSIDE" != "true" ]; then

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -540,6 +541,42 @@ class ClassifyTest(unittest.TestCase):
 
     def test_an_own_pull_request_that_changes_ci_runs_everything(self) -> None:
         self.assertEqual(self.own(".github/workflows/ci.yml", "app/src/state.ts"), ci_scope.full_scope())
+
+    def test_an_own_pull_request_to_the_mcp_runs_its_tests_and_no_other_crate(self) -> None:
+        for beside in ((), ("README.md",), ("app/scripts/mcp-folders.mjs",)):
+            scope = self.own("crates/tisty-cli/src/mcp/tasks/tending.rs", "crates/tisty-cli/tests/mcp_read.rs", *beside)
+            self.assertTrue(scope["mcp"], beside)
+            self.assertTrue(scope["rust_fmt"], beside)
+            for flag in ("rust", "rust_os", "installer"):
+                self.assertFalse(scope[flag], (flag, beside))
+
+    def test_the_mcp_beside_what_it_shares_runs_every_crate(self) -> None:
+        for beside in (
+            "crates/tisty-core/src/mother.rs",
+            "crates/tisty-cli/Cargo.toml",
+            "locales/en/app/plugins.json",
+            "scripts/installer-smoke.ps1",
+        ):
+            scope = self.own("crates/tisty-cli/src/mcp/tasks/tending.rs", beside)
+            self.assertTrue(scope["rust_os"], beside)
+            self.assertFalse(scope["mcp"], beside)
+
+    def test_what_the_window_reads_of_the_mcp_runs_the_window_tests_too(self) -> None:
+        root = Path(__file__).resolve().parent.parent
+        read = {
+            found
+            for at in (root / "app/src-tauri").rglob("*.rs")
+            if "target" not in at.parts
+            for found in re.findall(r"crates/tisty-cli/(?:src|tests)/[\w/.-]+", at.read_text(encoding="utf-8"))
+        }
+        self.assertEqual(read, ci_scope.MCP_READ_BY_THE_WINDOW)
+        for path in read:
+            self.assertTrue(self.own(path)["rust_os"], path)
+
+    def test_main_runs_the_mcp_with_every_crate(self) -> None:
+        scope, _ = ci_scope.classify(["crates/tisty-cli/src/mcp/tasks/tending.rs"], "push")
+        self.assertTrue(scope["rust"] and scope["rust_os"] and scope["installer"])
+        self.assertFalse(scope["mcp"])
 
     def test_main_and_a_pull_request_from_outside_run_whole(self) -> None:
         for event in ("push", "pull_request"):
