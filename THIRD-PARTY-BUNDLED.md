@@ -24,7 +24,7 @@ written once with the crates that carry it.
 | `@codemirror/lint` | 6.9.8 | MIT |
 | `@codemirror/state` | 6.7.6 | MIT |
 | `@codemirror/streamparser` | 6.0.0 | MIT |
-| `@codemirror/view` | 6.44.3 | MIT |
+| `@codemirror/view` | 6.44.5 | MIT |
 | `@fontsource-variable/atkinson-hyperlegible-next` | 5.3.1 | OFL-1.1 |
 | `@fontsource-variable/caveat` | 5.3.1 | OFL-1.1 |
 | `@fontsource-variable/fraunces` | 5.3.2 | OFL-1.1 |
