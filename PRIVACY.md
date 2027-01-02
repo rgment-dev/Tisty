@@ -1409,6 +1409,9 @@ settings.
 - **Alarms.** With `clock.own`, a plugin may ask to be woken at a time. Its
   alarms stay in `private/addon-alarms/` on this computer, never synced, and
   you can turn them off in its settings.
+- **Your settings.** With `settings.state`, a plugin may ask whether a section of
+  Tisty's Settings is on, off or waiting for you. It sees nothing of what is in
+  it, nor why.
 - **Earlier versions and what happened.** With `history.read`, a plugin reads
   the versions of what it may read, deleted text included; with `history.keep`
   it keeps one, and with `history.restore` it proposes going back, which you

@@ -60,6 +60,7 @@ import type {
   NoticeOpens,
   PageKind,
   Recorded,
+  SettingsSection,
   TaskChange,
   Thing,
 } from "./shapes";
@@ -1260,6 +1261,11 @@ export interface ReviewsProposeArgs {
 }
 
 export type SettingsChangedArgs = Record<string, never>;
+
+export interface SettingsCheckArgs {
+  /** Which page of the settings of Tisty, as ui.open names it. */
+  readonly section: SettingsSection;
+}
 
 export type SettingsGetArgs = Record<string, never>;
 

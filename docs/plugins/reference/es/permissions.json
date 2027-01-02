@@ -74,6 +74,10 @@
     "since": "1.1.0",
     "said": "Completar tareas y volver a abrirlas."
   },
+  "settings.state": {
+    "since": "1.1.0",
+    "said": "Ver si una sección de Configuración de Tisty está activada, desactivada o espera a la persona, y nada de lo que contiene."
+  },
   "clock.own": {
     "since": "1.1.0",
     "said": "Programar una hora a la que Tisty active el plugin."

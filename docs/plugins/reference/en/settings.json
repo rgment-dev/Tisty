@@ -1,0 +1,45 @@
+{
+  "calls": {
+    "settings.check": {
+      "since": "1.1.0",
+      "does": "Tells whether a section of Tisty's Settings is on, off or waiting for the person.",
+      "notes": [
+        "It never says why, nor what is in the section.",
+        "`agents` covers the skills and the hooks that Tisty itself adds to the agents of this computer. `notices` covers whether notices show on the screen, and is never `asks`.",
+        "`window`, `writing` and `storage` have nothing to turn on or off, so their state is `null`."
+      ],
+      "params": {
+        "section": "Section of Settings to ask about, by the names `ui.open` uses."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `settings.state`.",
+        "invalid": "`section` is missing or is not one of the sections, or a parameter is unknown."
+      }
+    }
+  },
+  "types": {
+    "SettingsCheckArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `settings.check`.",
+      "fields": {
+        "section": "Section of Settings to ask about, by the names `ui.open` uses."
+      }
+    },
+    "SectionChecked": {
+      "since": "1.1.0",
+      "is": "State of a section of Settings.",
+      "fields": {
+        "state": "State of the section, or `null` if it has nothing to turn on or off."
+      }
+    },
+    "SectionState": {
+      "since": "1.1.0",
+      "is": "State of a section of Settings.",
+      "values": {
+        "on": "Something in it is on.",
+        "asks": "It is waiting for the person.",
+        "off": "Nothing in it is on."
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@ import type { AgentsState } from "tisty-api";
 import { type TistySkills, tistySkills } from "../../../agentsSync";
 import { type Agent, agentState, type Wired, wiringKnown } from "../../../core";
 import { needOf } from "../../../wiredHooks";
+import type { SettingsCheckArgs } from "../../kept/types";
 
 type Own = AgentsState["own"];
 
@@ -21,11 +22,21 @@ export const ownStands = (
   return (taught && skills.on) || hooksRun ? "on" : "off";
 };
 
-export const withOwn = async (value: unknown): Promise<unknown> => {
+const standsHere = async (): Promise<Own> => {
   const [agent, agents, skills] = await Promise.all([
     agentState().catch(() => null),
     wiringKnown().catch((): Wired[] => []),
     tistySkills().catch(() => null),
   ]);
-  return { ...(value as AgentsState), own: ownStands(agent, agents, skills) };
+  return ownStands(agent, agents, skills);
 };
+
+export const withOwn = async (value: unknown): Promise<unknown> => ({
+  ...(value as AgentsState),
+  own: await standsHere(),
+});
+
+export const withAgents = async (
+  value: unknown,
+  { section }: SettingsCheckArgs,
+): Promise<unknown> => (section === "agents" ? { state: await standsHere() } : value);

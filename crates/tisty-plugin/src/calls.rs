@@ -60,6 +60,7 @@ pub mod noticed;
 pub mod reviews;
 pub mod scripts;
 pub mod secrets;
+pub mod settings;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;

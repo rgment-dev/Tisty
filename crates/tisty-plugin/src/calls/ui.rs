@@ -3,6 +3,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::contract::{Described, Example, Text, Who};
+use super::settings::SettingsSection;
 use super::{Answer, Answered, Call, Maybe, Refused, SaveKind};
 use crate::tables::{self, Table};
 
@@ -41,27 +42,6 @@ pub enum OpenKind {
         extend("x-tisty-since" = "1.1")
     )]
     View,
-}
-
-/// A page of the person's own settings of Tisty.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
-#[schemars(description = "A page of the settings of Tisty.")]
-#[serde(rename_all = "kebab-case")]
-pub enum SettingsSection {
-    #[schemars(
-        description = "What Tisty writes for the agents of this computer, and in whose folders."
-    )]
-    Agents,
-    #[schemars(description = "How Tisty looks, and its language. Since 1.1.")]
-    Window,
-    #[schemars(description = "When and how Tisty tells the person of something. Since 1.1.")]
-    Notices,
-    #[schemars(description = "How documents are written and signed. Since 1.1.")]
-    Writing,
-    #[schemars(
-        description = "What Tisty keeps on this computer, and how much it weighs. Since 1.1."
-    )]
-    Storage,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

@@ -17,6 +17,7 @@ pub const FAMILIES: &[Family] = &[
     calls::reviews::FAMILY,
     calls::scripts::FAMILY,
     calls::secrets::FAMILY,
+    calls::settings::FAMILY,
     calls::store::FAMILY,
     #[cfg(tisty_flag = "plugin_talks")]
     calls::talks::FAMILY,

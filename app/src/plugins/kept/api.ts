@@ -129,6 +129,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   },
   "reviews.outcome": { any: ["reviews.propose"], does: "reads" },
   "reviews.propose": { any: ["reviews.propose"], does: "writes" },
+  // settings
+  "settings.check": { any: ["settings.state"], does: "reads" },
   // store
   "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },
   // talks

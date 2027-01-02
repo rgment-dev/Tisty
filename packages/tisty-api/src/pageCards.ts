@@ -211,19 +211,6 @@ export type SaveKind =
   /** A workbook, which Tisty writes from a table. */
   | "xlsx";
 
-/** A page of the settings of Tisty. */
-export type SettingsSection =
-  /** What Tisty writes for the agents of this computer, and in whose folders. */
-  | "agents"
-  /** How Tisty looks, and its language. Since 1.1. */
-  | "window"
-  /** When and how Tisty tells the person of something. Since 1.1. */
-  | "notices"
-  /** How documents are written and signed. Since 1.1. */
-  | "writing"
-  /** What Tisty keeps on this computer, and how much it weighs. Since 1.1. */
-  | "storage";
-
 /**
  * What is saved, as sheets of cells: up to 100,000 of them and 500 different formats, counting
  * every sheet.

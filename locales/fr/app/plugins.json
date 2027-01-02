@@ -228,6 +228,7 @@
   "pluginCanTasksClose": "Terminer des tâches et les rouvrir",
   "pluginCanActivityRead": "Voir ce qui a été utilisé ou changé, quand et par qui",
   "pluginCanClockOwn": "Se réveiller à l'heure qu'elle programme",
+  "pluginCanSettingsState": "Voir si une section des Réglages est activée, désactivée ou t'attend, et rien de ce qu'elle contient",
   "pluginCanFilesHear": "Savoir que quelque chose a changé dans les dossiers que tu lui donnes",
   "pluginAlarms": "Quand elle s'active",
   "pluginAlarmNext": "prochaine fois : {{name}}",

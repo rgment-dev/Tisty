@@ -2777,7 +2777,12 @@
               }
             ],
             "default": null,
-            "description": "How the skills and the hooks of Tisty itself stand on this computer, or null when there is nothing to show of them."
+            "deprecated": true,
+            "description": "How the skills and the hooks of Tisty itself stand on this computer, or null when there is nothing to show of them.",
+            "x-tisty-deprecated": {
+              "instead": "settings.check, with agents as section",
+              "since": "1.1"
+            }
           }
         },
         "required": [
@@ -15922,6 +15927,46 @@
         ],
         "type": "object"
       },
+      "SectionChecked": {
+        "description": "How a page of the settings of Tisty stands.",
+        "properties": {
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its state, or null for a page with nothing to turn on or off."
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "SectionState": {
+        "description": "How what a page of the settings of Tisty turns on stands.",
+        "oneOf": [
+          {
+            "const": "on",
+            "description": "Something of it is on.",
+            "type": "string"
+          },
+          {
+            "const": "asks",
+            "description": "It waits for the person there.",
+            "type": "string"
+          },
+          {
+            "const": "off",
+            "description": "None of it is on.",
+            "type": "string"
+          }
+        ]
+      },
       "SentPart": {
         "additionalProperties": false,
         "description": "One part of a form, with one of text, bytes and file.",
@@ -15963,6 +16008,19 @@
         "type": "object"
       },
       "SettingsChangedArgs": {
+        "type": "object"
+      },
+      "SettingsCheckArgs": {
+        "additionalProperties": false,
+        "properties": {
+          "section": {
+            "$ref": "#/components/schemas/SettingsSection",
+            "description": "Which page of the settings of Tisty, as ui.open names it."
+          }
+        },
+        "required": [
+          "section"
+        ],
         "type": "object"
       },
       "SettingsGetArgs": {
@@ -40567,6 +40625,97 @@
       "x-tisty-since": "1.1"
     },
     {
+      "description": "Only that, and never why nor what is in it. Of agents it is what Tisty itself adds to the agents of this computer, and of notices, whether they show on the screen. The other pages have nothing to turn on or off, so they have no state.",
+      "errors": [
+        {
+          "$ref": "#/components/errors/denied"
+        },
+        {
+          "$ref": "#/components/errors/invalid"
+        }
+      ],
+      "examples": [
+        {
+          "name": "One that waits for the person",
+          "params": [
+            {
+              "name": "section",
+              "value": "agents"
+            }
+          ],
+          "result": {
+            "name": "checked",
+            "value": {
+              "state": "asks"
+            }
+          }
+        },
+        {
+          "name": "One with nothing to turn on",
+          "params": [
+            {
+              "name": "section",
+              "value": "storage"
+            }
+          ],
+          "result": {
+            "name": "checked",
+            "value": {
+              "state": null
+            }
+          }
+        }
+      ],
+      "name": "settings.check",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "description": "Which page of the settings of Tisty, as ui.open names it.",
+          "name": "section",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SettingsSection"
+          }
+        }
+      ],
+      "result": {
+        "name": "checked",
+        "schema": {
+          "$ref": "#/components/schemas/SectionChecked"
+        }
+      },
+      "summary": "Tells whether a page of the settings of Tisty is on, off or waiting for the person.",
+      "tags": [
+        {
+          "name": "settings"
+        }
+      ],
+      "x-implemented-by": [
+        "tisty"
+      ],
+      "x-tisty-args": {
+        "$ref": "#/components/schemas/SettingsCheckArgs"
+      },
+      "x-tisty-errors": {
+        "denied": "The plugin lacks the permission.",
+        "invalid": "An argument is missing, unknown or not well formed."
+      },
+      "x-tisty-limits": {
+        "runningAtOnce": 4,
+        "timeoutMs": 10000
+      },
+      "x-tisty-permissions": {
+        "needs": "all",
+        "of": [
+          {
+            "id": "settings.state",
+            "risk": "medium"
+          }
+        ]
+      },
+      "x-tisty-since": "1.1"
+    },
+    {
       "description": "One name on every task it was kept for, or all there is, in pages. What hangs from something the plugin may not read, or that is in the trash, is left out as if it were not there.",
       "errors": [
         {
@@ -43124,6 +43273,9 @@
       },
       "settings.own": {
         "risk": "minimal"
+      },
+      "settings.state": {
+        "risk": "medium"
       },
       "share.provider": {
         "risk": "risky"

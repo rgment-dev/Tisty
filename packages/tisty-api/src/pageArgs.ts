@@ -7,12 +7,11 @@ import type {
   ItemChange,
   OpenKind,
   SaveKind,
-  SettingsSection,
   Table,
   Theme,
   TreeRow,
 } from "./pageCards";
-import type { SheetParent } from "./shapes";
+import type { SettingsSection, SheetParent } from "./shapes";
 
 export interface BlockChangedArgs {
   /** What the block would say, not saved yet. */

@@ -100,11 +100,15 @@ fn unasked(lacks: Lacks) -> bool {
     lacks.by == By::System && lacks.ask == Ask::Now
 }
 
+/// Whether the person lets Tisty tell them things on the screen.
+pub fn on_screen(muted: &[String]) -> bool {
+    !muted.iter().any(|one| one == "screen")
+}
+
 pub fn lacking_now(app: &AppHandle) -> Option<Lacks> {
     let quiet = {
         let session = app.state::<Mutex<Session>>();
-        let session = held(&session);
-        session.config.muted().iter().any(|one| one == "screen")
+        !on_screen(held(&session).config.muted())
     };
     lacking(quiet, || match crate::waking::off_the_machine() {
         true => Shows::Off,

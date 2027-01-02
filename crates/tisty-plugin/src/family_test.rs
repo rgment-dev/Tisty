@@ -36,6 +36,7 @@ const PERMISSIONS: &[(&str, Class)] = &[
     ("reviews.read", Class::Medium),
     ("secrets.pass", Class::Critical),
     ("sends.confirmed", Class::Critical),
+    ("settings.state", Class::Medium),
     ("store.synced", Class::Minimal),
     #[cfg(tisty_flag = "plugin_talks")]
     ("talks.open", Class::Critical),

@@ -653,6 +653,7 @@ export interface AgentsState {
   /**
    * How the skills and the hooks of Tisty itself stand on this computer, or null when there is
    * nothing to show of them.
+   * @deprecated Since 1.1: use settings.check, with agents as section.
    */
   readonly own: OwnState | null;
 }
@@ -2420,6 +2421,11 @@ export interface ReviewsProposeArgs {
 }
 
 export type SettingsChangedArgs = Record<string, never>;
+
+export interface SettingsCheckArgs {
+  /** Which page of the settings of Tisty, as ui.open names it. */
+  readonly section: SettingsSection;
+}
 
 export type SettingsGetArgs = Record<string, never>;
 
@@ -5267,6 +5273,13 @@ export interface TistyMethods {
    * Permission `processes.keep` (critical). Since 1.1.
    */
   "processes.drop": { args: ProcessesDropArgs; value: Settled };
+  /**
+   * Tells whether a page of the settings of Tisty is on, off or waiting for the person. Only that,
+   * and never why nor what is in it. Of agents it is what Tisty itself adds to the agents of this
+   * computer, and of notices, whether they show on the screen. The other pages have nothing to turn
+   * on or off, so they have no state. Permission `settings.state` (medium). Since 1.1.
+   */
+  "settings.check": { args: SettingsCheckArgs; value: SectionChecked };
   /**
    * Reads what the plugin keeps, with what each hangs from. One name on every task it was kept for,
    * or all there is, in pages. What hangs from something the plugin may not read, or that is in the
@@ -8790,19 +8803,6 @@ export type SaveKind =
   /** A workbook, which Tisty writes from a table. */
   | "xlsx";
 
-/** A page of the settings of Tisty. */
-export type SettingsSection =
-  /** What Tisty writes for the agents of this computer, and in whose folders. */
-  | "agents"
-  /** How Tisty looks, and its language. Since 1.1. */
-  | "window"
-  /** When and how Tisty tells the person of something. Since 1.1. */
-  | "notices"
-  /** How documents are written and signed. Since 1.1. */
-  | "writing"
-  /** What Tisty keeps on this computer, and how much it weighs. Since 1.1. */
-  | "storage";
-
 /**
  * What is saved, as sheets of cells: up to 100,000 of them and 500 different formats, counting
  * every sheet.
@@ -9923,6 +9923,34 @@ export interface SaidData {
    */
   readonly said: string;
 }
+
+/** How a page of the settings of Tisty stands. */
+export interface SectionChecked {
+  /** Its state, or null for a page with nothing to turn on or off. */
+  readonly state: SectionState | null;
+}
+
+/** How what a page of the settings of Tisty turns on stands. */
+export type SectionState =
+  /** Something of it is on. */
+  | "on"
+  /** It waits for the person there. */
+  | "asks"
+  /** None of it is on. */
+  | "off";
+
+/** A page of the settings of Tisty. */
+export type SettingsSection =
+  /** What Tisty writes for the agents of this computer, and in whose folders. */
+  | "agents"
+  /** How Tisty looks, and its language. Since 1.1. */
+  | "window"
+  /** When and how Tisty tells the person of something. Since 1.1. */
+  | "notices"
+  /** How documents are written and signed. Since 1.1. */
+  | "writing"
+  /** What Tisty keeps on this computer, and how much it weighs. Since 1.1. */
+  | "storage";
 
 /** How a write ended. */
 export interface Settled {

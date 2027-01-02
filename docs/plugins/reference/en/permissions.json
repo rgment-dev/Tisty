@@ -74,6 +74,10 @@
     "since": "1.1.0",
     "said": "Complete tasks and open them again."
   },
+  "settings.state": {
+    "since": "1.1.0",
+    "said": "See whether a section of Tisty's Settings is on, off or waiting for the person, and nothing of what is in it."
+  },
   "clock.own": {
     "since": "1.1.0",
     "said": "Set a time at which Tisty wakes the plugin up."
