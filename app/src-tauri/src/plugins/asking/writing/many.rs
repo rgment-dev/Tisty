@@ -274,7 +274,16 @@ pub fn undone(session: &Mutex<Session>, all: &[Rewritten], moved: &Moved) -> Ans
     now.reload()?;
     let ops = moved.back(&now.state)?;
     let stirred = back(&mut now, all)?;
-    now.commit_all(ops)?;
+    if ops.is_empty() {
+        return Ok(stirred);
+    }
+    if let Err(why) = now.commit_all(ops) {
+        let went = |one: &&Rewritten| stirred.iter().any(|back| back.file == one.file);
+        for one in all.iter().filter(went) {
+            let _ = put_back(&mut now, &one.file, (&one.was, &one.whole), false);
+        }
+        return Err(why.into());
+    }
     Ok(stirred)
 }
 

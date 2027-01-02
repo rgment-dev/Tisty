@@ -666,3 +666,31 @@ fn two_languages_of_one_document_never_go_to_two_folders() {
         [Some(at); 2]
     );
 }
+
+#[test]
+fn an_undo_that_cannot_be_saved_leaves_the_words_and_the_folder_as_the_call_did() {
+    let room = room();
+    let at = room.folder_in("Trips", None);
+    let (id, file) = room.doc_in(TRIP, None);
+    let item = json!({ "id": file, "fields": { "status": "ready" }, "folder": at.to_string() });
+    let (all, moved) = room
+        .files(&organizer(), json!({ "items": [item] }))
+        .unwrap();
+    let held_by_another = {
+        let now = held(&room.session);
+        let at = now.paths.store().join(&now.config.device_id.0);
+        let lock = std::fs::File::create(at.join(".lock")).unwrap();
+        lock.lock().unwrap();
+        lock
+    };
+
+    assert!(many::undone(&room.session, &all, &moved).is_err());
+
+    assert!(room.body(&file).contains("status: ready"));
+    drop(held_by_another);
+    many::undone(&room.session, &all, &moved).unwrap();
+    assert_eq!(
+        (room.body(&file).as_str(), folder_of(&room, id)),
+        (TRIP, None)
+    );
+}
