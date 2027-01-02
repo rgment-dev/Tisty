@@ -39,11 +39,13 @@ use crate::plugins::kept::why::because;
 use crate::wiring::agents::{self as places, Homes, Stance};
 use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};
+use odd::Odd;
 
 #[cfg(tisty_flag = "plugin_api_next")]
 mod founded;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod mirrored;
+mod odd;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod shelved;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -125,6 +127,7 @@ struct Change {
     everywhere: bool,
     /// Tisty writes no file of an assistant after it.
     saves_only: bool,
+    odd: Vec<Odd>,
     #[cfg(tisty_flag = "plugin_api_next")]
     docs: Vec<crate::plugins::asking::writing::many::Rewritten>,
     /// None of them applies on this computer.
@@ -152,6 +155,9 @@ struct Question {
     /// Tisty writes no file of an assistant after it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     saves_only: bool,
+    /// What a new one says that Tisty would not write by itself.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    odd: Vec<Odd>,
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     docs: Vec<Looked>,
@@ -395,6 +401,7 @@ pub(super) fn replacing(
         untouched: Vec::new(),
         everywhere: false,
         saves_only: false,
+        odd: Vec::new(),
         #[cfg(tisty_flag = "plugin_api_next")]
         docs: Vec::new(),
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -462,6 +469,7 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         untouched: change.untouched.clone(),
         everywhere: change.everywhere,
         saves_only: change.saves_only,
+        odd: change.odd.clone(),
         #[cfg(tisty_flag = "plugin_api_next")]
         docs: worded::looks(ticket, change),
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -670,6 +678,7 @@ impl<'a> Desk<'a> {
             untouched: Vec::new(),
             everywhere: false,
             saves_only: !self.rounds,
+            odd: Vec::new(),
             #[cfg(tisty_flag = "plugin_api_next")]
             docs: Vec::new(),
             #[cfg(tisty_flag = "plugin_api_next")]
@@ -958,6 +967,7 @@ impl<'a> Desk<'a> {
             untouched: Vec::new(),
             everywhere: false,
             saves_only: !self.rounds,
+            odd: Vec::new(),
             #[cfg(tisty_flag = "plugin_api_next")]
             docs: Vec::new(),
             #[cfg(tisty_flag = "plugin_api_next")]

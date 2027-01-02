@@ -97,6 +97,12 @@ const YES = {
 
 const GOES: ReadonlySet<AgentsAsked["does"]> = new Set(["goesHere", "goesAll", "goesOut"]);
 
+const ODD = {
+  memory: "pluginAgentsOddMemory",
+  name: "pluginAgentsOddName",
+  about: "pluginAgentsOddAbout",
+} as const;
+
 const MADE: ReadonlySet<AgentsAsked["does"]> = new Set(["starts", "founds", "foundsHook"]);
 
 const LEFT_FOR = [
@@ -257,6 +263,11 @@ export default function PluginAgentsAsking({
       {asked.talks && (
         <p className="mt-1.5 text-[11.5px] text-hue-amber">{t("pluginAgentsTalks")}</p>
       )}
+      {asked.odd?.map((one) => (
+        <p key={one} className="mt-1.5 text-[11.5px] text-hue-amber">
+          {t(ODD[one])}
+        </p>
+      ))}
       {asked.does === "copies" && (
         <p className="mt-1.5 text-[11.5px] text-soft">{t("agentCopyAgainNote")}</p>
       )}

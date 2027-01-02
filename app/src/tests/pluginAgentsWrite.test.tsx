@@ -458,6 +458,17 @@ describe("the dialog of a change to Agents", () => {
     expect(dialog.textContent).not.toContain(t("pluginAgentsGoesOut"));
   });
 
+  it("says what is odd of a new document", async () => {
+    render(<PluginAsking />);
+    call.mockResolvedValue(looked({ does: "founds", odd: ["name", "about"], files: [] }));
+    void ask();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(t("pluginAgentsOddName"));
+    expect(dialog.textContent).toContain(t("pluginAgentsOddAbout"));
+    expect(dialog.textContent).not.toContain(t("pluginAgentsOddMemory"));
+  });
+
   it("names the folders a moved skill leaves behind", async () => {
     render(<PluginAsking />);
     const left = ["~/.agents/skills/x", "~/.claude/skills/x"];
@@ -869,6 +880,9 @@ const WORDS = [
   "pluginAgentsFoundsTitle",
   "pluginAgentsFounds",
   "pluginAgentsFoundsHook",
+  "pluginAgentsOddMemory",
+  "pluginAgentsOddName",
+  "pluginAgentsOddAbout",
   "pluginAgentsFoundsYes",
   "pluginAgentsAddsTitle",
   "pluginAgentsAdds",

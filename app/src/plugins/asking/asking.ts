@@ -212,6 +212,8 @@ export interface AgentsAsked {
   readonly elsewhere?: boolean;
   // Whether Tisty writes no file of an agent after it.
   readonly savesOnly?: boolean;
+  // What a new document says that Tisty would not write by itself, which an agent already has as it is.
+  readonly odd?: readonly ("memory" | "name" | "about")[];
   readonly files: readonly ({ readonly assistant: string } & Omit<WriteAsked, "kind" | "plugin">)[];
   // It talks or talked with an agent, so what it asks may come from one.
   readonly talks?: boolean;

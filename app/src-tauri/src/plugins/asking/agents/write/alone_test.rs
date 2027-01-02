@@ -216,3 +216,119 @@ fn words_nobody_approved_are_not_moved_for_a_newcomer_either() {
     let moved = lab.moves(&[&file], json!({ "archived": true }));
     assert_eq!(moved, Err(Refused::Unfit));
 }
+
+const REMEMBERED: &str = "projects/C--code/memory/MEMORY.md";
+
+fn brought(address: &str, words: &str) -> String {
+    format!("---\nagent: [claude/{address}, on-{{computer}}]\n---\n{words}")
+}
+
+/// What an assistant has under its folder, with the header a plugin would bring it by.
+fn odd_ones() -> [(String, String, Value); 4] {
+    let skill = |name: &str, words: &str, odd: &str| {
+        let address = format!("skill/{name}/SKILL.md");
+        let at = format!(".claude/skills/{name}/SKILL.md");
+        (at, brought(&address, words), json!([odd]))
+    };
+    [
+        (
+            format!(".claude/{REMEMBERED}"),
+            brought(&format!("memory/{REMEMBERED}"), "They like tea.\n"),
+            json!(["memory"]),
+        ),
+        skill(
+            "pdf",
+            "---\nname: PDF\ndescription: Reads\n---\nGo.\n",
+            "name",
+        ),
+        skill(
+            "My_Notes",
+            "---\nname: My_Notes\ndescription: Notes\n---\nGo.\n",
+            "name",
+        ),
+        skill("mute", "---\nname: mute\n---\nGo.\n", "about"),
+    ]
+}
+
+impl Lab {
+    fn has(&self, at: &str, text: &str) {
+        let at = self.at(at);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        let text = text.replace("{computer}", "dev_here");
+        std::fs::write(at, agents::rendered(&text).unwrap()).unwrap();
+    }
+}
+
+#[test]
+fn an_odd_one_is_brought_only_as_the_assistant_already_has_it() {
+    for (at, text, odd) in odd_ones() {
+        let lab = newcomer();
+        let asks = || lab.asks(Method::DocsCreate, creates(&text));
+        assert_eq!(asks(), Err(Refused::Unfit), "{at}");
+        lab.has(&at, &text.replace(".\n", "!\n"));
+        assert_eq!(asks(), Err(Refused::Unfit), "{at}");
+
+        lab.has(&at, &text);
+        assert_eq!(asks().unwrap()["odd"], odd, "{at}");
+        let file = lab.makes(&text);
+        assert!(lab.approved(&file), "{at}");
+    }
+}
+
+#[test]
+fn an_odd_one_is_not_made_once_its_file_says_something_else() {
+    for (at, text, _) in odd_ones() {
+        let lab = newcomer();
+        lab.has(&at, &text);
+        let asked = lab.asks(Method::DocsCreate, creates(&text)).unwrap();
+        lab.has(&at, &text.replace(".\n", "!\n"));
+        let before = lab.all();
+        assert!(lab.yes(&asked).is_err(), "{at}");
+        assert_eq!(lab.all(), before);
+    }
+}
+
+#[test]
+fn an_odd_one_is_for_no_other_computer_nor_any_assistant_without_it() {
+    let lab = newcomer();
+    let [(at, memory, _), (pdf, skill, _), ..] = odd_ones();
+    lab.has(&at, &memory);
+    lab.has(&pdf, &skill);
+    let everywhere = |text: &str| text.replace(", on-{computer}", "");
+    let to_all = skill.replace("claude/skill", "global/skill");
+    for text in [everywhere(&memory), everywhere(&skill), to_all] {
+        let said = lab.asks(Method::DocsCreate, creates(&text));
+        assert_eq!(said, Err(Refused::Unfit), "{text}");
+    }
+}
+
+#[test]
+fn an_odd_one_changes_no_file_where_tisty_keeps_them() {
+    for (at, text, odd) in odd_ones() {
+        let lab = adding(rules_room());
+        lab.has(&at, &text);
+        let asked = lab.asks(Method::DocsCreate, creates(&text)).unwrap();
+        assert_eq!((&asked["odd"], &asked["files"]), (&odd, &json!([])), "{at}");
+        let home = lab.home();
+        lab.yes(&asked).unwrap();
+        assert_eq!(lab.home(), home, "{at}");
+    }
+}
+
+#[test]
+fn a_skill_with_a_long_description_is_not_odd() {
+    let lab = newcomer();
+    let text = SKILLED.replace("Reads PDF files", &"Reads PDF files. ".repeat(50));
+    let asked = lab.asks(Method::DocsCreate, creates(&text)).unwrap();
+    assert_eq!(asked["odd"], Value::Null);
+}
+
+#[test]
+fn a_skill_is_never_brought_under_a_name_of_tistys() {
+    let lab = newcomer();
+    let words = "---\nname: tisty-daily\ndescription: Mine\n---\nGo.\n";
+    let text = brought("skill/helper/SKILL.md", words);
+    lab.has(".claude/skills/helper/SKILL.md", &text);
+    let said = lab.asks(Method::DocsCreate, creates(&text));
+    assert_eq!(said, Err(Refused::Unfit));
+}
