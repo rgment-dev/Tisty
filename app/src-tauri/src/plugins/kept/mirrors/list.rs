@@ -486,17 +486,28 @@ fn by_themselves(
     mine: &Whose,
     own: &BTreeSet<String>,
 ) -> Gathered {
-    let book = without_others(book, laid, mine);
-    let mut laid = ground.laid(&looked.state, &looked.here, &book);
-    // Also those of its other mirrors: what it keeps itself may go to one file twice, and that it may know.
-    laid.due.retain(|one| is_own(&one.id, mine));
-    (laid.held).retain(|one| one.doc.as_ref().is_none_or(|of| is_own(of, mine)));
+    let (book, laid) = alone(looked, ground, (book, laid), mine);
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
     let seen = foresee(&looked.home(), &book, &things);
     let rivals = Rivals::of(&laid);
     let mut all = gathered(&laid, &seen, &book, &rivals, mine, (ground, true));
     all.retain(|(key, _), _| own.contains(key));
     all
+}
+
+/// What the plugin keeps itself and the book of it, with nothing that others send to the same files.
+pub(super) fn alone(
+    looked: &Looked,
+    ground: &Ground<'_>,
+    (book, laid): (&Book, &Laid),
+    mine: &Whose,
+) -> (Book, Laid) {
+    let book = without_others(book, laid, mine);
+    let mut laid = ground.laid(&looked.state, &looked.here, &book);
+    // Also those of its other mirrors: what it keeps itself may go to one file twice, and that it may know.
+    laid.due.retain(|one| is_own(&one.id, mine));
+    (laid.held).retain(|one| one.doc.as_ref().is_none_or(|of| is_own(of, mine)));
+    (book, laid)
 }
 
 fn is_own(of: &Of, mine: &Whose) -> bool {

@@ -182,6 +182,7 @@
       "notes": [
         "Se pueden comparar documentos, archivos de un lugar, versiones de ellos, lo propuesto y textos sueltos, en cualquier combinación.",
         "Una versión solo requiere `history.read`. El contenido actual de un documento o de un archivo requiere el mismo acceso que leerlo, y no necesita `history.read`. Para algo propuesto, el plugin debe haberlo propuesto o tener `reviews.read`.",
+        "Un archivo que espera en un espejo del plugin se compara por su `review`, tal como lo diría su documento. Junto a un documento que un espejo del plugin guarda en él, un archivo se compara sin el encabezado que pone el espejo.",
         "Todo menos los textos sueltos se compara con las contraseñas y las claves tapadas, así que un cambio en una de ellas no se ve."
       ],
       "params": {
@@ -193,12 +194,13 @@
         "denied": "El plugin no tiene acceso para leer una de las dos.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "changed": "Lo que espera en el espejo cambió mientras se leía.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
         "barred": "El sistema operativo no permite el acceso a Tisty.",
         "too-big": "Uno de los dos es más grande de lo que Tisty compara.",
         "unapproved": "La persona no eligió ese lugar para esto, o ahora lleva a otra parte.",
         "not-running": "El lugar está en una distribución de Linux que no está en ejecución.",
-        "unfit": "Uno de los dos no es un documento completo, un archivo de un lugar, algo propuesto ni un texto suelto, o no es texto, o es un archivo donde un programa guarda contraseñas o claves."
+        "unfit": "Uno de los dos no es un documento completo, un archivo de un lugar, algo propuesto, lo que espera en un espejo ni un texto suelto, o espera para salir a su archivo, o el espejo guarda solo una pieza de ese archivo, o no es texto, o es un archivo donde un programa guarda contraseñas o claves."
       }
     },
     "history.restore": {

@@ -172,7 +172,7 @@ pub enum Thing {
         /// The conversation, by its id.
         talk: Id,
     },
-    /// What waits for the person to decide: what is proposed.
+    /// What waits for the person to decide: what is proposed, or a file of a mirror.
     Review {
         /// Which one, as reviews.list names it.
         review: Text<LONGEST_REVIEW>,

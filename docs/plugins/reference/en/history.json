@@ -182,6 +182,7 @@
       "notes": [
         "Documents, files of a place, versions of them, what is proposed and loose text can be compared, in any combination.",
         "A version only needs `history.read`. The current content of a document or a file requires the same access as reading it, and does not need `history.read`. For something proposed, the plugin must have proposed it itself or have `reviews.read`.",
+        "A file that waits in a mirror of the plugin is compared by its `review`, as its document would say it. Next to a document that a mirror of the plugin keeps in it, a file is compared without the header the mirror puts there.",
         "All but loose text is compared with passwords and keys covered, so a change to one of them does not show."
       ],
       "params": {
@@ -193,12 +194,13 @@
         "denied": "The plugin does not have access to read one of the two.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "changed": "What waits in the mirror changed while it was being read.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
         "barred": "The operating system does not give Tisty access.",
         "too-big": "One of the two is larger than Tisty compares.",
         "unapproved": "The person did not choose that place for this, or it now leads somewhere else.",
         "not-running": "The place is in a Linux distribution that is not running.",
-        "unfit": "One of the two is neither a whole document, a file of a place, something proposed nor loose text, or it is not text, or it is a file where a program keeps passwords or keys."
+        "unfit": "One of the two is neither a whole document, a file of a place, something proposed, what waits in a mirror nor loose text, or it waits to go out to its file, or the mirror keeps only a piece of that file, or it is not text, or it is a file where a program keeps passwords or keys."
       }
     },
     "history.restore": {

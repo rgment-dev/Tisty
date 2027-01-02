@@ -20,7 +20,7 @@ use crate::plugins::kept::compared::{Looked as Compared, looked as compared};
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::mirrors::here::Ground;
 use crate::plugins::kept::mirrors::keys;
-use crate::plugins::kept::mirrors::list::{self, Looked};
+use crate::plugins::kept::mirrors::list::{self, Looked, Torn};
 use crate::plugins::kept::mirrors::naming::{self, ShownScript};
 use crate::plugins::kept::mirrors::taking::{takes_in, ties};
 use crate::plugins::kept::mirrors::yeses::YesShown;
@@ -40,6 +40,11 @@ pub fn waits(seen: &Foreseen) -> bool {
 /// What names it, the same while it waits. The id of a document inside Tisty is told to no plugin, so none makes it up.
 pub fn name(from: &str, seen: &Foreseen) -> String {
     named_by(from, &seen.doc, &seen.at, seen.part.as_ref())
+}
+
+/// Whether it names something that waits in a mirror, there still or not.
+pub(crate) fn names(review: &str) -> bool {
+    review.starts_with(NAMED)
 }
 
 /// Names what both sides say now, for Tisty alone: a plugin is told it as `list::as_told` makes it.
@@ -421,6 +426,25 @@ impl<'a> Table<'a> {
     }
 }
 
+/// The clash of that name, if it is one. Missing when the plugin was told of nothing that waits by it.
+pub(super) fn told_of(
+    looked: &Looked,
+    plugin: &dyn Mirrored,
+    review: &str,
+) -> Result<Option<Torn>, Fault> {
+    let (cards, torn) = list::known(looked, plugin)?;
+    let torn = torn.into_iter().find(|one| one.review == review);
+    let waits = |one: &MirrorCard| {
+        let of_its_files = one.ends.iter().map(|end| &end.review);
+        let mut all = of_its_files.chain([&one.review]);
+        all.any(|one| one.as_deref() == Some(review))
+    };
+    match torn.is_some() || cards.iter().any(waits) {
+        true => Ok(torn),
+        false => Err(Refused::Missing.into()),
+    }
+}
+
 /// Whether the plugin may have it opened: only what it was told of, in its list of mirrors or in that of what waits.
 pub fn may_open(
     session: &Mutex<Session>,
@@ -429,16 +453,7 @@ pub fn may_open(
 ) -> Result<String, Fault> {
     let review = asked.review.as_str();
     let looked = Looked::of(session);
-    let (cards, torn) = list::known(&looked, plugin)?;
-    let torn = torn.into_iter().find(|one| one.review == review);
-    let waits = |one: &MirrorCard| {
-        let of_its_files = one.ends.iter().map(|end| &end.review);
-        let mut all = of_its_files.chain([&one.review]);
-        all.any(|one| one.as_deref() == Some(review))
-    };
-    if torn.is_none() && !cards.iter().any(waits) {
-        return Err(Refused::Missing.into());
-    }
+    let torn = told_of(&looked, plugin, review)?;
     let Some(saw) = &asked.print.0 else {
         return Ok(review.to_owned());
     };

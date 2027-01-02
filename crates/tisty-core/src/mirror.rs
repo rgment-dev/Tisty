@@ -42,7 +42,7 @@ pub use released::{RELEASED, Released};
 pub use round::{Desk, Foreseen, Stood, Thing, foresee, round};
 pub use route::{Astray, laid};
 pub use shaped::{Formed, Gives, Shaped, Unformed, unformed};
-pub use sides::{Sides, sides, would, would_all};
+pub use sides::{Sides, read_as, sides, still, would, would_all};
 pub use union::{
     Calls, DRAWER, Due, Held, Here, Laid, Lets, MOST_AT_ONCE, MOST_TARGETS, Owns, Place, Set,
     Target, Union, Unset, due, named, signed, unsigned,

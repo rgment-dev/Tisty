@@ -12,6 +12,7 @@ use crate::plugins::kept::stored::Store;
 pub(crate) mod allowed;
 pub(crate) mod asked;
 pub(crate) mod clashes;
+pub(crate) mod comparing;
 pub(crate) mod dropping;
 pub(crate) mod earlier;
 pub(crate) mod foreseen;

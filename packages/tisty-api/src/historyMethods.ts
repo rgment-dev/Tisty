@@ -118,10 +118,13 @@ export interface HistoryMethods {
    * place, versions of them, what is proposed or loose words, in any mix. A version needs what
    * history.get needs for it, and no more. What a document or a file says now needs what reading it
    * needs, and no history.read; something proposed, that the plugin proposed it itself or
-   * reviews.read. All but loose words are compared with their passwords and keys covered, so a
-   * password or key that changed is not told. No permission. Part of it needs `history.read`
-   * (risky) and `docs.read` (minimal) and `docs.private` (risky) and `files.read` (risky) and
-   * `mirror.in` (risky) and `reviews.propose` (minimal) and `reviews.read` (medium) too. Since 1.1.
+   * reviews.read. A file that waits in a mirror of the plugin is compared by its review, as its
+   * document would say it, once the plugin was told of that review. Next to a document that a
+   * mirror of the plugin keeps in it, a file is compared without the header the mirror puts there.
+   * All but loose words are compared with their passwords and keys covered, so a password or key
+   * that changed is not told. No permission. Part of it needs `history.read` (risky) and
+   * `docs.read` (minimal) and `docs.private` (risky) and `files.read` (risky) and `mirror.in`
+   * (risky) and `reviews.propose` (minimal) and `reviews.read` (medium) too. Since 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**

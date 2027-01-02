@@ -1989,7 +1989,7 @@ export interface HistoryCompareArgs {
   /** What it is, any of the same. */
   readonly now: Thing;
   /**
-   * What it was: a document, a file of a place, a version of one, something proposed or loose
+   * What it was: a document, a file of a place, a version of one, something that waits or loose
    * words.
    */
   readonly was: Thing;
@@ -5113,10 +5113,13 @@ export interface TistyMethods {
    * place, versions of them, what is proposed or loose words, in any mix. A version needs what
    * history.get needs for it, and no more. What a document or a file says now needs what reading it
    * needs, and no history.read; something proposed, that the plugin proposed it itself or
-   * reviews.read. All but loose words are compared with their passwords and keys covered, so a
-   * password or key that changed is not told. No permission. Part of it needs `history.read`
-   * (risky) and `docs.read` (minimal) and `docs.private` (risky) and `files.read` (risky) and
-   * `mirror.in` (risky) and `reviews.propose` (minimal) and `reviews.read` (medium) too. Since 1.1.
+   * reviews.read. A file that waits in a mirror of the plugin is compared by its review, as its
+   * document would say it, once the plugin was told of that review. Next to a document that a
+   * mirror of the plugin keeps in it, a file is compared without the header the mirror puts there.
+   * All but loose words are compared with their passwords and keys covered, so a password or key
+   * that changed is not told. No permission. Part of it needs `history.read` (risky) and
+   * `docs.read` (minimal) and `docs.private` (risky) and `files.read` (risky) and `mirror.in`
+   * (risky) and `reviews.propose` (minimal) and `reviews.read` (medium) too. Since 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
@@ -10390,7 +10393,7 @@ export type Thing =
       readonly script?: never;
       readonly text?: never;
     }
-  /** What waits for the person to decide: what is proposed. */
+  /** What waits for the person to decide: what is proposed, or a file of a mirror. */
   | {
       /** Which one, as reviews.list names it. */
       readonly review: string;

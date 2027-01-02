@@ -213,3 +213,20 @@ fn a_new_file_is_as_the_document_says_in_the_words_it_was_told() {
     };
     assert!(!nothing.fits() && !twice.fits() && !nowhere.fits());
 }
+
+#[test]
+fn a_file_that_could_not_be_brought_is_read_all_the_same() {
+    let form = form(Part::Body, Some("> Kept.\n\n"));
+    let doc = "---\na: b\n---\nmine\n";
+    let read = |file| form.read(Some(doc), file);
+    for file in [
+        "> Kept.\n\ntheirs\n",
+        "> Kept.\n\ntheirs\r\n",
+        "theirs\n",
+        "\u{feff}theirs\r\n",
+    ] {
+        assert_eq!(read(file), "---\na: b\n---\ntheirs\n");
+        assert_eq!(form.read(None, file), "theirs\n");
+    }
+    assert_eq!(read("---\nc: d\n---\ntheirs\n"), "---\nc: d\n---\ntheirs\n");
+}
