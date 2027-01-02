@@ -181,6 +181,9 @@ pub struct Kept {
     pub wrote_by: Option<crate::event::DeviceId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrote_via: Option<String>,
+    /// Whose words it says, when they are not of whoever wrote them here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worded: Option<crate::event::Worded>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

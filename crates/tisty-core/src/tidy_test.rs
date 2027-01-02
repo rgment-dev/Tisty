@@ -170,6 +170,7 @@ fn a_body_that_arrived_saying_another_order_is_settled_in_one_batch() {
                 made_by: None,
                 wrote_by: None,
                 wrote_via: None,
+                worded: None,
                 by: None,
                 title: None,
                 bytes: None,

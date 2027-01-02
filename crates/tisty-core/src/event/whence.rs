@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ulid::Ulid;
 
-use super::Op;
+use super::{DeviceId, Op};
 
 /// How the words of a write reached the document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +19,23 @@ pub enum Way {
     Mirror(String),
 }
 
+/// Who wrote words that a yes of the person put in a document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Penned {
+    pub by: DeviceId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+}
+
+/// Whose words a write left, where they are not of whoever wrote it there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Worded {
+    By(Penned),
+    /// A file outside Tisty said them.
+    Outside,
+}
+
 /// Where the words of a write came from, told by the Tisty that wrote them. What this one cannot read is never
 /// taken for the person's hand.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,6 +44,7 @@ pub struct Whence {
     pub way: Option<Way>,
     /// Written by a plugin that converses with an agent, so the words may be the agent's.
     pub talks: bool,
+    pub penned: Option<Penned>,
 }
 
 /// Which of the words being written were an agent's before Tisty took them there, whoever's hand does it now.
@@ -68,6 +86,8 @@ struct Told {
     of: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     talks: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    penned: Option<Penned>,
 }
 
 const TYPED: &str = "typed";
@@ -79,7 +99,24 @@ impl Whence {
     pub fn by(way: Way) -> Self {
         Self {
             way: Some(way),
-            talks: false,
+            ..Self::default()
+        }
+    }
+
+    /// Taken by the person just as `by` wrote them.
+    pub fn penned(mut self, by: &DeviceId, via: Option<&str>) -> Self {
+        self.penned = Some(Penned {
+            by: by.clone(),
+            via: via.map(str::to_owned),
+        });
+        self
+    }
+
+    pub(crate) fn worded(&self) -> Option<Worded> {
+        match (&self.penned, &self.way) {
+            (Some(penned), _) => Some(Worded::By(penned.clone())),
+            (None, Some(Way::Mirror(_))) => Some(Worded::Outside),
+            _ => None,
         }
     }
 
@@ -102,6 +139,7 @@ impl From<Whence> for Told {
             from,
             of,
             talks: said.talks,
+            penned: said.penned,
         }
     }
 }
@@ -121,7 +159,10 @@ impl From<Value> for Whence {
         let talks = said
             .get("talks")
             .is_some_and(|talks| *talks != Value::Bool(false));
-        Self { way, talks }
+        let penned = said
+            .get("penned")
+            .and_then(|one| Penned::deserialize(one).ok());
+        Self { way, talks, penned }
     }
 }
 

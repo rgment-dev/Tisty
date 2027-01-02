@@ -21,7 +21,7 @@ pub use op::{
 };
 pub use own::{OWN, OwnKept, OwnLetGo, Thing, Whose};
 pub use refer::Refer;
-pub use whence::{Telling, Way, Whence};
+pub use whence::{Penned, Telling, Way, Whence, Worded};
 pub use words::{Handing, Resolve};
 
 use serde::{Deserialize, Serialize};

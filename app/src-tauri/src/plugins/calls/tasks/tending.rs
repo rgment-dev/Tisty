@@ -116,10 +116,7 @@ impl Tending<'_> {
 
     /// Signed by the person's computer in the name of the plugin, so it needs no assistant turned on.
     fn signing<T>(&self, now: &mut Session, run: impl FnOnce(&mut Session) -> T) -> T {
-        let whence = Whence {
-            way: None,
-            talks: self.pass.converses(),
-        };
+        let whence = Whence::default().talking(self.pass.converses());
         now.words_from(whence, |now| now.as_plugin(self.pass.id(), run))
     }
 }

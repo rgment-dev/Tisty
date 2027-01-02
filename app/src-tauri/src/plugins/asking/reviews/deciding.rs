@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use tisty_core::api::documents::awaiting::{self, Lands, NotLanded, Shelf, Shown};
 use tisty_core::api::documents::docs::{self};
 use tisty_core::api::documents::merge::Pick;
+use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::event::{Thing, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::paths::Paths;
@@ -113,6 +114,14 @@ fn taken<'a>(
         (lands, file, site.folder, site.now)
     };
     let from = Whence::by(Way::Approved).talking(by.record().is_some_and(converses));
+    // What the person put together from both is theirs.
+    let from = match picks.iter().all(|one| *one == Pick::Theirs) {
+        true => from.penned(
+            now.store.device(),
+            Some(&through_plugin(&proposal.card.by.plugin)),
+        ),
+        false => from,
+    };
     let stirred = now.words_from(from, |now| match file {
         Some(file) => {
             let text = lands.text;

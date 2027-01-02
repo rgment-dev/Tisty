@@ -12,6 +12,8 @@ fn every_way_reads_back_as_it_was_told() {
         Whence::by(Way::Approved),
         Whence::by(Way::Sheet("kanban".into())),
         Whence::by(Way::Mirror("01MB1".into())).talking(true),
+        Whence::by(Way::Approved).penned(&DeviceId("dev_a".into()), Some("plugin:scribe")),
+        Whence::by(Way::Approved).penned(&DeviceId("dev_robot".into()), None),
     ];
     for one in ways {
         let said = serde_json::to_string(&one).unwrap();
@@ -39,4 +41,15 @@ fn a_word_on_talking_that_cannot_be_read_counts_as_talking() {
     assert!(read(r#"{"talks":{"with":"codex"}}"#).talks);
     assert!(!read(r#"{"talks":false}"#).talks);
     assert!(!read("{}").talks);
+}
+
+#[test]
+fn a_writer_that_cannot_be_read_is_told_of_as_none() {
+    for said in [
+        r#"{"from":"approved","penned":"scribe"}"#,
+        r#"{"from":"approved","penned":{"via":"plugin:scribe"}}"#,
+        r#"{"from":"approved","penned":null}"#,
+    ] {
+        assert_eq!(read(said), Whence::by(Way::Approved), "{said}");
+    }
 }

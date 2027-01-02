@@ -1,6 +1,6 @@
 use tisty_core::api::mcp::hook_meter::Signal;
 use tisty_core::api::syncing::agents::{Card, Kind, Unfit, proposable};
-use tisty_core::event::{Op, Proposal as Settled};
+use tisty_core::event::{Op, Proposal as Settled, Way, Whence};
 
 use super::agents_ledger;
 use super::agents_sync::{Line, compared};
@@ -124,7 +124,9 @@ fn hook_read(session: &impl Reads, file: &str, approved: &str, proposed: &str) -
 // What the person approves is the proposal the card showed, over the text it showed it against.
 pub(crate) fn approve(session: &mut Session, file: &str, print: &str, over: &str) -> Answer<()> {
     let id = id_of(session, file).ok_or_else(|| Refusal::of("agentNoCard"))?;
-    let body = waiting(session, id, print)?.body.clone();
+    let waiting = waiting(session, id, print)?;
+    let body = waiting.body.clone();
+    let from = Whence::by(Way::Approved).penned(&waiting.by, waiting.via.as_deref());
     let now = docs::read(&session.paths.docs(), file)
         .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?;
     if docs::print_of_text(&now) != over {
@@ -141,15 +143,18 @@ pub(crate) fn approve(session: &mut Session, file: &str, print: &str, over: &str
         return Err(Refusal::of("agentProposalOverUnagreed"));
     }
     fits(&now, &body).map_err(Refusal::of)?;
-    super::papers::written_by_hand(
-        session,
-        file.to_string(),
-        body.clone(),
-        None,
-        Some(over.to_string()),
-    )?;
-    let hand = crate::signing(&session.state);
-    session.retell_written(file, &body, hand);
+    session.words_from(from, |now| {
+        super::papers::written_by_hand(
+            now,
+            file.to_string(),
+            body.clone(),
+            None,
+            Some(over.to_string()),
+        )?;
+        let hand = crate::signing(&now.state);
+        now.retell_written(file, &body, hand);
+        Answer::Ok(())
+    })?;
     settle(session, id, print, true)
 }
 

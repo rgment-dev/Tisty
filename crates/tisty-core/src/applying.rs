@@ -763,6 +763,7 @@ impl State {
             if changed {
                 kept.wrote = Some(event.timestamp);
                 kept.wrote_by = Some(event.device.clone());
+                kept.worded = event.whence.as_ref().and_then(crate::event::Whence::worded);
             }
             if let Some(print) = &d.print {
                 if kept.print.as_ref() != Some(print) {
@@ -939,6 +940,7 @@ impl State {
                 made_by: Some(event.device.clone()),
                 wrote_by: Some(event.device.clone()),
                 wrote_via: event.via.clone(),
+                worded: event.whence.as_ref().and_then(crate::event::Whence::worded),
                 by: d.by.clone().or_else(|| here(d, &self.signed)),
                 born_by: d.by.clone().or_else(|| here(d, &self.signed)),
                 edited_by: d.said.as_ref().and_then(|one| one.by.clone()),

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::super::{Writer, empty};
 use super::*;
-use crate::event::{DocAdd, Said};
+use crate::event::{DocAdd, Said, Way};
 
 const DOC: &str = "mac0-0001";
 const HERE: &str = "here";
@@ -676,4 +676,24 @@ fn kept_earlier_counts_the_same_bodies_the_rows_list_for_what_this_machine_kept(
     kept_say.sort();
     assert!(!rows_say.is_empty());
     assert_eq!(kept_say, rows_say);
+}
+
+#[test]
+fn a_version_keeps_whose_words_it_was_and_not_only_who_wrote_it_there() {
+    let room = tempfile::tempdir().unwrap();
+    let id = DocId::generate();
+    let scribe = Whence::by(Way::Approved).penned(&DeviceId(HERE.into()), Some("plugin:scribe"));
+    let events = [
+        made(id, THERE, 0, None, "# A\n"),
+        Event {
+            whence: Some(scribe.clone()),
+            ..noted(id, THERE, 20, None, "# B\n")
+        },
+        noted(id, THERE, 40, None, "# C\n"),
+    ];
+
+    let listed = shown(room.path(), &events, id, 60);
+
+    let whose: Vec<_> = listed.iter().map(|one| one.worded.clone()).collect();
+    assert_eq!(whose, [scribe.worded(), None]);
 }

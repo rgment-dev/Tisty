@@ -200,6 +200,7 @@ impl By<'_> {
         Whence {
             way,
             talks: self.talks,
+            penned: None,
         }
     }
 }
