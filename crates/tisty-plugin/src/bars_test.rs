@@ -454,6 +454,8 @@ fn an_option_waits_for_what_a_document_says_or_for_a_folder_the_person_gave() {
         let said = when(at, r#"{"folder":"chosen"}"#).unwrap();
         assert_eq!((said.folder, said.looks()), (Some(OfFolders::Chosen), true));
     }
+    let said = when("folder", r#"{"folder":"told"}"#).unwrap();
+    assert_eq!((said.folder, said.looks()), (Some(OfFolders::Told), true));
     assert!(!when("doc", r#"{"locked":true}"#).unwrap().looks());
 }
 
@@ -475,11 +477,16 @@ fn a_filter_of_an_option_names_nothing_of_the_person_and_says_something() {
             "{filter}"
         );
     }
-    for (at, folder) in [("doc", "all"), ("doc", "root"), ("folder", "all")] {
+    for (at, folder) in [
+        ("doc", "all"),
+        ("doc", "root"),
+        ("doc", "told"),
+        ("folder", "all"),
+    ] {
         let said = read_bar(&format!(r#""where":"{at}","when":{{"folder":"{folder}"}}"#));
         assert_eq!(
             why(said),
-            "its `when` takes chosen for folder, and root in the menu of one",
+            "its `when` takes chosen for folder, and root or told in the menu of one",
             "{at} {folder}"
         );
     }

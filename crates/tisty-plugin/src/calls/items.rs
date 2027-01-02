@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Call, Change, Few, Maybe, Text};
+use super::{Call, Change, Few, Id, Maybe, Text};
 use crate::bars;
 use crate::contributes::{LONGEST_KEY, MOST_VIEWS};
 use crate::manifest;
@@ -9,6 +9,7 @@ use crate::sheets;
 pub const MOST_ITEMS: usize = bars::MOST + MOST_VIEWS + sheets::MOST;
 pub const HIGHEST_COUNT: u32 = 9_999;
 pub const LONGEST_COUNT_LABEL: usize = 200;
+pub const MOST_FOLDERS: usize = 200;
 pub const MOST_AT_A_TIME: usize = 20;
 pub const A_WHILE_MS: u64 = 10_000;
 // A type goes by its plugin, a slash and a name.
@@ -92,6 +93,15 @@ pub struct ItemChange {
         )
     )]
     pub count_label: Change<Text<LONGEST_COUNT_LABEL>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The folders whose menu shows the option, up to 200, in place of those said before; what is below them does not count. None takes it out of all. Only for a bar whose when says folder: told, which shows in none until they are said. One the plugin can no longer read stops showing it by itself.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub folders: Maybe<Few<Id, MOST_FOLDERS>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -135,9 +145,12 @@ mod told {
                 ),
                 (
                     Refused::Invalid,
-                    "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar is given a countLabel or it takes more than one line, a bar with no reason in the manifest is disabled, words with no command change in anything but active, or what is in a block's window changes from another page.",
+                    "An entry is named twice, a count is too high, a view or a row is disabled or marked, a bar is given a countLabel or it takes more than one line, a bar with no reason in the manifest is disabled, words with no command change in anything but active, what is in a block's window changes from another page, or folders are said of anything but a bar that waits for them.",
                 ),
-                (Refused::Missing, "The manifest declares no such entry."),
+                (
+                    Refused::Missing,
+                    "The manifest declares no such entry, or one of the folders is not there or is out of the reach of the plugin.",
+                ),
                 (Refused::Busy, "It was called too many times in a while."),
             ],
             limits: &[
@@ -161,6 +174,11 @@ mod told {
                 Example {
                     name: "An option that cannot be chosen now",
                     args: json!({ "items": [{ "kind": "bar", "id": "send", "disabled": true }] }),
+                    value: (),
+                },
+                Example {
+                    name: "An option only in the folders that already have a board",
+                    args: json!({ "items": [{ "kind": "bar", "id": "open", "folders": ["01MB1BZ3K6NP6KR21Q57HWWDP2"] }] }),
                     value: (),
                 },
             ]

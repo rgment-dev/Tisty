@@ -137,7 +137,7 @@ impl Room {
         let args = json!({ "items": items });
         set(
             &self.items,
-            self.cache.path(),
+            (&State::default(), self.cache.path()),
             &passing(&self.record),
             &args,
             window,
@@ -289,7 +289,7 @@ fn a_call_stopped_meanwhile_changes_nothing() {
     let cache = room.cache.path();
     let said = set(
         &room.items,
-        cache,
+        (&State::default(), cache),
         &passing(&room.record),
         &args,
         None,
@@ -312,7 +312,7 @@ fn whether_a_call_still_stands_is_asked_while_nothing_else_can_forget() {
     let cache = room.cache.path();
     set(
         &room.items,
-        cache,
+        (&State::default(), cache),
         &passing(&room.record),
         &args,
         None,

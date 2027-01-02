@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::api::syncing::mirror::{Grant as Yes, Pause, named as mirror_of};
 use tisty_core::event::{DocAdd, FolderAdd};
+use tisty_plugin::calls::items::ItemKind;
 use tisty_plugin::family::testing::{Early, early};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
@@ -9,6 +10,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
+use crate::plugins::kept::items::Changed;
 use crate::plugins::kept::synced::whose;
 
 const DRAFT: &str = "---\nstate: draft\n---\nWords.";
@@ -16,6 +18,7 @@ const READY: &str = "---\nstate: ready\n---\nWords.";
 
 struct Room {
     session: Session,
+    items: Items,
     _early: Early,
     _tmp: tempfile::TempDir,
 }
@@ -26,6 +29,7 @@ fn room() -> Room {
     std::fs::create_dir_all(paths.docs()).unwrap();
     Room {
         session: Session::at(paths).unwrap(),
+        items: Items::default(),
         _early: early(),
         _tmp: tmp,
     }
@@ -126,7 +130,7 @@ impl Room {
         let paths = &self.session.paths;
         let given = Given::among(state, &paths.private(), records);
         let ground = Ground::new(state, paths, &self.session.config.device_id);
-        ground.met(records, at, &given, |_| bars.to_vec())
+        ground.met(records, at, (&given, &self.items), |_| bars.to_vec())
     }
 }
 
@@ -204,6 +208,45 @@ fn an_option_for_a_root_folder_goes_in_no_other_and_only_where_the_plugin_reads(
             .values()
             .all(Vec::is_empty)
     );
+}
+
+#[test]
+fn an_option_for_the_folders_it_is_told_goes_in_those_while_the_plugin_reads_them() {
+    let mut room = room();
+    let (work, home) = (room.folder(None), room.folder(None));
+    let below = room.folder(Some(work));
+    let bars = [option("open", "folder", json!({"folder": "told"}))];
+    let kanban = reader("kanban", Reach::Everything);
+    let tell = |folders: &[FolderId], print: &str| {
+        let said = json!({"kind": "bar", "id": "open", "folders": folders});
+        let change = Changed {
+            named: (ItemKind::Bar, "open".to_owned()),
+            change: serde_json::from_value(said).unwrap(),
+            in_block: false,
+        };
+        let whose = ("kanban", print);
+        room.items
+            .change(whose, &[change], None, &|| false)
+            .unwrap();
+    };
+    let shows = |record: &Installed, id: FolderId| {
+        let met = room.met(
+            std::slice::from_ref(record),
+            (Bar::Folder, &id.to_string()),
+            &bars,
+        );
+        met.get("kanban").is_some_and(|all| all == &["open"])
+    };
+
+    assert!(!shows(&kanban, work));
+    tell(&[work, home], "abc");
+    assert!(shows(&kanban, work) && shows(&kanban, home) && !shows(&kanban, below));
+    let narrowed = reader("kanban", Reach::Folder(home.to_string()));
+    assert!(!shows(&narrowed, work) && shows(&narrowed, home));
+    tell(&[], "abc");
+    assert!(!shows(&kanban, work));
+    tell(&[work], "another");
+    assert!(!shows(&kanban, work));
 }
 
 #[test]

@@ -129,6 +129,13 @@ export interface ItemChange {
    * bar that declares a reason.
    */
   readonly disabled?: boolean;
+  /**
+   * The folders whose menu shows the option, up to 200, in place of those said before; what is
+   * below them does not count. None takes it out of all. Only for a bar whose when says folder:
+   * told, which shows in none until they are said. One the plugin can no longer read stops showing
+   * it by itself.
+   */
+  readonly folders?: readonly string[];
   /** Whether it is out of sight. The person can hide it too, and theirs wins. */
   readonly hidden?: boolean;
 }

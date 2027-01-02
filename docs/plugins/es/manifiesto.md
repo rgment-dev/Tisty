@@ -105,7 +105,7 @@ En `folder`, `agents` requiere el permiso `agents.read`: `"agents": "root"` mues
 
 En `folder`, `{name}` en el título, una sola vez, se reemplaza por el nombre de la carpeta, o por el del agente con `"agents": "assistant"`. Lo escribe Tisty y tu complemento no lo recibe. El nombre de una carpeta requiere la API 1.1.
 
-Con la API 1.1, `"folder": "chosen"` muestra una opción de `doc` o `folder` solo dentro de las carpetas que la persona le pide a tu complemento que muestre, y `"folder": "root"` muestra una opción de `folder` solo en las carpetas que no están dentro de otra. Una opción con `folder` aparece solo donde tu complemento puede leer.
+Con la API 1.1, `"folder": "chosen"` muestra una opción de `doc` o `folder` solo dentro de las carpetas que la persona le pide a tu complemento que muestre, y `"folder": "root"` muestra una opción de `folder` solo en las carpetas que no están dentro de otra. En `folder`, `"folder": "told"` la muestra solo en las carpetas que tu complemento nombra en `folders` de `ui.setItems`, no en lo que está debajo de ellas, y en ninguna hasta que las nombre. Una opción con `folder` aparece solo donde tu complemento puede leer.
 
 ### blocks
 
