@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::{Event, Op};
-use crate::model::{DocId, FolderId, TaskId};
+use crate::model::{DocId, FolderId, ListId, TaskId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Layer {
@@ -201,6 +201,7 @@ pub struct Written {
     pub tasks: BTreeSet<TaskId>,
     pub docs: BTreeSet<DocId>,
     pub folders: BTreeSet<FolderId>,
+    pub lists: BTreeSet<ListId>,
     pub unnamed: bool,
     /// A segment nobody read: anything may have been written, documents too.
     pub unread: bool,
@@ -228,10 +229,14 @@ impl Written {
                 | Op::ListDelete { .. }
         );
         match (layer, event.op.about_whom()) {
-            (Layer::Tasks, Some(task)) if !of_a_list => {
+            (Layer::Tasks, Some(list)) if of_a_list => {
+                self.lists.insert(list);
+                self.unnamed = true;
+            }
+            (Layer::Tasks, Some(task)) => {
                 self.tasks.insert(task);
             }
-            (Layer::Tasks, _) => self.unnamed = true,
+            (Layer::Tasks, None) => self.unnamed = true,
             (Layer::Docs, _) => match event.op.about_which() {
                 Some(Paper::Doc(id)) => {
                     self.docs.insert(id);
