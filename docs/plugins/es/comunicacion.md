@@ -66,11 +66,29 @@ Si el trabajo toma más tiempo, responde primero y continúa después. `oneAtATi
 
 ## Pedir confirmación a la persona
 
-Algunas llamadas, como `linked.propose` o `processes.run`, abren una ventana de Tisty para que la persona decida. La referencia lo indica en cada una.
+Algunas llamadas, como `places.ask`, `mirror.set` o `processes.run`, abren una ventana de Tisty para que la persona decida. La referencia lo indica en cada una.
 
-- Haz la llamada en el segundo siguiente a un clic o una tecla en la vista. La mayoría se admite también mientras se ejecuta un comando del plugin: la referencia lo indica. En cualquier otro caso, Tisty la rechaza con `denied`.
+- Haz la llamada en el segundo siguiente a un clic o una tecla en la vista. Casi todas funcionan también mientras se ejecuta un comando del plugin. En cualquier otro caso, Tisty la rechaza con `denied`.
 - Si la persona no acepta, la llamada responde `declined`. No es un error. La excepción es `permissions.ask`, que devuelve los permisos que siguen sin autorizar.
 - Si la persona rechaza un cambio en un archivo, un cambio en sus agentes o un script, Tisty no vuelve a preguntar por ese mismo. Después de tres rechazos seguidos, responde `declined` sin preguntar. Las dos cuentas empiezan de nuevo cuando la persona ejecuta un comando del plugin desde Tisty y cuando Tisty se reinicia.
+
+### Dos preguntas con un solo clic
+
+Cada clic permite una pregunta. Si la persona acepta, tienes un segundo más para hacer otra. Así puedes pedir una carpeta y después crear el espejo:
+
+```ts
+const { answer, items } = await call("places.ask", { kind: "folder", uses: ["in"] });
+const chosen = items.at(-1);
+if (answer === "done" && chosen) {
+  await call("mirror.set", {
+    mirrors: [{ mirror: "texts", from: { things: [{ place: chosen.place }] }, way: "in" }],
+  });
+}
+```
+
+- Si la persona no acepta, la siguiente pregunta necesita otro clic.
+- Si la llamada responde `done` sin preguntar, porque la persona ya había elegido esa carpeta, también usa el clic. Cuando ya tienes la carpeta, llama directamente a `mirror.set`.
+- Aceptar una pregunta no permite copiar con `ui.copy` ni guardar con `ui.save`: esas llamadas necesitan su propio clic.
 
 ## Manejar un error
 
@@ -94,5 +112,5 @@ Decide siempre con `why`. El texto del error puede cambiar según el idioma o la
 
 - **Conserva lo que ya se mostró.** Si una segunda lectura falla, deja en pantalla los datos anteriores.
 - **Protege el texto de la persona.** Si algo que escribió puede perderse, avísale antes de cualquier otro mensaje.
-- **Contempla valores nuevos.** Una versión posterior de Tisty puede agregar campos o valores a una respuesta. Usa los que conoces e ignora el resto.
+- **Ignora los valores que no conoces.** Una versión posterior de Tisty puede agregar campos o valores a una respuesta, y el plugin debe seguir funcionando.
 - **Muestra los datos como texto,** nunca como HTML. Una tarea puede tener cualquier título.

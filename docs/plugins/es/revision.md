@@ -12,10 +12,10 @@ La revisión comienza cuando abres el pull request. El estado **Community plugin
 | 4. Aceptación | El pull request se integra automáticamente. | Cada media hora |
 | 5. Publicación | Tisty compila el plugin otra vez, lo firma y lo agrega al directorio. | Cada hora |
 
-Cada autorización o aprobación tiene su alcance:
+Qué pasa si subes otro commit después:
 
-- **Autorización:** permite agregar más commits, mientras sean del mismo plugin y del mismo repositorio.
-- **Aprobación:** vale para un solo commit. Si subes otro, o si la revisión automática detiene la versión después, hace falta una nueva.
+- **Con la autorización:** sigue valiendo, mientras los commits sean del mismo plugin y del mismo repositorio.
+- **Con la aprobación:** deja de valer, porque es para un solo commit. Hace falta otra. También si la revisión automática detiene la versión después.
 
 El plugin aparece en Tisty cuando la persona actualiza el directorio.
 

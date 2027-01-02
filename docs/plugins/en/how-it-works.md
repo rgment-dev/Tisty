@@ -32,7 +32,7 @@ For example, when the person selects a task in the template:
 2. Tisty checks that the plugin has the permission `ui.open`.
 3. If it does, Tisty opens the task. If not, it refuses the call and tells the person.
 
-The person can take back a permission at any time. That is why every call must handle a possible refusal.
+The person can take back a permission at any time. If it is missing, the call throws an error, and the plugin must [handle it](communication.md#handle-an-error).
 
 ## Life cycle
 

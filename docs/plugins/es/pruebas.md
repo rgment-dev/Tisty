@@ -55,6 +55,16 @@ const mine = await tisty(t, { without: ["tasks.write"] });
 assert.equal(await mine.command("add-review"), false);
 ```
 
+A veces, sin el permiso también se rechaza una llamada anterior y la que quieres probar no llega a hacerse. Por ejemplo, `docs.list` y `docs.get` usan `docs.read`. En ese caso, conserva el permiso y rechaza solo esa llamada en `answers`. Importa `refuses` desde `sdk/simulated.mjs`:
+
+```ts
+const mine = await tisty(t, {
+  answers: { "docs.list": DOCS, "docs.get": refuses("denied") },
+});
+```
+
+`DOCS` es la lista que prepara tu prueba.
+
 ## Qué no comprueba
 
 El Tisty simulado no es la aplicación. Antes de publicar, instala el plugin en Tisty y revisa la interfaz, los menús y los avisos.
@@ -65,4 +75,8 @@ El Tisty simulado no es la aplicación. Antes de publicar, instala el plugin en 
 npm run check
 ```
 
-Este comando compila el plugin, ejecuta todas las pruebas y revisa la estructura, los tipos, el tamaño, los permisos, las licencias y el aislamiento. El directorio exige que termine sin errores en Windows y macOS.
+Este comando compila el plugin, ejecuta todas las pruebas y revisa la estructura, los tipos, el tamaño, las licencias y el aislamiento. De los permisos, comprueba que el manifiesto pida los que el plugin usa y ninguno de más.
+
+No revisa el alcance de cada permiso (`folder`, `list`, `hosts`), ni los nombres de los archivos, ni el largo de algunos textos, entre otras cosas. Lo avisa al terminar. Tisty sí lo revisa al instalar la carpeta `package`, así que instálala antes de publicar.
+
+El directorio exige que termine sin errores en Windows y macOS.
