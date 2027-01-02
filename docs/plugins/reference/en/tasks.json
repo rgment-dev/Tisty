@@ -216,6 +216,10 @@
       "notes": [
         "The person sees the whole script and decides each time. Tisty does not keep the approval for the next run.",
         "It requires a click or a key press in the calling page within the last second, or a running command of the plugin.",
+        {
+          "since": "1.1.0",
+          "said": "A card can also call it."
+        },
         "If the person declines a script, Tisty does not ask about that same one again. After three in a row, it does not ask about any. Both last until the person runs a command of the plugin or Tisty is opened again. In both cases the answer is `declined`.",
         {
           "said": "The script runs in an empty folder of its own, with no input. Its standard output is not kept: to return text, write it to the error output.",

@@ -246,7 +246,7 @@ export const PAGES = {
   "agents.openImport": BEHIND,
   "agents.runSync": ASKING,
   "agents.setSync": ASKING,
-  "processes.run": BEHIND,
+  "processes.run": ASKING,
   "sync.run": BEHIND,
   "notices.show": BEHIND,
   "block.get": ["block", "block-window"],
