@@ -13,6 +13,7 @@ FLAGS = (
     "rust",
     "rust_fmt",
     "rust_os",
+    "mcp",
     "news_data",
     "locales_data",
     "window",
@@ -95,6 +96,18 @@ RUST_OS_CRATES = (
     "crates/tisty-session/",
     "crates/tisty-talks/",
 )
+
+# The program that carries the MCP and the hooks: nothing else is built from it, so its own tests judge a change to it.
+MCP_DOOR = (
+    "crates/tisty-cli/src/",
+    "crates/tisty-cli/tests/",
+)
+
+# What the window's own tests read of it.
+MCP_READ_BY_THE_WINDOW = {
+    "crates/tisty-cli/src/mcp/kept/plugins_speaking.rs",
+    "crates/tisty-cli/src/mcp/workspace/plugin_guides.rs",
+}
 
 RUST_ISOLATED_CRATES = (
     "crates/tisty-nl/",
@@ -600,6 +613,14 @@ def classify(paths: list[str], event: str) -> tuple[dict[str, bool], list[str]]:
     return scope, unclassified
 
 
+def _only_the_mcp_builds(scope: dict[str, bool], paths: list[str]) -> bool:
+    beside = [path for path in paths if not path.startswith(MCP_DOOR) or path in MCP_READ_BY_THE_WINDOW]
+    if not scope["rust"] or not beside:
+        return scope["rust"]
+    others, _ = classify(beside, "pull_request")
+    return not others["rust"] and not others["rust_os"]
+
+
 def for_an_own_pull_request(scope: dict[str, bool], paths: list[str]) -> dict[str, bool]:
     """The same scope without what main proves later, unless the paths are what those checks look at."""
     if scope == full_scope():
@@ -607,6 +628,8 @@ def for_an_own_pull_request(scope: dict[str, bool], paths: list[str]) -> dict[st
     lighter = dict(scope)
     for flag, looked_at in LEFT_TO_MAIN.items():
         lighter[flag] = scope[flag] and any(path.startswith(looked_at) for path in paths)
+    if _only_the_mcp_builds(scope, paths):
+        lighter |= {"rust": False, "rust_os": False, "mcp": True}
     return lighter
 
 

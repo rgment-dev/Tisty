@@ -157,16 +157,16 @@ test("the status waits on an outside pull request, never undoes an answer, and p
 const passed = (job, env) => bash(ci.jobs[job].steps[0].run, env).status === 0;
 const tests = {
   ...Object.fromEntries(
-    ["LOOKED", "RESULT", "NO_COMMUNITY", "ON_LINUX", "ON_ANDROID", "APK", "INSTALLER", "DESKTOP"].map((one) => [one, "success"]),
+    ["LOOKED", "RESULT", "MCP", "NO_COMMUNITY", "ON_LINUX", "ON_ANDROID", "APK", "INSTALLER", "DESKTOP"].map((one) => [one, "success"]),
   ),
   ...Object.fromEntries(
-    ["RUST", "RUST_OS", "NEWS_DATA", "LOCALES_DATA", "NEED_NO_COMMUNITY", "NEED_INSTALLER", "NEED_DESKTOP"].map((one) => [one, "true"]),
+    ["RUST", "RUST_OS", "NEWS_DATA", "LOCALES_DATA", "NEED_MCP", "NEED_NO_COMMUNITY", "NEED_INSTALLER", "NEED_DESKTOP"].map((one) => [one, "true"]),
   ),
 };
 
 test("what an own pull request leaves to main is missed only when it was asked for", () => {
   const own = { ...tests, EVENT: "pull_request", OUTSIDE: "false", ON_MAC: "skipped", ON_IOS: "skipped" };
-  for (const job of ["NO_COMMUNITY", "INSTALLER", "DESKTOP"]) {
+  for (const job of ["MCP", "NO_COMMUNITY", "INSTALLER", "DESKTOP"]) {
     assert.equal(passed("tests", { ...own, [job]: "skipped" }), false, job);
     assert.equal(passed("tests", { ...own, [job]: "skipped", [`NEED_${job}`]: "false" }), true, job);
     assert.equal(passed("tests", { ...own, [job]: "failure", [`NEED_${job}`]: "false" }), false, job);
