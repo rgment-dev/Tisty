@@ -293,6 +293,28 @@ fn one_document_that_cannot_be_made_makes_none_of_them() {
 }
 
 #[test]
+fn several_for_assistants_are_shown_first_and_never_go_with_any_other() {
+    let room = room();
+    let adds = ("docs.add", Reach::Everything);
+    let agents = ("docs.add", Reach::Root(Root::Agents));
+    let both = json!({"items": [{"text": CARD}, {"text": CARD}]});
+    let mixed = json!({"items": [{"text": CARD}, {"text": "# One"}]});
+    for (who, args, refused) in [
+        (holds(&[adds.clone(), agents.clone()]), &both, shown_first()),
+        (
+            holds(&[adds.clone(), agents]),
+            &mixed,
+            Refused::Unfit.into(),
+        ),
+        (holds(&[adds]), &both, Refused::Unfit.into()),
+    ] {
+        let fault = does(&room, &who, Method::DocsCreate, args.clone()).unwrap_err();
+        assert_eq!(fault, refused, "{args}");
+    }
+    assert_eq!(crate::held(&room.session).state.docs.len(), 0);
+}
+
+#[test]
 fn the_leave_to_add_adds_where_it_reaches_and_changes_nothing_that_was() {
     let room = room();
     let mine = room.folder("Mine", None);

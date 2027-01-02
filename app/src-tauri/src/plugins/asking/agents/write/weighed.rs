@@ -64,7 +64,10 @@ pub fn agreed_in(
         .get(plugin)
         .filter(|(one, change)| one == ticket && change.wish == call)?;
     let leaves = match (&change.beyond, change.docs.as_slice()) {
-        (Some(Beyond::Founds { text, .. }), _) => Some(text),
+        (Some(Beyond::Founds(all)), _) => match all.as_slice() {
+            [one] => Some(&one.text),
+            _ => None,
+        },
         (Some(Beyond::Adds), [one]) => Some(&one.whole),
         _ => None,
     };
@@ -122,6 +125,10 @@ pub fn weighed(
     let (all, folder): (Vec<&Kept>, Option<FolderId>) = match method {
         Method::DocsCreate => {
             let asked: DocsCreate = read(args)?;
+            // What waits is kept with one title, and one print says that it was done.
+            if asked.several() {
+                return Err(Refused::Unfit.into());
+            }
             let (said, folder) = asked.one()?;
             let text = body(said)?;
             if !agents::claimed(text) {

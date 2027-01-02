@@ -321,6 +321,50 @@ describe("the other calls that touch what an assistant obeys", () => {
     },
   );
 
+  const ITEMS = { items: [{ text: "One." }, { text: "Two." }] };
+  const news = (title: string, text: string, over: Record<string, unknown> = {}) =>
+    header(title, { does: "makes", lines: [{ side: "file", text }], ...over });
+
+  it("tell with docs.create each of several that were made, in their order", async () => {
+    render(<PluginAsking />);
+    const docs = [news("One", "One."), news("Two", "Two.", { odd: ["name"] })];
+    const file = { assistant: "Codex", ...news("Two", "Two.", { at: "~/.codex/two.md" }) };
+    shown.mockResolvedValue(looked({ does: "founds", title: null, docs, files: [file] }));
+    write.mockResolvedValue({ id: null, left: [], docs: ["rule-8", "rule-9"] });
+    const yes = asks("docs.create", ITEMS);
+    const dialog = await answer("pluginAgentsFoundsYes");
+
+    expect(dialog.textContent).toContain(fill("pluginAgentsFoundsTitleSeveral", "Acme", "2"));
+    for (const word of ["pluginAgentsFoundsSeveral", "pluginAgentsOddName"] as const)
+      expect(dialog.textContent).toContain(t(word));
+    await expect(yes).resolves.toStrictEqual({
+      answer: "done",
+      id: "",
+      print: "",
+      things: [{ doc: "rule-8" }, { doc: "rule-9" }],
+      entry: null,
+      review: null,
+    });
+  });
+
+  it("wait until each of several new ones left folded was opened", async () => {
+    render(<PluginAsking />);
+    const long = Array.from({ length: 1_400 }, (_, n) => ({ side: "file", text: `${n}` }));
+    const docs = [news("One", "", { lines: long }), news("Two", "", { lines: long })];
+    shown.mockResolvedValue(looked({ does: "foundsHook", title: null, docs, files: [] }));
+    const answered = asks("docs.create", ITEMS);
+    const dialog = await screen.findByRole("dialog");
+    await settle();
+    const yes = screen.getByRole<HTMLButtonElement>("button", { name: t("pluginAgentsFoundsYes") });
+
+    expect(dialog.textContent).toContain(t("pluginAgentsFoundsHooks"));
+    expect(yes.disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: fill("pluginTogetherShow", "1400") }));
+    expect(yes.disabled).toBe(false);
+    await answer("pluginWriteNo");
+    await expect(answered).resolves.toMatchObject({ answer: "declined", things: [] });
+  });
+
   it("say of a script that it waits for a yes of its own", async () => {
     render(<PluginAsking />);
     shown.mockResolvedValue(looked({ does: "foundsHook", rule: whole, docs: [], files: [] }));

@@ -26,9 +26,16 @@ const unchanged = ({ does, elsewhere, savesOnly }: AgentsAsked) => {
   return GOES.has(does) ? "pluginAgentsMovesOnly" : "pluginAgentsSavesOnly";
 };
 
-const means = ({ does, savesOnly, goes }: AgentsAsked) => {
+const means = ({ does, savesOnly, goes }: AgentsAsked, several: boolean) => {
+  if (several && does === "founds") return "pluginAgentsFoundsSeveral";
+  if (several && does === "foundsHook") return "pluginAgentsFoundsHooks";
   if (does === "goesOut" && savesOnly) return "pluginAgentsGoesOutOnly";
   return does === "words" && goes ? "pluginAgentsWordsToo" : MEANS[does];
+};
+
+const titleOfSeveral = (does: AgentsAsked["does"]) => {
+  if (FOUNDS.has(does)) return "pluginAgentsFoundsTitleSeveral";
+  return GOES.has(does) ? "pluginAgentsGoesTitleSeveral" : "pluginAgentsWordsTitleSeveral";
 };
 
 const TITLE = {
@@ -108,6 +115,8 @@ const ODD = {
   about: "pluginAgentsOddAbout",
 } as const;
 
+const FOUNDS: ReadonlySet<AgentsAsked["does"]> = new Set(["founds", "foundsHook"]);
+
 const MADE: ReadonlySet<AgentsAsked["does"]> = new Set(["starts", "founds", "foundsHook"]);
 
 const LEFT_FOR = [
@@ -129,6 +138,8 @@ type OneFile = AgentsAsked["files"][number];
 
 const saysOf = (one: Pick<OneFile, "lines" | "whole">) => JSON.stringify([one.lines, one.whole]);
 
+const textOf = (one: Change) => one.whole ?? one.lines.map((line) => line.text).join("\n");
+
 // Files that change alike are one change, however many agents read it.
 function alike(files: AgentsAsked["files"]): readonly (readonly OneFile[])[] {
   const all = new Map<string, OneFile[]>();
@@ -139,20 +150,36 @@ function alike(files: AgentsAsked["files"]): readonly (readonly OneFile[])[] {
   return [...all.values()];
 }
 
-function FileChange({
-  all,
-  open,
-  why,
-  onSeen,
-  onLook,
-}: {
-  all: readonly OneFile[];
-  open: boolean;
-  why: string;
-  onSeen: (asked: Change) => void;
-  onLook: () => void;
-}) {
+interface Looking {
+  readonly open: boolean;
+  readonly why: string;
+  readonly onSeen: (asked: Change) => void;
+  readonly onLook: (asked: Change) => void;
+}
+
+function Says({ one, open, why, onSeen, onLook }: { one: Change } & Looking) {
   const [shown, setShown] = useState(open);
+  if (one.whole !== undefined)
+    return open ? <WholeChange flat asked={one} why={why} onSeen={onSeen} /> : null;
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={shown}
+        className="mt-1 text-[11.5px] text-soft underline"
+        onClick={() => {
+          setShown(!shown);
+          onLook(one);
+        }}
+      >
+        {shown ? t("pluginTogetherHide") : fill("pluginTogetherShow", String(movedIn(one)))}
+      </button>
+      {shown && <Changes asked={one} brief />}
+    </>
+  );
+}
+
+function FileChange({ all, ...looking }: { all: readonly OneFile[] } & Looking) {
   const [one] = all;
   const does = one.does === "makes" || one.does === "removes" ? one.does : "changes";
   return (
@@ -165,26 +192,17 @@ function FileChange({
           <span className="text-[11.5px] text-faint">{fill(FILE_DOES[does], assistant)}</span>
         </p>
       ))}
-      {one.whole === undefined ? (
-        <>
-          <button
-            type="button"
-            aria-expanded={shown}
-            className="mt-1 text-[11.5px] text-soft underline"
-            onClick={() => {
-              setShown(!shown);
-              onLook();
-            }}
-          >
-            {shown ? t("pluginTogetherHide") : fill("pluginTogetherShow", String(movedIn(one)))}
-          </button>
-          {shown && <Changes asked={one} brief />}
-        </>
-      ) : (
-        open && <WholeChange flat asked={one} why={why} onSeen={onSeen} />
-      )}
+      <Says one={one} {...looking} />
     </li>
   );
+}
+
+function Odd({ all }: { all?: AgentsAsked["odd"] }) {
+  return all?.map((one) => (
+    <p key={one} className="mt-1.5 text-[11.5px] text-hue-amber">
+      {t(ODD[one])}
+    </p>
+  ));
 }
 
 function Named({ why, all, paths }: { why: string; all: readonly string[]; paths?: boolean }) {
@@ -237,26 +255,39 @@ export default function PluginAgentsAsking({
   const answer = useAnswer(question);
   const { trouble, left, no } = answer;
   const [changes] = useState(() => alike(asked.files));
-  const [opened] = useState(() => openAtOnce(changes.map(([one]) => one)));
   const [seen, setSeen] = useState<ReadonlySet<Change>>(() => new Set());
   const onSeen = useCallback((one: Change) => setSeen((all) => new Set([...all, one])), []);
   const why = useId();
   const whom = asked.to ?? t("pluginAgentsAll");
   const docs = asked.docs ?? [];
+  const founds = FOUNDS.has(asked.does);
+  const news = founds ? docs : [];
+  const looks: readonly Change[] = [...news, ...changes.map(([one]) => one)];
+  const [opened] = useState(() => {
+    const at = openAtOnce(looks);
+    return new Set(looks.filter((_, n) => at.has(n)));
+  });
   const compares = asked.rule !== null || asked.files.length > 0 || docs.length > 0;
   const goes = GOES.has(asked.does);
   const sorted = asked.goes ?? [];
   const to = asked.title !== null && sorted.length === 1 ? sorted[0].to : goes && asked.to;
-  const several = (asked.does === "words" || goes) && asked.title === null;
-  // A file that says what the rule above it says is read there.
-  const asAbove = (one: OneFile) => asked.rule !== null && saysOf(asked.rule) === saysOf(one);
-  const folded = changes.flatMap(([one], n) =>
-    one.whole !== undefined || opened.has(n) || asAbove(one) ? [] : [n],
+  const several = founds
+    ? news.length > 0
+    : (asked.does === "words" || goes) && asked.title === null;
+  // A file that says what the rule or a new document above it says is read there.
+  const asAbove = (one: Change) =>
+    (asked.rule !== null && saysOf(asked.rule) === saysOf(one)) ||
+    (one.at !== "" &&
+      one.does === "makes" &&
+      news.some((doc) => textOf(doc).endsWith(textOf(one))));
+  const whyOf = (one: Change) => `${why}-${looks.indexOf(one) + 1}`;
+  const folded = looks.filter(
+    (one) => one.whole === undefined && !opened.has(one) && !asAbove(one),
   );
   const { unlooked, onLook } = useFolded(folded);
   if (left) return <LeftUndone places={left} why={t("pluginAgentsLeftWhy")} onClose={no} />;
   const named = asked.title ? plainToSee(asked.title) : t("untitledDoc");
-  const toRead = [asked.rule, ...changes.map(([one]) => (asAbove(one) ? null : one))].flatMap(
+  const toRead = [asked.rule, ...looks.map((one) => (asAbove(one) ? null : one))].flatMap(
     (one, n) => (one?.whole === undefined ? [] : [{ one, why: `${why}-${n}` }]),
   );
   const unread = toRead.some(({ one }) => !seen.has(one));
@@ -265,10 +296,7 @@ export default function PluginAgentsAsking({
     <Modal
       title={
         several
-          ? fill(
-              goes ? "pluginAgentsGoesTitleSeveral" : "pluginAgentsWordsTitleSeveral",
-              asked.plugin,
-            )
+          ? fill(titleOfSeveral(asked.does), asked.plugin, String(docs.length))
           : fill(TITLE[asked.does], asked.plugin, asked.does === "makes" ? whom : named)
       }
       wide={compares ? "page" : true}
@@ -277,19 +305,16 @@ export default function PluginAgentsAsking({
     >
       <p className="text-[13px] leading-relaxed text-soft">
         {to && `${fill("pluginAgentsGoesTo", plainToSee(to))} `}
-        {fill(means(asked), whom)}
-        {asked.everywhere && ` ${t("pluginAgentsEverywhere")}`}
+        {fill(means(asked, several), whom)}
+        {asked.everywhere &&
+          ` ${t(founds && several ? "pluginAgentsFoundsEverywhere" : "pluginAgentsEverywhere")}`}
         {MADE.has(asked.does) && !asked.everywhere && ` ${t("skillNewHere")}`}
       </p>
       {note && <p className="mt-1.5 text-[11.5px] text-hue-amber">{note}</p>}
       {asked.talks && (
         <p className="mt-1.5 text-[11.5px] text-hue-amber">{t("pluginAgentsTalks")}</p>
       )}
-      {asked.odd?.map((one) => (
-        <p key={one} className="mt-1.5 text-[11.5px] text-hue-amber">
-          {t(ODD[one])}
-        </p>
-      ))}
+      <Odd all={asked.odd} />
       {asked.does === "copies" && (
         <p className="mt-1.5 text-[11.5px] text-soft">{t("agentCopyAgainNote")}</p>
       )}
@@ -323,7 +348,18 @@ export default function PluginAgentsAsking({
                 {one.title ? plainToSee(one.title) : t("untitledDoc")}
               </h3>
             )}
-            <Changes asked={one} brief />
+            <Odd all={one.odd} />
+            {founds ? (
+              <Says
+                one={one}
+                open={opened.has(one)}
+                why={whyOf(one)}
+                onSeen={onSeen}
+                onLook={onLook}
+              />
+            ) : (
+              <Changes asked={one} brief />
+            )}
           </section>
         ))}
         {changes.length > 0 ? (
@@ -332,14 +368,14 @@ export default function PluginAgentsAsking({
               {fill("pluginAgentsFiles", String(asked.files.length))}
             </p>
             <ul className="mt-1.5 divide-y divide-hair rounded-[10px] border border-hair">
-              {changes.map((all, n) => (
+              {changes.map((all) => (
                 <FileChange
                   key={all[0].at}
                   all={all}
-                  why={`${why}-${n + 1}`}
+                  why={whyOf(all[0])}
                   onSeen={onSeen}
-                  onLook={() => onLook(n)}
-                  open={opened.has(n) && !asAbove(all[0])}
+                  onLook={onLook}
+                  open={opened.has(all[0]) && !asAbove(all[0])}
                 />
               ))}
             </ul>

@@ -152,6 +152,16 @@ fn only_who_may_propose_leaves_a_call_waiting_and_only_over_what_an_assistant_ob
 }
 
 #[test]
+fn several_new_ones_are_never_left_waiting() {
+    let (lab, _) = waiting_rule();
+    let several =
+        json!({ "items": [{ "text": VOICE }, { "text": VOICE.replace("voice", "tone") }] });
+    let said = lab.leaves(Method::DocsCreate, &several);
+    assert_eq!(said.map(|one| one.review), Err(Refused::Unfit));
+    assert!(lab.waits().is_empty());
+}
+
+#[test]
 fn what_cannot_be_done_is_told_to_the_person_and_never_to_who_left_it() {
     let (lab, file) = waiting_rule();
     let was = lab.body(&file);

@@ -4,6 +4,7 @@ use std::path::Path;
 use super::*;
 use crate::answers::agent_docs::{global_made, take_here};
 use crate::answers::agent_skills::{moving, rehomed, seeded, skill_made, whom_changed};
+use crate::answers::agents_draft::UNMADE;
 use crate::answers::agents_homes::tests::{ledger, rivals};
 use crate::answers::agents_sync::tests::shared_rules_tests::{applied, made, round, rules_room};
 use crate::answers::agents_sync::tests::{

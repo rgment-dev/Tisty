@@ -248,6 +248,8 @@ export interface AgentsWritten {
   readonly left: readonly string[];
   // Names what the one document it changed says now.
   readonly print?: string;
+  // Every document a call over documents made, in the order it asked for them.
+  readonly docs?: readonly string[];
 }
 
 /** What the person is shown before a call over documents writes any for an assistant. The plugin was only refused. */
