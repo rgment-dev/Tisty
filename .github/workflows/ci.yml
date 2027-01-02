@@ -210,7 +210,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - name: The contracts hold in Rust too
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
-      - run: cargo nextest run --workspace --no-tests=pass
+      - run: cargo nextest run --workspace --no-tests=pass --no-fail-fast
       - name: The build with every flag on still builds
         env:
           TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
