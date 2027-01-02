@@ -122,6 +122,10 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
             .contains(&area)
             .then_some(called.pass.id());
         live::moved(called.app, area, only);
+        if area == PROCESSES {
+            // A mirror may name one, and a hook that went over leaves with its script.
+            crate::plugin_mirroring::wake(called.app, crate::plugin_mirroring::Wake::Look);
+        }
     }
     said
 }

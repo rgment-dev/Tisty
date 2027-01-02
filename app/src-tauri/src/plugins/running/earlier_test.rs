@@ -1,5 +1,10 @@
+use std::path::Path;
+
 use serde_json::json;
+use tisty_core::agents::hooks_went::{Ground, Plugin};
 use tisty_core::agents::{HookYes, Ledger};
+use tisty_core::event::Thing;
+use tisty_core::model::DocId;
 
 use super::*;
 use crate::answers::hooks_original::tests::{Set, registered, set, stuck_out, take};
@@ -8,12 +13,16 @@ use crate::wiring::{hooks::Kind, user_hooks};
 const NAME: &str = "guard.sh";
 const GONE: &str = "00000000-1111-2222-3333-444444444444";
 
+fn paths(set: &Set) -> &Paths {
+    &set.room.session.paths
+}
+
 fn data(set: &Set) -> &Path {
-    set.room.session.paths.data()
+    paths(set).data()
 }
 
 fn asks(set: &Set, earlier: &str) -> Option<Question> {
-    question(data(set), &Which::read(earlier), Some(&set.place))
+    question(paths(set), &Which::read(earlier), Some(&set.place))
 }
 
 fn asked(set: &Set) -> Question {
@@ -25,7 +34,7 @@ fn says_yes(set: &Set, question: &Question) -> Answer<Vec<String>> {
         Some(_) => hooks::place_of(&question.one.which),
         None => Ok(Some(set.place.clone())),
     };
-    done(data(set), question, place)
+    done(paths(set), question, place)
 }
 
 fn ledger(set: &Set) -> Ledger {
@@ -163,7 +172,7 @@ fn one_of_a_distro_that_is_gone_is_told_apart_and_goes_alone() {
     far.keep(data(&set)).unwrap();
     let id = format!("{GONE}/{NAME}");
 
-    let named: Vec<String> = seen(data(&set))
+    let named: Vec<String> = seen(paths(&set))
         .into_iter()
         .map(|one| one.earlier)
         .collect();
@@ -225,4 +234,49 @@ fn in_a_distro_that_runs_one_goes_with_what_calls_it_there() {
     let now = std::fs::read_to_string(&at).unwrap_or_default();
     assert!(!now.contains("run-hook"), "{now}");
     assert_eq!(there().hooks().count(), 0);
+}
+
+fn went_over(set: &Set) {
+    let (data, here) = (data(set), agents_sync::here());
+    let out = |_: &HookYes| false;
+    let ground = Ground {
+        data,
+        home: &paths(set).plugins(),
+        here: &here,
+        plugin: Plugin::Keeps,
+        out: Some(&out),
+    };
+    let mut went = HooksWent::open(data, &here).unwrap();
+    let of = Thing::Doc(DocId::from(7));
+    went.go(&ground, &set.file, of).unwrap();
+    went.agree(&ground);
+}
+
+#[test]
+fn once_those_of_this_computer_went_over_one_of_a_distro_is_told_still_and_taken_out_here() {
+    let set = before();
+    let yes = ledger(&set).hook_yes(&set.file).cloned().unwrap();
+    let there = || Ledger::of_distro(data(&set), &agents_sync::here(), GONE).unwrap();
+    let mut far = there();
+    far.register_hook("doc", yes.clone());
+    far.keep(data(&set)).unwrap();
+    let script = b"#!/bin/sh\nexit 0\n";
+    let copies = there().scripts(data(&set));
+    tisty_core::agents::keep_script(&copies, &yes, script).unwrap();
+    let runs = || tisty_core::agents::script_kept(&copies, &yes).is_some();
+    assert!(runs());
+
+    went_over(&set);
+    let id = format!("{GONE}/{NAME}");
+    let named: Vec<_> = (seen(paths(&set)).into_iter())
+        .map(|one| one.earlier)
+        .collect();
+    assert_eq!(named, std::slice::from_ref(&id));
+    assert!(asks(&set, NAME).is_none());
+    assert!(runs() && there().hook_yes("doc") == Some(&yes));
+
+    let question = asks(&set, &id).unwrap();
+    assert_eq!(says_yes(&set, &question).unwrap(), Vec::<String>::new());
+    assert_eq!(there().hooks().count(), 0);
+    assert!(!runs() && seen(paths(&set)).is_empty());
 }

@@ -162,6 +162,23 @@ impl HooksWent {
         }
     }
 
+    /// Ends those whose document is gone, as the person taking their script back would. Nothing ends while no file of an
+    /// assistant may be written.
+    pub fn end(&mut self, on: &Ground<'_>, gone: &dyn Fn(&str) -> bool) {
+        if on.out.is_none() {
+            return;
+        }
+        let all = self.hooks.iter().filter(|(file, _)| gone(file));
+        let all: Vec<(String, String)> = all
+            .map(|(file, one)| (file.clone(), one.yes.name.clone()))
+            .collect();
+        for (file, name) in all {
+            if scripts::forget(on.home, OWNER, &name).is_ok() {
+                let _ = self.settle(on, &file);
+            }
+        }
+    }
+
     fn settle(&mut self, on: &Ground<'_>, file: &str) -> Option<()> {
         let over = self.hooks.get(file)?.clone();
         let yes = &over.yes;

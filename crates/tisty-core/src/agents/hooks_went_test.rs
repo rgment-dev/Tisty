@@ -288,6 +288,24 @@ fn one_removed_that_some_file_still_calls_runs_nothing_and_is_taken_out_later() 
 }
 
 #[test]
+fn one_whose_document_is_gone_leaves_whole_also_while_it_rests_and_only_where_tisty_may_write() {
+    for rest in [None, Some(Rest::Paused)] {
+        let mut world = World::gone_over();
+        world.rests(rest);
+        world.agrees();
+        world.with(|went, on| went.end(on, &|_| false));
+        world.writes = false;
+        world.with(|went, on| went.end(on, &|_| true));
+        assert!(matches!(world.kept(), Kept::Here(_)));
+        world.writes = true;
+        world.with(|went, on| went.end(on, &|_| true));
+        assert!(matches!(world.kept(), Kept::Absent));
+        assert_eq!((world.old(), world.back()), (None, None));
+        assert_eq!(world.taken_out.get(), 1);
+    }
+}
+
+#[test]
 fn what_the_person_says_by_the_old_road_since_wins() {
     let removed = World::gone_over();
     removed.removes_it_by_the_old_road();
