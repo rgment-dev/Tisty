@@ -242,10 +242,10 @@ impl Place {
     pub(super) fn of_folder(
         state: &State,
         record: &Installed,
-        folder: FolderId,
+        (folder, held_back): (FolderId, bool),
         permission: &str,
     ) -> Self {
-        let into = Self::into(state, Some(folder), false);
+        let into = Self::into(state, Some(folder), held_back);
         let root = into.root.filter(|_| reaches_root(record, permission));
         Self { root, ..into }
     }

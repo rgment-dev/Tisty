@@ -192,7 +192,10 @@ fn one_of_several_that_cannot_go_leaves_them_all_as_they_were() {
     desk.asks(&record, several(&all)).unwrap();
     let sheet = desk.undoing.sheets().values().next().unwrap().clone();
     std::fs::write(desk.at.join("Plan.md"), "mine\n").unwrap();
-    assert_eq!(takes(&desk, &sheet), Err("undoneChanged".to_owned()));
+    assert_eq!(
+        takes(&desk, &record, &sheet),
+        Err("undoneChanged".to_owned())
+    );
     assert_eq!(desk.there(), [true, true]);
     assert!(all.iter().all(|doc| !desk.is_paused(doc)));
 }
@@ -360,6 +363,10 @@ fn a_yes_to_what_is_no_longer_so_touches_nothing() {
     less.granted.clear();
     assert_eq!(desk.agrees(&less), Err("stopped".to_owned()));
     assert!(desk.is_set() && desk.there() == [true, true]);
+
+    std::fs::write(desk.at.join("Trip.md"), "mine\n").unwrap();
+    assert_eq!(desk.agrees(&less), Err("undoneChanged".to_owned()));
+    assert!(desk.is_set() && desk.there() == [true, true]);
 }
 
 #[test]
@@ -398,9 +405,9 @@ fn every_file_that_goes_is_shown_first_and_only_those_that_stay_are_cut_short() 
     assert!(stays.len() == MOST_STAY && stays.iter().all(|one| one.stays.is_some()));
 }
 
-fn takes(desk: &Desk, sheet: &Sheet) -> Result<(), String> {
+fn takes(desk: &Desk, record: &Installed, sheet: &Sheet) -> Result<(), String> {
     let looked = Looked::of(&desk.room.session);
-    let told = desk.room.on(|on| taken(&looked, on, sheet));
+    let told = desk.room.on(|on| taken(&looked, on, record, sheet));
     told.map_err(|why| why.code.to_owned())
 }
 
@@ -412,7 +419,7 @@ fn a_file_written_after_the_person_looked_stays_and_so_does_the_mirror() {
         .unwrap();
     let mut sheet = desk.undoing.sheets().values().next().unwrap().clone();
     sheet.plan.stood.retain(|one| one.at.ends_with("Trip.md"));
-    assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
+    assert_eq!(takes(&desk, &record, &sheet), Err("undoneHalf".to_owned()));
     assert_eq!(desk.there(), [false, true]);
     assert!(desk.is_set() && desk.is_paused(&desk.docs[1]));
     let by_person = || {
@@ -426,7 +433,7 @@ fn a_file_written_after_the_person_looked_stays_and_so_does_the_mirror() {
         .unwrap();
     let mut sheet = desk.undoing.sheets().values().next().unwrap().clone();
     (sheet.who, sheet.plan.stood) = (Who::Person, Vec::new());
-    assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
+    assert_eq!(takes(&desk, &record, &sheet), Err("undoneHalf".to_owned()));
     assert!(by_person(), "its plugin does not let it go on");
 }
 
@@ -497,7 +504,7 @@ fn one_that_was_to_go_and_could_not_is_told_and_goes_the_next_time() {
     let plan = desk.at.join("Plan.md");
     let was = std::fs::read(&plan).unwrap();
     std::fs::write(&plan, "mine\n").unwrap();
-    assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
+    assert_eq!(takes(&desk, &record, &sheet), Err("undoneHalf".to_owned()));
     assert_eq!(desk.there(), [false, true]);
 
     std::fs::write(&plan, was).unwrap();

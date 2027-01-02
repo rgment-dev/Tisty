@@ -12,6 +12,7 @@ use super::in_settings::{record_of, unkept};
 use super::list::Looked;
 use super::pausing::Who;
 use super::undoing::{self, Looks, OUT, Shown, Undoing, on_this_one};
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::synced::whose;
 use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session};
@@ -40,7 +41,7 @@ fn ask(
     let shown = undoing::ask(
         session,
         &removing.0,
-        record,
+        &StandsNow::of(record),
         (window, Who::Person),
         asked,
         looks,

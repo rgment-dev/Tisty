@@ -111,14 +111,12 @@ fn plain(words: &str) -> bool {
 pub fn takes_new(
     paths: &Paths,
     state: &State,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     lands: Lands,
     words: &str,
 ) -> Result<(), Why> {
     let places = Places::read(&paths.docs(), state);
-    if !StandsNow::of(record).brings_to(state, lands)
-        || places.may_make(lands.folder, Making::Doc).is_err()
-    {
+    if !plugin.brings_to(state, lands) || places.may_make(lands.folder, Making::Doc).is_err() {
         return Err(Why::Unagreed);
     }
     if words.len() as u64 > BODY_AT_MOST {
@@ -145,7 +143,7 @@ pub fn born(
     if state.docs.contains_key(&id) || state.trash.contains_key(&id) || state.is_erased(id) {
         return Err(Why::Moving);
     }
-    takes_new(&now.paths, state, record, lands, words)?;
+    takes_new(&now.paths, state, &StandsNow::of(record), lands, words)?;
     let through = tisty_core::api::mcp::agent::through_plugin(&record.id);
     let by = history::Writer::now(now.paths.data(), Some(through));
     let root = now.paths.docs();

@@ -20,7 +20,7 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
             let args = read::<PlacesAsk>(asked.args)?;
             let session = asked.app.state::<Mutex<Session>>();
             let state = Arc::clone(&held(&session).state);
-            let mirrored = |place: &str| names(&state, asked.pass.whole(), place);
+            let mirrored = |place: &str| names(&state, asked.pass, place);
             Ok(json(&asking::placed::ask(
                 asked.app,
                 asked.label,

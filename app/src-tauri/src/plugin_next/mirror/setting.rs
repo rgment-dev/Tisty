@@ -16,7 +16,6 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_core::event::{Op, Whose};
 use tisty_core::model::{DocId, FolderId};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::mirror::{
     FilePart, MirrorChange, MirrorDoes, MirrorSet, MirrorWay, MirrorsSet,
@@ -34,9 +33,8 @@ use super::naming::{self, ShownScript};
 use crate::plugin_next::live::moved;
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::{AsItAsked, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
-use crate::plugins::kept::synced::whose;
 use crate::unfinished::Unfinished;
 use crate::{Answer, Refusal, Session, held};
 
@@ -63,8 +61,7 @@ pub type Asked = Vec<(String, Union)>;
 #[derive(Debug, Clone)]
 struct Sheet {
     ticket: String,
-    /// The plugin and all it may do when it asked.
-    record: Installed,
+    plugin: AsItAsked,
     window: String,
     all: Asked,
     /// What each said before, or nothing when it is new.
@@ -247,7 +244,7 @@ pub struct Told {
 pub fn ask(
     session: &Mutex<Session>,
     setting: &Setting,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     window: &str,
     asked: MirrorSet,
     tries: Tries<'_>,
@@ -259,10 +256,10 @@ pub fn ask(
         .map(|one| {
             let given = one.mirror.0.as_ref().map(|key| key.as_str().to_owned());
             let key = given.unwrap_or_else(|| Ulid::generate().to_string().to_lowercase());
-            Ok((key, super::union(&looked, record, one)?))
+            Ok((key, super::union(&looked, plugin, one)?))
         })
         .collect::<Result<_, Fault>>()?;
-    let tried = tries(&looked, record, &all)?;
+    let tried = tries(&looked, plugin, &all)?;
     let only = asked.r#try.0 == Some(true);
     if only || tried.agreed {
         let mirrors = match only {
@@ -278,14 +275,14 @@ pub fn ask(
     let ticket = Ulid::generate().to_string();
     let sheet = Sheet {
         ticket: ticket.clone(),
-        record: record.clone(),
+        plugin: plugin.as_it_asked(),
         window: window.to_owned(),
         all,
         were: tried.were,
         roots: tried.roots,
         lands: tried.lands,
     };
-    setting.sheets().insert(record.id.clone(), sheet);
+    setting.sheets().insert(plugin.id().to_owned(), sheet);
     Ok(Shown {
         sheet: ticket,
         mirrors: tried.mirrors,
@@ -294,10 +291,10 @@ pub fn ask(
 }
 
 /// Looks at the places as they are now, apart so a test can say what is on the computer.
-type Tries<'a> = &'a dyn Fn(&Looked, &Installed, &Asked) -> Result<Tried, Fault>;
+type Tries<'a> = &'a dyn Fn(&Looked, &dyn Mirrored, &Asked) -> Result<Tried, Fault>;
 
-pub fn on_this_one(looked: &Looked, record: &Installed, all: &Asked) -> Result<Tried, Fault> {
-    on_this_computer(|on| tried(looked, on, record, all)).ok_or(Refused::Failed)?
+pub fn on_this_one(looked: &Looked, plugin: &dyn Mirrored, all: &Asked) -> Result<Tried, Fault> {
+    on_this_computer(|on| tried(looked, on, plugin, all)).ok_or(Refused::Failed)?
 }
 
 fn done(mirrors: Vec<String>, changes: Vec<Told>, more: bool, only: bool) -> MirrorsSet {
@@ -316,12 +313,12 @@ fn done(mirrors: Vec<String>, changes: Vec<Told>, more: bool, only: bool) -> Mir
 fn tried(
     looked: &Looked,
     on: &Computer<'_>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     all: &Asked,
 ) -> Result<Tried, Fault> {
     let now = Timestamp::now();
-    let (state, by) = (&looked.state, whose(record));
-    let ops = mirroring(state, &looked.here, now, record, all)?;
+    let (state, by) = (&looked.state, plugin.whose());
+    let ops = mirroring(state, &looked.here, now, plugin, all)?;
     let then = state.as_if(&looked.here, now, &ops);
     let before = looked.book()?;
     let names: Vec<String> = all.iter().map(|(key, _)| mirror_of(&by, key)).collect();
@@ -330,10 +327,10 @@ fn tried(
         let were = self::prints(state, &names);
         names.iter().map(|name| were.get(name).cloned()).collect()
     };
-    let records = looked.records(record);
+    let others = looked.others(plugin.id());
     // Those it goes to no more are named to the person too.
     let both = named(&then).into_iter().chain(named(state)).collect();
-    let ground = Ground::of(on, &looked.paths, &records, both);
+    let ground = Ground::asked_by(on, &looked.paths, (plugin, &others), both);
     let roots = roots(&ground, &by, all);
     // A yes from before is not enough by itself: another computer may have set something else meanwhile, or a place may
     // lead elsewhere now.
@@ -344,24 +341,21 @@ fn tried(
         && names.iter().zip(all).all(|(name, (_, union))| {
             let grant = prints.get(name).and_then(|one| before.granted(name, one));
             let chosen = |grant: &Grant| {
-                !union.only_comes()
-                    || grant
-                        .lands
-                        .is_some_and(|one| StandsNow::of(record).brings_to(&then, one))
+                !union.only_comes() || grant.lands.is_some_and(|one| plugin.brings_to(&then, one))
             };
             grant.is_some_and(|grant| led(name, union, grant) && chosen(grant))
         });
     let lands: Landing = (names.iter().zip(all))
         .map(|(name, (_, union))| {
             let was = before.lands_of(name).filter(|_| union.only_comes());
-            was.filter(|one| StandsNow::of(record).brings_to(&then, *one))
+            was.filter(|one| plugin.brings_to(&then, *one))
         })
         .collect();
     let book = granted(before.clone(), &prints, &names, (all, &roots, &lands));
     let laid = ground.laid(&then, &looked.here, &book);
     let unions = all.iter().map(|(_, union)| union);
     let mine: BTreeMap<String, &Union> = names.iter().cloned().zip(unions).collect();
-    let names = holds(record, super::DOCS);
+    let names = plugin.holds(super::DOCS);
     let told = |place: &str| ground.reads_all(&by, place);
     refused(&laid, &mine, (names, &told), &|union, place| {
         ground.gives(&by, place, union.ways)
@@ -400,17 +394,17 @@ fn tried(
             files: many,
             places: places(
                 (&ground, &looked.paths.plugins()),
-                record,
+                plugin,
                 union,
                 was.as_ref(),
             ),
             some,
             more,
             new: union.bears(),
-            lands: (union.only_comes()).then(|| landing(&then, record, *chosen)),
+            lands: (union.only_comes()).then(|| landing(&then, plugin, *chosen)),
             was: was.map(|was| ShownWas {
                 docs: laid_before.docs_of(&name, &was.0, state),
-                gone: gone(looked, record, &was.0, union),
+                gone: gone(looked, plugin, &was.0, union),
             }),
         });
     }
@@ -420,8 +414,8 @@ fn tried(
         union.comes && to.any(|one| !told(&one.place))
     });
     let (changes, more) = match names {
-        true => changes(looked, &ground, record, &laid, &seen, (&book, &mine)),
-        false => unnamed(looked, &ground, record, &laid, &mine),
+        true => changes(looked, &ground, plugin, &laid, &seen, (&book, &mine)),
+        false => unnamed(looked, &ground, plugin, &laid, &mine),
     };
     let more = more || hushed;
     Ok(Tried {
@@ -435,7 +429,7 @@ fn tried(
     })
 }
 
-fn landing(state: &State, record: &Installed, chosen: Option<Lands>) -> ShownLands {
+fn landing(state: &State, plugin: &dyn Mirrored, chosen: Option<Lands>) -> ShownLands {
     let path = |id: FolderId| {
         let mut names = Vec::new();
         let mut at = Some(id);
@@ -446,13 +440,13 @@ fn landing(state: &State, record: &Installed, chosen: Option<Lands>) -> ShownLan
         names.reverse();
         names.join(" / ")
     };
-    let open = |id: &FolderId| StandsNow::of(record).brings_to(state, Lands { folder: Some(*id) });
+    let open = |id: &FolderId| plugin.brings_to(state, Lands { folder: Some(*id) });
     let all = state.folders.keys().copied().filter(open);
     let mut folders: Vec<_> = (all.map(|id| ShownFolder { id, path: path(id) })).collect();
     folders.sort_by_cached_key(|one| (one.path.to_lowercase(), one.id));
     ShownLands {
         folders,
-        root: StandsNow::of(record).brings_to(state, Lands::default()),
+        root: plugin.brings_to(state, Lands::default()),
         chosen,
     }
 }
@@ -461,7 +455,7 @@ fn mirroring(
     state: &State,
     here: &tisty_core::event::DeviceId,
     now: Timestamp,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     all: &Asked,
 ) -> Result<Vec<Op>, Fault> {
     let asked = all
@@ -469,7 +463,7 @@ fn mirroring(
         .map(|(key, union)| (key.clone(), Some(union.clone())))
         .collect();
     state
-        .mirroring(here, now, &whose(record), asked)
+        .mirroring(here, now, &plugin.whose(), asked)
         .map_err(|why| match why {
             Unset::Kept(why) => crate::plugins::kept::stored::refused(why, now),
             why => super::asked::unset(&why),
@@ -488,17 +482,17 @@ fn roots(ground: &Ground<'_>, by: &Whose, all: &Asked) -> BTreeMap<String, PathB
 pub fn unagreed(
     looked: &Looked,
     ground: &Ground<'_>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     book: &Book,
     (key, print, union): (&str, &str, &Union),
 ) -> BTreeSet<String> {
-    let (state, by) = (&looked.state, whose(record));
+    let (state, by) = (&looked.state, plugin.whose());
     let name = mirror_of(&by, key);
     let grant = book.granted(&name, print);
     let all = vec![(key.to_owned(), union.clone())];
     let roots = roots(ground, &by, &all);
     let lands = book.lands_of(&name).filter(|_| union.only_comes());
-    let lands = lands.filter(|one| StandsNow::of(record).brings_to(state, *one));
+    let lands = lands.filter(|one| plugin.brings_to(state, *one));
     let agreed = |(place, root): (&String, &PathBuf)| {
         let chosen = |one: &Grant| one.lands.is_none() || lands.is_some();
         grant.is_some_and(|one| one.reaches(place, root) && chosen(one))
@@ -506,7 +500,7 @@ pub fn unagreed(
     let lacks: BTreeSet<String> = (roots.iter().filter(|one| !agreed(*one)))
         .map(|(place, _)| place.clone())
         .collect();
-    if lacks.is_empty() || !super::settable(looked, record, union) {
+    if lacks.is_empty() || !super::settable(looked, plugin, union) {
         return BTreeSet::new();
     }
     let prints = BTreeMap::from([(name.clone(), print.to_owned())]);
@@ -514,7 +508,7 @@ pub fn unagreed(
     let then = granted(book.clone(), &prints, &names, (&all, &roots, &vec![lands]));
     let laid = ground.laid(state, &looked.here, &then);
     let mine = BTreeMap::from([(name, union)]);
-    let reads = holds(record, super::DOCS);
+    let reads = plugin.holds(super::DOCS);
     let told = |place: &str| ground.reads_all(&by, place);
     let gives = |union: &Union, place: &str| ground.gives(&by, place, union.ways);
     let asks = refused(&laid, &mine, (reads, &told), &gives).is_ok();
@@ -750,23 +744,23 @@ pub fn of(state: &State, union: &Union) -> ShownOf {
 
 fn places(
     (ground, home): (&Ground<'_>, &Path),
-    record: &Installed,
+    plugin: &dyn Mirrored,
     union: &Union,
     was: Option<&(Union, &Grant)>,
 ) -> Vec<ShownPlace> {
     let mut seen = BTreeSet::new();
     let all = union.to.iter().filter(|one| seen.insert(&one.place));
     all.filter_map(|one| {
-        let (title, root) = ground.called(&whose(record), &one.place)?;
+        let (title, root) = ground.called(&plugin.whose(), &one.place)?;
         let known = |(was, grant): &(Union, &Grant)| {
             was.to.iter().any(|old| old.place == one.place) && grant.reaches(&one.place, &root)
         };
         Some(ShownPlace {
             title,
             at: shown(&root),
-            to: targets((home, record), union, &one.place),
+            to: targets((home, plugin), union, &one.place),
             endings: match union.ways.back {
-                true => ground.endings(&whose(record), &one.place),
+                true => ground.endings(&plugin.whose(), &one.place),
                 false => Vec::new(),
             },
             fresh: was.is_some_and(|was| !known(was)),
@@ -775,26 +769,31 @@ fn places(
     .collect()
 }
 
-fn targets((home, record): (&Path, &Installed), union: &Union, place: &str) -> Vec<ShownTarget> {
+fn targets((home, plugin): (&Path, &dyn Mirrored), union: &Union, place: &str) -> Vec<ShownTarget> {
     let all = union.to.iter().filter(|one| one.place == place);
     all.map(|one| ShownTarget {
         path: one.at.clone(),
         head: one.form.head.clone(),
         part: one.part.as_ref().and_then(part_of),
-        scripts: naming::shown(home, record, &one.calls),
+        scripts: naming::shown(home, plugin, &one.calls),
     })
     .collect()
 }
 
 // A plugin may have had a say in the name of a place, so it never goes without its path.
-fn gone(looked: &Looked, record: &Installed, was: &Union, now: &Union) -> Vec<Option<ShownGone>> {
+fn gone(
+    looked: &Looked,
+    plugin: &dyn Mirrored,
+    was: &Union,
+    now: &Union,
+) -> Vec<Option<ShownGone>> {
     let still: BTreeSet<&str> = now.to.iter().map(|one| one.place.as_str()).collect();
     let left: BTreeSet<&str> = (was.to.iter())
         .map(|one| one.place.as_str())
         .filter(|one| !still.contains(one))
         .collect();
-    let given =
-        crate::plugins::kept::placed::read(&looked.paths.private(), &record.id).unwrap_or_default();
+    let given = crate::plugins::kept::placed::read(&looked.paths.private(), plugin.id())
+        .unwrap_or_default();
     let named = |place: &str| {
         given.get(place).map(|one| ShownGone {
             title: one.title.clone(),
@@ -838,7 +837,7 @@ fn file(
 pub fn unnamed(
     looked: &Looked,
     ground: &Ground<'_>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     laid: &Laid,
     mine: &BTreeMap<String, &Union>,
 ) -> (Vec<Told>, bool) {
@@ -866,13 +865,13 @@ pub fn unnamed(
         .filter_map(|(doc, place)| {
             // A file that is no document yet is told as one more in its place.
             let of = match doc {
-                Some(doc) => Some(thing(&looked.state, record, &doc.to_string())?),
+                Some(doc) => Some(thing(&looked.state, plugin, &doc.to_string())?),
                 None => None,
             };
-            let hushed = of.is_none() && !ground.reads_all(&whose(record), place);
+            let hushed = of.is_none() && !ground.reads_all(&plugin.whose(), place);
             let change = MirrorChange {
                 of,
-                to: to(record, place, None, None)?,
+                to: to(plugin, place, None, None)?,
                 does: MirrorDoes::Wait,
             };
             Some(Told { change, hushed })
@@ -887,12 +886,12 @@ pub fn unnamed(
 pub fn changes(
     looked: &Looked,
     ground: &Ground<'_>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     laid: &Laid,
     seen: &[Foreseen],
     (book, mine): (&Book, &BTreeMap<String, &Union>),
 ) -> (Vec<Told>, bool) {
-    let by = whose(record);
+    let by = plugin.whose();
     let mut all = BTreeMap::new();
     let mut put =
         |spot: (&str, &Path, Option<&Piece>), (place, came): (&str, bool), does, there| {
@@ -904,13 +903,13 @@ pub fn changes(
             };
             let root = ground.root(&by, place);
             // What came may be where the plugin sees nothing, and then only its file is told.
-            let of = thing(&looked.state, record, doc);
+            let of = thing(&looked.state, plugin, doc);
             let of = of.map(Some).or_else(|| came.then_some(None));
             let unkept = there && book.row(Spot::of(at, part, doc)).is_none();
             let hushed = unkept && reads && !ground.reads_all(&by, place);
             if let Some(((does, of), to)) =
                 does.zip(of)
-                    .zip(to(record, place, root.as_deref(), Some(at)))
+                    .zip(to(plugin, place, root.as_deref(), Some(at)))
             {
                 let key = (
                     doc.to_owned(),
@@ -1029,10 +1028,11 @@ fn agreed(
     let _asked = unfinished.after();
     crate::plugins::kept::found::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
-    if *record != asked.record {
+    if !asked.plugin.is(record) {
         return Err(Refusal::of("stopped"));
     }
-    let tried = tries(&looked, record, &asked.all).map_err(|why| {
+    let plugin = &StandsNow::of(record);
+    let tried = tries(&looked, plugin, &asked.all).map_err(|why| {
         Refusal::of(match why.why {
             // What this computer keeps of them cannot be read: nothing changed, and asking again would not mend it.
             Refused::Failed => "unwritable",
@@ -1043,7 +1043,7 @@ fn agreed(
         return Err(Refusal::of("mirrorsChanged"));
     }
     let names: Vec<String> = (asked.all.iter())
-        .map(|(key, _)| mirror_of(&whose(record), key))
+        .map(|(key, _)| mirror_of(&plugin.whose(), key))
         .collect();
     let book = {
         let mut session = held(session);
@@ -1058,17 +1058,14 @@ fn agreed(
         }
         let mut lands = asked.all.iter().zip(&asked.lands);
         let lands = lands.all(|((_, union), one)| {
-            !union.only_comes()
-                || one.is_some_and(|one| StandsNow::of(record).brings_to(&session.state, one))
+            !union.only_comes() || one.is_some_and(|one| plugin.brings_to(&session.state, one))
         });
         if !lands {
             return Err(Refusal::of("mirrorsChanged"));
         }
         let (at, by) = (Timestamp::now(), session.config.device_id.clone());
-        mirroring(&session.state, &by, at, record, &asked.all)
-            .and_then(|ops| {
-                crate::plugins::kept::stored::keep(&mut session, record, DRAWER, at, ops)
-            })
+        mirroring(&session.state, &by, at, plugin, &asked.all)
+            .and_then(|ops| plugin.store().keep(&mut session, DRAWER, at, ops))
             .map_err(|why| {
                 Refusal::of(match why.why {
                     Refused::Full => "mirrorsFull",

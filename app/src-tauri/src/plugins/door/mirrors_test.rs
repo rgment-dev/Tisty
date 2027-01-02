@@ -103,13 +103,20 @@ fn a_plugin_is_read_as_it_stands_only_where_there_may_be_no_call() {
     let mut all = Vec::new();
     saying("StandsNow::of", root, &mut all);
     assert!(!all.is_empty());
+    let of_calls = [
+        "mirror.rs",
+        "dropping.rs",
+        "list.rs",
+        "naming.rs",
+        "running.rs",
+    ];
     for at in all {
         let at = at.strip_prefix(root).unwrap();
-        let may = [
-            "plugin_mirroring",
-            "plugin_next/mirror",
-            "plugin_next/mirror.rs",
-        ];
-        assert!(may.iter().any(|one| at.starts_with(one)), "{at:?}");
+        let round = at.starts_with("plugin_mirroring");
+        let may = round || at.starts_with("plugin_next/mirror");
+        assert!(
+            may && !of_calls.iter().any(|one| at.ends_with(one)),
+            "{at:?}"
+        );
     }
 }

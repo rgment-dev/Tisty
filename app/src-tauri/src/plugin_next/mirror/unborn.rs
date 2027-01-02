@@ -52,9 +52,9 @@ impl Table<'_> {
     pub(super) fn takes_new(&self, one: &Thing<'_>, brings: Option<&str>) -> Result<(), Why> {
         let words = brings.ok_or(Why::Unfit)?;
         let lands = self.lands(one).ok_or(Why::Unagreed)?;
-        let record = unsigned(one.from).and_then(|(by, _, _)| self.ground.record(&by));
+        let judged = unsigned(one.from).and_then(|(by, _, _)| self.ground.judged(&by));
         let (paths, state) = (&self.looked.paths, &self.looked.state);
-        takes_new(paths, state, record.ok_or(Why::Off)?, lands, words)
+        takes_new(paths, state, judged.ok_or(Why::Off)?, lands, words)
     }
 
     pub(super) fn becomes(&self, one: &Thing<'_>, will: &[u8]) -> Option<Becomes> {

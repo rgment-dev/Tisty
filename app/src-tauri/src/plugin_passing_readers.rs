@@ -9,6 +9,7 @@ use tauri::Manager;
 use tisty_core::{Config, Paths};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::network::{LOCAL, SITE};
+use tisty_plugin::calls::secrets::PASS;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::programs_here::PROGRAMS;
 use tisty_plugin::record::Installed;
@@ -86,35 +87,78 @@ pub struct Reader {
     pub sites: BTreeSet<String>,
 }
 
+/// What of a plugin says who reads what it is given, as it stood when it was asked.
+#[derive(Debug, Clone)]
+pub struct Outlets {
+    pub id: String,
+    name: String,
+    /// Whether it may be given a password as it is.
+    pub passes: bool,
+    ways: Vec<(&'static str, Way)>,
+    talks: bool,
+    /// The addresses its permissions name.
+    hosts: Vec<String>,
+    /// Whether the person gives it addresses one by one.
+    asks_sites: bool,
+    opens: bool,
+    keeps: bool,
+    reads: bool,
+    travels: bool,
+}
+
+impl Outlets {
+    /// `holds` is asked of each permission, so whoever keeps account of them may.
+    pub fn of(record: &Installed, holds: &dyn Fn(&str) -> bool) -> Self {
+        let hosts = record.granted.iter().filter_map(|one| match &one.reach {
+            Reach::Hosts(hosts) if one.id != PROGRAMS && holds(&one.id) => Some(hosts),
+            _ => None,
+        });
+        let any = |of: &[&str]| of.iter().any(|one| holds(one));
+        Self {
+            id: record.id.clone(),
+            name: record.name.clone(),
+            passes: holds(PASS),
+            ways: (WAYS.iter().copied())
+                .filter(|(permission, _)| holds(permission))
+                .collect(),
+            talks: crate::plugins::kept::talked::converses(record),
+            hosts: hosts.flatten().cloned().collect(),
+            asks_sites: any(&[SITE, LOCAL]),
+            opens: holds(OPENS),
+            keeps: any(KEEPS),
+            reads: any(READS),
+            travels: holds(TRAVELS),
+        }
+    }
+
+    pub fn now(record: &Installed) -> Self {
+        Self::of(record, &|permission| holds(record, permission))
+    }
+}
+
 impl Reader {
-    fn of(private: &Path, record: &Installed, toward: Toward) -> Self {
+    fn of(private: &Path, plugin: &Outlets, toward: Toward) -> Self {
         // What a mirror brought in goes out by another only once the person is asked of that too.
         let mirrored = toward.into_tisty() || toward == Toward::Shaped;
         let asked = |permission: &str| mirrored && permission.starts_with("mirror.");
-        let mut ways: BTreeSet<Way> = WAYS
-            .iter()
+        let mut ways: BTreeSet<Way> = (plugin.ways.iter())
             .filter(|(permission, _)| !asked(permission))
-            .filter(|(permission, _)| holds(record, permission))
             .map(|(_, way)| *way)
             .collect();
-        if crate::plugins::kept::talked::talks(private, record) {
+        if plugin.talks || crate::plugins::kept::talked::ever(private, &plugin.id) {
             ways.insert(Way::Talks);
         }
-        let named = record.granted.iter().filter_map(|one| match &one.reach {
-            Reach::Hosts(hosts) if one.id != PROGRAMS && holds(record, &one.id) => Some(hosts),
-            _ => None,
-        });
         // One of these may name several addresses, each parted from the next by a blank.
-        let named = named.flatten().flat_map(|one| one.split_whitespace());
+        let named = plugin.hosts.iter().flat_map(|one| one.split_whitespace());
         let mut sites: BTreeSet<String> = named.map(host_of).collect();
-        if holds(record, SITE) || holds(record, LOCAL) {
+        if plugin.asks_sites {
             sites.extend(crate::plugins::kept::given_sites::sites(
-                private, &record.id,
+                private, &plugin.id,
             ));
         }
         // What it writes in the address of a link to one of these goes out with nobody asked.
-        let opens = match holds(record, OPENS) {
-            true => crate::plugins::kept::sites::always(private, &record.id),
+        let opens = match plugin.opens {
+            true => crate::plugins::kept::sites::always(private, &plugin.id),
             false => BTreeSet::new(),
         };
         if !opens.is_empty() {
@@ -122,7 +166,7 @@ impl Reader {
             sites.extend(opens);
         }
         Self {
-            name: record.name.clone(),
+            name: plugin.name.clone(),
             ways,
             sites,
         }
@@ -167,12 +211,12 @@ impl Readers {
             // In a folder of the person's anything of theirs reads it, and no plugin more than it already did.
             Toward::Out => Some(Self::default()),
             Toward::In | Toward::Marked | Toward::Showing | Toward::Shaped => {
-                Self::in_a_round(&paths, record, (toward, agents))
+                Self::in_a_round(&paths, &Outlets::now(record), (toward, agents))
             }
             Toward::Read => {
                 let all = app.state::<Approved>().records();
                 let by = (toward, agents, syncs);
-                Some(Self::of(&paths.private(), record, &all, by))
+                Some(Self::of(&paths.private(), &Outlets::now(record), &all, by))
             }
         }
     }
@@ -181,33 +225,33 @@ impl Readers {
     /// asks the person reads it from the disk too: told apart, a yes would be forgotten at once.
     pub fn in_a_round(
         paths: &Paths,
-        record: &Installed,
+        plugin: &Outlets,
         (toward, agents): (Toward, bool),
     ) -> Option<Self> {
         let config = Config::load(&paths.config_file()).ok()??;
         let community = crate::plugins::kept::community::let_in(&config);
         let all = crate::plugins::running::open::all_wanted(&paths.plugins(), community);
         let by = (toward, agents, config.sync.is_some());
-        Some(Self::of(&paths.private(), record, &all, by))
+        Some(Self::of(&paths.private(), plugin, &all, by))
     }
 
     fn of(
         private: &Path,
-        record: &Installed,
+        plugin: &Outlets,
         all: &[Installed],
         (toward, agents, syncs): (Toward, bool, bool),
     ) -> Self {
-        let any = |record: &Installed, of: &[&str]| of.iter().any(|one| holds(record, one));
-        let keeps = toward.into_tisty() || any(record, KEEPS);
-        let others = all
-            .iter()
-            .filter(|one| keeps && one.id != record.id && any(one, READS))
-            .map(|one| (one.id.clone(), Reader::of(private, one, toward)));
+        let keeps = toward.into_tisty() || plugin.keeps;
+        let others = (all.iter())
+            .filter(|one| keeps && one.id != plugin.id)
+            .map(Outlets::now)
+            .filter(|one| one.reads)
+            .map(|one| (one.id.clone(), Reader::of(private, &one, toward)));
         Self {
-            own: Reader::of(private, record, toward),
+            own: Reader::of(private, plugin, toward),
             others: others.collect(),
             agents: keeps && agents,
-            travels: syncs && (keeps || holds(record, TRAVELS)),
+            travels: syncs && (keeps || plugin.travels),
         }
     }
 

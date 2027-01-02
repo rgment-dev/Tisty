@@ -13,8 +13,6 @@ use tisty_plugin::calls::files::PlaceKind;
 use tisty_plugin::media;
 
 use super::here::Ground;
-use crate::plugins::door::mirrors::StandsNow;
-use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::os_folders::Doors;
 use crate::plugins::kept::placed::standing::{Here as Computer, same, shown};
 
@@ -72,13 +70,13 @@ impl Outside for Found<'_> {
     }
 
     fn takes(&self, whose: &Whose, lands: Lands) -> bool {
-        let record = self.ground.record(whose);
-        record.is_some_and(|record| StandsNow::of(record).brings_to(self.state, lands))
+        let judged = self.ground.judged(whose);
+        judged.is_some_and(|judged| judged.brings_to(self.state, lands))
     }
 
     fn keeps(&self, whose: &Whose, kept: &Kept) -> bool {
-        let record = self.ground.record(whose);
-        record.is_some_and(|record| StandsNow::of(record).goes_on_with(self.state, kept))
+        let judged = self.ground.judged(whose);
+        judged.is_some_and(|judged| judged.goes_on_with(self.state, kept))
     }
 
     fn bears(&self) -> bool {

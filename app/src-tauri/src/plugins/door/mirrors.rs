@@ -1,14 +1,22 @@
 use tisty_core::State;
 use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::mirror::Lands;
+use tisty_core::event::Whose;
 use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::bridge::{LOCKED, unlocks};
+use tisty_plugin::calls::Refused;
+use tisty_plugin::calls::store::SYNCED;
+use tisty_plugin::own::PERMISSION;
 use tisty_plugin::record::Installed;
 
+use super::lacks;
 use super::pass::{Pass, Question};
 use super::reach::{Place, held_back, put_away};
 use crate::folder_open;
-use crate::plugins::kept::mirrors::{BACK, DOCS, Mirrored};
+use crate::plugin_passing::Outlets;
+use crate::plugins::kept::mirrors::{AsItAsked, BACK, DOCS, Mirrored};
+use crate::plugins::kept::stored::Store;
+use crate::plugins::kept::synced::whose;
 
 /// A plugin as it stands now, for who judges it with no call of its own. It is a reading of the moment: whoever kept one
 /// past its turn would miss what the person takes back.
@@ -47,6 +55,18 @@ impl Judged for Pass {
     }
 }
 
+/// As it is given to a test, which has no call nor anybody who takes it back.
+#[cfg(test)]
+impl Judged for Installed {
+    fn record(&self) -> &Installed {
+        self
+    }
+
+    fn says(&self, question: Question) -> bool {
+        question.is_yes(self)
+    }
+}
+
 fn within(
     who: &impl Judged,
     state: &State,
@@ -67,8 +87,41 @@ fn by_both(who: &impl Judged, permission: &str, judged: impl Fn(&str) -> bool) -
 }
 
 impl<T: Judged> Mirrored for T {
+    fn id(&self) -> &str {
+        &self.record().id
+    }
+
+    fn whose(&self) -> Whose {
+        whose(self.record())
+    }
+
+    fn speaks_next(&self) -> bool {
+        self.record().speaks_next()
+    }
+
     fn holds(&self, permission: &str) -> bool {
         self.says(Question::Holds(permission.to_owned()))
+    }
+
+    fn lacks(&self, permission: &'static str) -> Refused {
+        lacks::of(self.record(), permission)
+    }
+
+    fn store(&self) -> Store<'_> {
+        for part in [PERMISSION, SYNCED] {
+            self.says(Question::Holds(part.to_owned()));
+        }
+        Store::of(self.record())
+    }
+
+    fn outlets(&self) -> Outlets {
+        Outlets::of(self.record(), &|permission| {
+            Mirrored::holds(self, permission)
+        })
+    }
+
+    fn as_it_asked(&self) -> AsItAsked {
+        AsItAsked::of(self.record())
     }
 
     fn reaches(&self, state: &State, kept: &Kept, permission: &str) -> bool {
@@ -85,12 +138,21 @@ impl<T: Judged> Mirrored for T {
 
     fn still_sees(&self, state: &State, folder: FolderId, permission: &str) -> bool {
         let within = |one: &str| {
-            let place = Place::of_folder(state, self.record(), folder, one);
+            let place = Place::of_folder(state, self.record(), (folder, false), one);
             let in_it = |kept: &&Kept| kept.folder == Some(folder);
             self.says(Question::Doc(one.to_owned(), place))
                 || (state.papers().filter(in_it)).any(|kept| self.still_reaches(state, kept, one))
         };
         state.folders.contains_key(&folder) && by_both(self, permission, within)
+    }
+
+    fn knows_folder(&self, state: &State, folder: FolderId, permission: &str) -> bool {
+        let at = (folder, state.folder_away(folder));
+        let place = Place::of_folder(state, self.record(), at, permission);
+        let reaches = |kept: &Kept| within(self, state, kept, permission, || put_away(state, kept));
+        state.folders.contains_key(&folder)
+            && (self.says(Question::Doc(permission.to_owned(), place))
+                || (state.papers()).any(|kept| kept.folder == Some(folder) && reaches(kept)))
     }
 
     fn knows_of(&self, state: &State, kept: &Kept) -> bool {

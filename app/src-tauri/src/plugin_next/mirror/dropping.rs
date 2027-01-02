@@ -5,15 +5,14 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use tisty_core::api::syncing::mirror::{Book, DRAWER, named as mirror_of};
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::record::Installed;
 
 use super::list::Looked;
-use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::{Session, held};
 
-pub fn drop(session: &Mutex<Session>, record: &Installed, key: &str) -> Result<(), Fault> {
+pub fn drop(session: &Mutex<Session>, plugin: &dyn Mirrored, key: &str) -> Result<(), Fault> {
     let looked = Looked::of(session);
-    let by = whose(record);
+    let by = plugin.whose();
     let (was, out) = {
         let mut now = held(session);
         let mut mine = now.state.mirrors().filter(|one| *one.whose == by);
@@ -28,7 +27,7 @@ pub fn drop(session: &Mutex<Session>, record: &Installed, key: &str) -> Result<(
         let mut ops = ops.map_err(|why| super::asked::unset(&why))?;
         let out = (now.state).releasing_none(&device, at, &by, &mirror_of(&by, key));
         ops.extend(out.map_err(|_| Refused::Failed)?);
-        crate::plugins::kept::stored::keep(&mut now, record, DRAWER, at, ops)?;
+        plugin.store().keep(&mut now, DRAWER, at, ops)?;
         (was, now.state.released())
     };
     // Its own pauses go with it, and what the person loosened. What they paused or tightened stays, or to set it again by

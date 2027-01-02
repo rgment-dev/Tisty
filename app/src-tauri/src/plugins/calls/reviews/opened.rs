@@ -18,7 +18,7 @@ impl Desk<'_> {
             .parse()
             .map_err(|()| Refused::Missing)?;
         if let Name::Other(_) = name {
-            return may_open(self.session, self.pass.whole(), asked)
+            return may_open(self.session, self.pass, asked)
                 .map(|review| Opening::Clash { review });
         }
         let now = held(self.session);

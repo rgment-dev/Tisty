@@ -8,6 +8,8 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::super::returned::returns;
+use tisty_plugin::record::Installed;
+
 use super::*;
 use crate::housed::Housed;
 use crate::plugins::door::pass::testing::passing;

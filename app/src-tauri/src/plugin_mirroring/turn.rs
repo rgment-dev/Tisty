@@ -588,7 +588,10 @@ impl Desk for Table<'_> {
             (now.state.clone(), now.paths.private())
         };
         if let Some(key) = Of::key_in(doc, &whose(&record)) {
-            return match store::owned(&state, &private, &record, key)? {
+            return match StandsNow::of(&record)
+                .store()
+                .owned(&state, &private, key)?
+            {
                 Some(_) => {
                     self.last = None;
                     Ok(())

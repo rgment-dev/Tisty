@@ -22,7 +22,6 @@ use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingR
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::placed::Places;
-use tisty_plugin::record::Installed;
 
 use super::compared::{Side, Told, differences};
 use super::filed::{Coming, Filed};
@@ -43,7 +42,6 @@ use crate::plugins::kept::found::{caught_up, doc_named};
 use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{on_this_computer, same};
-use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::undo::as_seen;
 use crate::plugins::kept::why::{failed, told};
 use crate::viewing::Stirred;
@@ -212,7 +210,7 @@ impl Past<'_> {
         };
         let keeps = |place: &str, at: &Path| {
             let looked = Mirrors::of(self.session);
-            let docs = mirrored(&looked, self.pass.whole(), place, at).unwrap_or_default();
+            let docs = mirrored(&looked, self.pass, place, at).unwrap_or_default();
             let docs = docs.into_iter();
             docs.filter_map(|doc| Some(looked.state.docs.get(&doc)?.file.clone()))
                 .collect()
@@ -520,17 +518,16 @@ fn done(made: Thing, print: Option<String>) -> Settled {
 }
 
 /// The documents the mirrors of that plugin keep in that file now. One its mirror left there is no longer kept.
-fn mirrored(looked: &Mirrors, record: &Installed, place: &str, at: &Path) -> Option<Vec<DocId>> {
-    let (book, by) = (looked.book().ok()?, whose(record));
+fn mirrored(looked: &Mirrors, pass: &Pass, place: &str, at: &Path) -> Option<Vec<DocId>> {
+    let (book, by) = (looked.book().ok()?, pass.whose());
     let its = |from: &str| unsigned(from).is_some_and(|(one, _, of)| one == by && of == place);
     let there = |row: &&Row| same(&row.at, at) && its(&row.from);
     let rows: Vec<&Row> = book.rows().filter(there).collect();
     if rows.is_empty() {
         return None;
     }
-    let records = [record.clone()];
     on_this_computer(|on| {
-        let ground = Ground::of(on, &looked.paths, &records, mirror_places(&looked.state));
+        let ground = Ground::asked_by(on, &looked.paths, (pass, &[]), mirror_places(&looked.state));
         let laid = ground.laid(&looked.state, &looked.here, &book);
         let goes = |row: &&Row| {
             let mut due = laid.due.iter().map(|one| one.thing());

@@ -26,6 +26,7 @@ use crate::plugin_mirroring::{takes_in, ties};
 use crate::plugin_next::live;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, looked as compared};
 use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::plugins::running::setup::main_or_its_own;
 use crate::{Answer, Refusal, Session};
@@ -261,10 +262,10 @@ impl<'a> Table<'a> {
     /// The scripts that what would go out calls.
     pub(super) fn scripts(&self, nth: usize) -> Vec<ShownScript> {
         let due = &self.due[nth];
-        let record = unsigned(due.from()).and_then(|(by, _, _)| self.ground.record(&by));
+        let judged = unsigned(due.from()).and_then(|(by, _, _)| self.ground.judged(&by));
         let home = self.looked.paths.plugins();
         let all = due.lines().iter().map(|(one, _)| one);
-        record.map_or_else(Vec::new, |record| naming::shown(&home, record, all))
+        judged.map_or_else(Vec::new, |judged| naming::shown(&home, judged, all))
     }
 
     /// The folder as the person calls it, and the file in it.
@@ -454,12 +455,12 @@ pub(super) fn laid_out<T>(
 /// Whether the plugin may have it opened: only what it was told of, in its list of mirrors or in that of what waits.
 pub fn may_open(
     session: &Mutex<Session>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     asked: &ReviewsOpen,
 ) -> Result<String, Fault> {
     let review = asked.review.as_str();
     let looked = Looked::of(session);
-    let (cards, torn) = list::known(&looked, record)?;
+    let (cards, torn) = list::known(&looked, plugin)?;
     let torn = torn.into_iter().find(|one| one.review == review);
     let waits = |one: &MirrorCard| one.review.as_deref() == Some(review);
     if torn.is_none() && !cards.iter().any(waits) {

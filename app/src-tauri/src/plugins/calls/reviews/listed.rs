@@ -40,7 +40,7 @@ impl Desk<'_> {
         let clashes = (kinds.as_ref()).is_none_or(|all| all.contains(&ReviewKind::Clash));
         // The files are looked at with nothing held.
         let torn = match clashes {
-            true if mirrors(self.pass) => torn(self.session, self.pass.whole()),
+            true if mirrors(self.pass) => torn(self.session, self.pass),
             _ => Ok(Vec::new()),
         };
         let only_those = (kinds.as_ref()).is_some_and(|all| *all == [ReviewKind::Clash]);

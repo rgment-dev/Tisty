@@ -86,7 +86,7 @@ impl Here<'_> {
 /// Which of those a union takes by what it says alone, with no look at a yes nor at its folders.
 pub fn takes(
     looked: &Looked,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     union: &Union,
     those: &BTreeSet<DocId>,
 ) -> BTreeSet<DocId> {
@@ -102,7 +102,7 @@ pub fn takes(
         root: &looked.paths.docs(),
         cache: None,
         computer: &looked.here,
-        plugin: &record.id,
+        plugin: plugin.id(),
         reaches: &|kept| those.contains(&kept.id) || union.of.parent == Some(kept.id),
     };
     let taken = within(union.of.over(&sight)).map(|kept| kept.id);

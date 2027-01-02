@@ -21,7 +21,7 @@ use tisty_talks::open::{Open, Opening, Patience};
 use tisty_talks::pieces::By;
 use tisty_talks::talk::{self, Beside, Errand, State, Why};
 
-use super::Asked;
+use super::Called;
 use crate::Session;
 use crate::platform::{Current, Lead};
 use crate::plugin_passing::{self, Holding, Reading, Source, SourceKind, Toward, Word};
@@ -44,13 +44,13 @@ use held::{Field, Judge, May, Places, Rights, Talking};
 /// Long enough for one to begin and say who it is, with the person waiting for the list.
 const LOOKED_WITHIN: Duration = Duration::from_secs(20);
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let rights = Rights::of(asked.record);
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
+    let rights = Rights::of(asked.pass.whole());
     if !rights.open {
         return Err(Refused::Off.into());
     }
     let talks = asked.app.state::<Talks>();
-    let own = asked.record.id.as_str();
+    let own = asked.pass.whole().id.as_str();
     let Places { private, rooms } = places(&crate::held(&asked.app.state::<Mutex<Session>>()));
     let args = asked.args;
     match asked.door.name {
@@ -132,7 +132,7 @@ fn card(one: &Talking) -> TalkCard {
 }
 
 /// What the person says of the passwords in those pieces of a conversation.
-fn passing(asked: &Asked<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<Word>, Refused> {
+fn passing(asked: &Called<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<Word>, Refused> {
     let holding: Vec<Holding> = all
         .iter()
         .map(|held| Holding {
@@ -152,9 +152,9 @@ fn passing(asked: &Asked<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<W
     };
     let reading = Reading {
         app: asked.app,
-        who: who(asked.record),
-        print: &asked.record.print,
-        passes: holds(asked.record, PASS),
+        who: who(asked.pass.whole()),
+        print: &asked.pass.whole().print,
+        passes: holds(asked.pass.whole(), PASS),
         page: asked.page,
         stopped: asked.stopped,
         asking: asked.asking,
@@ -286,7 +286,7 @@ const fn not_sent(why: talk::Refused) -> Refused {
 }
 
 /// What a thing says, read as the plugin itself would read it: naming one gives no right over it.
-fn brought(asked: &Asked<'_>, thing: &Thing) -> Result<Beside, Fault> {
+fn brought(asked: &Called<'_>, thing: &Thing) -> Result<Beside, Fault> {
     let (method, args) = match thing {
         Thing::Text { text } => return Ok(Beside::Text(text.as_str().to_owned())),
         Thing::Doc {
@@ -298,8 +298,13 @@ fn brought(asked: &Asked<'_>, thing: &Thing) -> Result<Beside, Fault> {
         _ => return Err(Refused::Absent.into()),
     };
     let session = asked.app.state::<Mutex<Session>>();
-    let read =
-        crate::plugin_bridge::call_until(&session, asked.record, method, &args, asked.stopped)?;
+    let read = crate::plugin_bridge::call_until(
+        &session,
+        asked.pass.whole(),
+        method,
+        &args,
+        asked.stopped,
+    )?;
     Ok(Beside::Text(read.to_string()))
 }
 

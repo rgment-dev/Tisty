@@ -6,20 +6,16 @@ use std::sync::Mutex;
 use tisty_core::api::syncing::mirror::{
     Act, Book, Foreseen, Laid, Of, Stood, Union, Why, foresee, named as mirror_of,
 };
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{MirrorDoes, MirrorRan, MirrorRun};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::record::Installed;
 
 use super::here::{Ground, named};
 use super::list::Looked;
 use super::setting;
 use crate::Session;
-use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer};
-use crate::plugins::kept::synced::whose;
 
 /// All there was to do, right before it was done.
 struct Before {
@@ -31,41 +27,43 @@ struct Before {
 
 pub fn run(
     session: &Mutex<Session>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     asked: &MirrorRun,
     goes: &dyn Fn() -> Result<Vec<Stood>, Refused>,
 ) -> Result<MirrorRan, Fault> {
     let looked = Looked::of(session);
     // Its mirrors may have been set on another computer, where it talked with an agent.
-    crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
-    let only = names(&looked, record, asked)?;
-    let before = on_this_computer(|on| Before::of(on, looked, record)).ok_or(Refused::Failed)??;
+    plugin
+        .store()
+        .heard(&looked.paths.private(), &looked.state)?;
+    let only = names(&looked, plugin, asked)?;
+    let before = on_this_computer(|on| Before::of(on, looked, plugin)).ok_or(Refused::Failed)??;
     let stood = goes()?;
-    on_this_computer(|on| before.told(on, record, (asked, only), &stood))
+    on_this_computer(|on| before.told(on, plugin, (asked, only), &stood))
         .ok_or(Refused::Failed.into())
 }
 
 /// The thing it names alone, once all it names is there.
-fn names(looked: &Looked, record: &Installed, asked: &MirrorRun) -> Result<Option<Of>, Fault> {
+fn names(looked: &Looked, plugin: &dyn Mirrored, asked: &MirrorRun) -> Result<Option<Of>, Fault> {
     let state = &looked.state;
     if let Some(key) = &asked.mirror.0 {
-        let by = whose(record);
+        let by = plugin.whose();
         let mut all = state.mirrors();
         if !all.any(|one| *one.whose == by && one.key == key.as_str()) {
             return Err(Refused::Missing.into());
         }
     }
-    let seen = |kept: &_| StandsNow::of(record).knows_of(state, kept);
+    let seen = |kept: &_| plugin.knows_of(state, kept);
     let of = asked.of.0.as_ref();
-    of.map(|of| super::one_of(looked, record, of, &seen))
+    of.map(|of| super::one_of(looked, plugin, of, &seen))
         .transpose()
 }
 
 impl Before {
-    fn of(on: &Computer<'_>, looked: Looked, record: &Installed) -> Result<Self, Refused> {
-        let records = looked.records(record);
+    fn of(on: &Computer<'_>, looked: Looked, plugin: &dyn Mirrored) -> Result<Self, Refused> {
+        let others = looked.others(plugin.id());
         let book = looked.book()?;
-        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
+        let ground = Ground::asked_by(on, &looked.paths, (plugin, &others), named(&looked.state));
         let laid = ground.laid(&looked.state, &looked.here, &book);
         let things: Vec<_> = laid.due.iter().map(|one| one.thing()).collect();
         let seen = foresee(&looked.home(), &book, &things);
@@ -81,12 +79,12 @@ impl Before {
     fn told(
         mut self,
         on: &Computer<'_>,
-        record: &Installed,
+        plugin: &dyn Mirrored,
         (asked, only): (&MirrorRun, Option<Of>),
         stood: &[Stood],
     ) -> MirrorRan {
-        let reads = holds(record, super::DOCS);
-        let by = whose(record);
+        let reads = plugin.holds(super::DOCS);
+        let by = plugin.whose();
         let asked = |key: &str| (asked.mirror.0.as_ref()).is_none_or(|one| one.as_str() == key);
         let all = self.looked.state.mirrors();
         let all: Vec<(String, Option<Union>)> = all
@@ -123,14 +121,14 @@ impl Before {
             .filter_map(|(name, one)| Some((name.clone(), one.as_ref()?)))
             .filter(|(_, one)| !hides(one))
             .collect();
-        let records = looked.records(record);
-        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
+        let others = looked.others(plugin.id());
+        let ground = Ground::asked_by(on, &looked.paths, (plugin, &others), named(&looked.state));
         let (changes, more) = match reads {
             true => {
                 let kept = (&self.book, &mine);
-                setting::changes(looked, &ground, record, &self.laid, &self.seen, kept)
+                setting::changes(looked, &ground, plugin, &self.laid, &self.seen, kept)
             }
-            false => setting::unnamed(looked, &ground, record, &self.laid, &mine),
+            false => setting::unnamed(looked, &ground, plugin, &self.laid, &mine),
         };
         let changes: Vec<_> = changes.into_iter().map(|one| one.change).collect();
         let waits = hidden || held || changes.iter().any(|one| one.does == MirrorDoes::Wait);

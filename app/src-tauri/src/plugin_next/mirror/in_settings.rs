@@ -30,6 +30,7 @@ use super::setting::{ShownOf, of, way};
 use super::unborn;
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::placed::standing::{on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
@@ -525,7 +526,7 @@ pub(crate) fn says_so(
         asked["place"] = place.into();
     }
     let asked: MirrorPause = serde_json::from_value(asked).map_err(|_| Refusal::of("gone"))?;
-    let done = pausing::pause(session, record, &asked, Who::Person);
+    let done = pausing::pause(session, &StandsNow::of(record), &asked, Who::Person);
     done.map(|told| told == Outcome::Done)
         .map_err(|why| unkept(&why))
 }

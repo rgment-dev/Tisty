@@ -25,6 +25,7 @@ use crate::plugin_next::mirror::found;
 use crate::plugin_next::mirror::shape;
 use crate::plugin_next::noticed::awake;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::session::Reads;
 use crate::surviving::survived;
@@ -154,7 +155,7 @@ fn lock<T>(one: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// Whether what that plugin asks of its mirrors has to wait until they take over from the old round.
-pub fn goes_over_first(app: &tauri::AppHandle, record: &Installed) -> bool {
+pub fn goes_over_first(app: &tauri::AppHandle, plugin: &dyn Mirrored) -> bool {
     let one = app.try_state::<Mirroring>();
     let Some((one, machine)) = one.zip(tisty_core::machine::here()) else {
         return false;
@@ -164,7 +165,7 @@ pub fn goes_over_first(app: &tauri::AppHandle, record: &Installed) -> bool {
         return false;
     }
     let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
-    crossing::busy(&one.tries, (paths.data(), &machine), record)
+    crossing::busy(&one.tries, (paths.data(), &machine), plugin)
 }
 
 /// Said by whoever changes something. It costs nothing where no mirror is kept.

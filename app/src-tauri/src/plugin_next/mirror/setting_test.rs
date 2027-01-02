@@ -6,6 +6,7 @@ use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 use super::super::here::tests::{EVERY, RUNS, Room, approves, holding, holding_as, holding_in};
 use super::super::naming::Yes;
 use super::*;
+use crate::plugins::kept::synced::whose;
 
 /// Shows a computer to who looks at it.
 pub(crate) type Shows<'a> = &'a dyn Fn(&mut dyn FnMut(&Computer<'_>));
@@ -55,7 +56,7 @@ impl Desk {
         })
     }
 
-    fn tries(&self, looked: &Looked, record: &Installed, all: &Asked) -> Result<Tried, Fault> {
+    fn tries(&self, looked: &Looked, record: &dyn Mirrored, all: &Asked) -> Result<Tried, Fault> {
         self.room.on(|on| tried(looked, on, record, all))
     }
 

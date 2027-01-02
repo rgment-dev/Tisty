@@ -13,15 +13,14 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_core::event::Whose;
 use tisty_core::{Paths, State};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::Refused;
-use tisty_plugin::calls::secrets::PASS;
-use tisty_plugin::record::Installed;
 
 use super::clashes::{self, Asks, ClashTold, Table, may_answer, on_table};
 use super::list::Looked;
 use crate::plugin_mirroring::{Wake, noted, wake};
-use crate::plugin_passing::{self, Holding, Readers, Source, SourceKind, Toward, Word, kept};
+use crate::plugin_passing::{
+    self, Holding, Outlets, Readers, Source, SourceKind, Toward, Word, kept,
+};
 use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session};
 
@@ -43,7 +42,7 @@ struct One {
 #[derive(Debug)]
 pub struct KeysHere {
     paths: Paths,
-    plugins: BTreeMap<Whose, Installed>,
+    plugins: BTreeMap<Whose, Outlets>,
     /// What the person calls each place.
     titles: BTreeMap<(Whose, String), String>,
     /// Whether the agents of the person read their documents, as they do until it is known.
@@ -56,7 +55,7 @@ pub struct KeysHere {
 impl KeysHere {
     pub fn new(
         paths: Paths,
-        plugins: BTreeMap<Whose, Installed>,
+        plugins: BTreeMap<Whose, Outlets>,
         titles: BTreeMap<(Whose, String), String>,
     ) -> Self {
         Self {
@@ -74,10 +73,10 @@ impl KeysHere {
         self.readers.take();
     }
 
-    fn readers(&self, by: &Whose, record: &Installed, toward: Toward) -> Option<Readers> {
+    fn readers(&self, by: &Whose, plugin: &Outlets, toward: Toward) -> Option<Readers> {
         let mut all = self.readers.borrow_mut();
         let one = all.entry((by.clone(), toward));
-        one.or_insert_with(|| Readers::in_a_round(&self.paths, record, (toward, self.agents.get())))
+        one.or_insert_with(|| Readers::in_a_round(&self.paths, plugin, (toward, self.agents.get())))
             .clone()
     }
 
@@ -132,11 +131,11 @@ impl KeysHere {
             return Ok(said);
         }
         let (by, ..) = unsigned(what.from).ok_or(Why::Unread)?;
-        let record = self.plugins.get(&by).ok_or(Why::Off)?;
-        let now = (self.readers(&by, record, from.toward)).ok_or(Why::Failed)?;
+        let plugin = self.plugins.get(&by).ok_or(Why::Off)?;
+        let now = (self.readers(&by, plugin, from.toward)).ok_or(Why::Failed)?;
         let its = (from, Some(&one.what));
-        let said = plugin_passing::said_in_a_round(&private, record, its, &now);
-        match said.is_none() && !holds(record, PASS) {
+        let said = plugin_passing::said_in_a_round(&private, plugin, its, &now);
+        match said.is_none() && !plugin.passes {
             true => Err(Why::Secret),
             false => Ok(said),
         }
@@ -178,7 +177,7 @@ impl Keys for KeysHere {
 
     fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why> {
         let (by, _, place) = unsigned(what.from).ok_or(Why::Unread)?;
-        let record = self.plugins.get(&by).ok_or(Why::Off)?;
+        let plugin = self.plugins.get(&by).ok_or(Why::Off)?;
         let (key, about) = (
             self.key()?,
             clashes::named_by(what.from, what.doc, what.at, None),
@@ -202,7 +201,7 @@ impl Keys for KeysHere {
         if what.whole != Some(Why::Marked) && !what.turned && keys.is_subset(&had) {
             return Ok(Seal::open());
         }
-        let now = (self.readers(&by, record, Toward::In)).ok_or(Why::Failed)?;
+        let now = (self.readers(&by, plugin, Toward::In)).ok_or(Why::Failed)?;
         let private = self.paths.private();
         let toward = match what.whole {
             None => Toward::In,
@@ -217,7 +216,7 @@ impl Keys for KeysHere {
             keys,
         };
         let said = |from: &Source, one: &Holding| {
-            plugin_passing::said_in_a_round(&private, record, (from, Some(one)), &now)
+            plugin_passing::said_in_a_round(&private, plugin, (from, Some(one)), &now)
         };
         // What they said of those that can be covered holds while they say nothing of these.
         let of_others = what.whole.and_then(|_| {
@@ -236,7 +235,7 @@ impl Keys for KeysHere {
             one.keys.extend(lost.iter().cloned());
             one.keys.insert(key.print(&one.about, b"marked"));
         }
-        let of_it = kept::said_of_it(&private, &record.id, &from, &one);
+        let of_it = kept::said_of_it(&private, &plugin.id, &from, &one);
         let left = matches!(of_it, Some((Word::LeftOut, _)));
         let enough = |word: &Word| match word {
             Word::Covered => !takes || of_it == Some((Word::Covered, true)),
@@ -254,7 +253,7 @@ impl Keys for KeysHere {
                     from,
                     what: one,
                 });
-                let waits = holds(record, PASS) || takes || left;
+                let waits = plugin.passes || takes || left;
                 match (what.whole, waits) {
                     (Some(why), _) => Err(why),
                     (None, true) => Err(Why::Keys),
