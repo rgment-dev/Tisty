@@ -360,6 +360,7 @@ impl World {
             runs: &|_| false,
             outside: &Closed,
             keys: Default::default(),
+            earlier: Default::default(),
         };
         due(&here, book)
     }

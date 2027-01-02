@@ -12,7 +12,7 @@ use super::{
     Act, Answer, Book, Case, Drift, Endings, Finish, Form, Row, Shaped, Spot, Ways, Why, decide,
     weigh,
 };
-use super::{Comes, Keys, came, parted, shaped};
+use super::{Calling, Comes, Keys, came, parted, shaped};
 use crate::linked::{self, Fault, Origin, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{self, Against, Piece, connects_by_name, connects_by_words};
 use crate::veiled::{Hides, Seal, unnumbered, veiled};
@@ -49,6 +49,8 @@ pub struct Thing<'a> {
     pub shaped: Option<Shaped<'a>>,
     /// What the person said of the passwords it would take out. With nobody to tell it, those wait.
     pub keys: Option<&'a dyn Keys>,
+    /// The scripts its piece calls, which something in the file may call already.
+    pub calling: Option<Calling<'a>>,
 }
 
 impl Thing<'_> {

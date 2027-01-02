@@ -98,6 +98,12 @@ impl HooksWent {
         self.hooks.is_empty()
     }
 
+    /// The document of each, with the yes it went over with.
+    pub fn all(&self) -> impl Iterator<Item = (&str, &HookYes)> {
+        let all = self.hooks.iter();
+        all.map(|(file, one)| (file.as_str(), &one.yes))
+    }
+
     /// The yes of the one that runs as a script when its hook is called, or none when the old book still answers for it.
     pub fn answers_for(data: &Path, here: &str, name: &str) -> Option<HookYes> {
         let mut seen = Self::open(data, here)?;

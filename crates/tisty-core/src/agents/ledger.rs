@@ -150,16 +150,29 @@ impl Ledger {
 
     /// A WSL distro counts as a computer of its own, kept by its registry id so one made again starts fresh.
     pub fn of_distro(data: &Path, here: &str, id: &str) -> Option<Self> {
-        let id = Self::distro_key(id)?;
-        if here.is_empty() {
-            return None;
+        let (machine, file) = Self::distro_book(here, id)?;
+        Some(Self::open_in(data, &machine, &file))
+    }
+
+    fn distro_book(here: &str, id: &str) -> Option<(String, String)> {
+        let id = Self::distro_key(id).filter(|_| !here.is_empty())?;
+        Some((format!("{here}/wsl:{id}"), format!("ledger.wsl.{id}.json")))
+    }
+
+    /// What is known for sure of this computer, or of a distro of it by its registry id. None when a book is kept and
+    /// does not read now, so nobody can tell what the person approved.
+    pub fn sure(data: &Path, here: &str, distro: Option<&str>) -> Option<Self> {
+        let (machine, file) = match distro {
+            Some(id) => Self::distro_book(here, id)?,
+            None => (here.to_owned(), NAMED.to_owned()),
+        };
+        let kept = super::folder(data).join(&file);
+        match Self::read(data, &file) {
+            Some(one) if one.machine == machine => Some(one),
+            Some(_) => Some(Self::fresh(&machine)),
+            None => matches!(kept.symlink_metadata(), Err(why) if why.kind() == std::io::ErrorKind::NotFound)
+                .then(|| Self::fresh(&machine)),
         }
-        let machine = format!("{here}/wsl:{id}");
-        Some(Self::open_in(
-            data,
-            &machine,
-            &format!("ledger.wsl.{id}.json"),
-        ))
     }
 
     /// The registry ids of the distros that have a ledger here.

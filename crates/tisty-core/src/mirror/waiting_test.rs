@@ -60,6 +60,7 @@ impl Room {
             paused: false,
             partly: false,
             keys: None,
+            calling: None,
             born: Finish::default(),
             comes: None,
             shaped: None,

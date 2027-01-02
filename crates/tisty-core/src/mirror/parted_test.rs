@@ -6,8 +6,8 @@ use super::*;
 use crate::linked::tests::linked_folder;
 use crate::mirror::keys::tests::Says;
 use crate::mirror::{
-    Answer, Finish, Form, Keys, Pause, Side, Spot, Stood, Ways, foresee, foresee_let_go,
-    let_go_agreed, round,
+    Answer, Calling, Earlier, Finish, Form, Keys, Line, Pause, Side, Spot, Stood, Ways, foresee,
+    foresee_let_go, let_go_agreed, round,
 };
 use crate::pieces::Made;
 
@@ -31,7 +31,7 @@ fn piece((kind, at): (Kind, &str)) -> Piece {
     }
 }
 
-struct One {
+pub struct One {
     doc: &'static str,
     from: &'static str,
     file: String,
@@ -40,14 +40,31 @@ struct One {
     paused: bool,
 }
 
+/// Some words that called already what the pieces call.
+#[derive(Debug)]
+pub struct Old {
+    pub said: &'static str,
+    pub goes: Result<(), Why>,
+}
+
+impl Earlier for Old {
+    fn without(&self, _: &str, _: &Path, text: &str, _: &[Line]) -> Result<Option<String>, Why> {
+        match text.contains(self.said) {
+            true => self.goes.map(|()| Some(text.replacen(self.said, "", 1))),
+            false => Ok(None),
+        }
+    }
+}
+
 pub struct Room {
     _dir: tempfile::TempDir,
     pub home: PathBuf,
     pub root: PathBuf,
-    all: Vec<One>,
+    pub all: Vec<One>,
     form: Form,
-    ways: Ways,
+    pub ways: Ways,
     keys: Option<Says>,
+    pub earlier: Option<Old>,
 }
 
 fn files_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
@@ -97,6 +114,7 @@ pub fn room() -> Room {
         form: Form::default(),
         ways: OUT,
         keys: None,
+        earlier: None,
     }
 }
 
@@ -154,6 +172,12 @@ impl Room {
                 paused: one.paused,
                 partly: false,
                 keys: self.keys.as_ref().map(|one| one as &dyn Keys),
+                calling: (self.earlier.as_ref().filter(|_| one.doc == "item")).map(|earlier| {
+                    Calling {
+                        lines: &[],
+                        earlier,
+                    }
+                }),
                 short: Ways::default(),
                 born: Finish::default(),
                 shaped: None,
@@ -200,7 +224,7 @@ impl Room {
         Book::change(&self.home, HERE, how).unwrap();
     }
 
-    fn taken(&self, doc: &str) -> Vec<Result<bool, Why>> {
+    pub fn taken(&self, doc: &str) -> Vec<Result<bool, Why>> {
         let mut book = self.open();
         let was = book.clone();
         book.taken_up(&self.home);

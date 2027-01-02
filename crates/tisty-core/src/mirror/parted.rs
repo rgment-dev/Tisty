@@ -15,7 +15,10 @@ use crate::pieces::{self, Against, Found, Kind, Left, Piece, Refused, Says, Unfi
 
 struct Look<'a> {
     piece: &'a Piece,
+    /// What the file says, without what the piece takes the place of.
     text: String,
+    /// The same with it, where there is some, or why it cannot go.
+    earlier: Result<Option<String>, Why>,
     /// The print of the whole file, which is what the write is held to.
     file: Option<String>,
     words: String,
@@ -137,11 +140,17 @@ fn seen<'a>(
     if blank(&words) {
         return Err(Why::Blank);
     }
+    let (text, earlier) = match one.without_earlier(&text) {
+        Ok(Some(without)) => (without, Ok(Some(text))),
+        Ok(None) => (text, Ok(None)),
+        Err(why) => (text, Err(why)),
+    };
     // The blanks that open the first line may be what makes it code.
     let words = words.trim_end().trim_start_matches(['\r', '\n']);
     let mut look = Look {
         piece,
         text,
+        earlier,
         file,
         words: words.to_owned(),
         runs: Ok(false),
@@ -198,6 +207,13 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         answer: book.answered(one.spot()),
     };
     let act = decide(&drift, &look.yes, &case);
+    let act = match (act, &look.earlier) {
+        // The person said yes to it already, and what it takes the place of calls the same script.
+        (Act::Rest | Act::Note, Ok(Some(_))) if one.ways.out && one.free() => Act::Write,
+        (Act::Rest | Act::Note, Err(_)) if !(one.ways.out && one.free()) => act,
+        (_, Err(why)) => return Err(*why),
+        (_, Ok(_)) => act,
+    };
     let heir = row.filter(|_| act == Act::Write && found.says == Says::AsLeft);
     let heir = heir.and_then(|row| heir_of(book, row));
     let left = match (act, &found.said, left) {
@@ -258,8 +274,9 @@ pub(super) fn whole(
         Ok(true) => pieces::new_in(&one.at, &look.text, &will),
         _ => Vec::new(),
     };
+    let was = look.earlier.ok().flatten().unwrap_or(look.text);
     Some(Whole {
-        was: look.file.is_some().then_some(look.text),
+        was: look.file.is_some().then_some(was),
         will,
         runs,
         here: look.yes,
@@ -403,6 +420,8 @@ fn write<D: Desk>(
         },
         now: match book.bare(&one.at) {
             Some(bare) if Some(&bare.now) != look.file.as_ref() => String::new(),
+            // What it was before called the script too, so the file never goes back to that.
+            _ if matches!(look.earlier, Ok(Some(_))) => String::new(),
             _ => file.clone(),
         },
     };

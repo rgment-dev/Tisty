@@ -3,13 +3,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use tisty_core::api::syncing::linked::same_file;
 
 use super::hook_clients::Wired;
 use super::places::Place;
 use super::{Stuck, files, found_hooks, hooks, json, user_hooks};
+use crate::answers::agents_chosen::as_led;
 
 /// A file that calls it, with each command that does, as it is written there.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -30,6 +32,31 @@ pub fn would_stay(place: &Place, name: &str, asked: &[String]) -> Option<Vec<Str
     let all = calling(place, name, asked)?;
     let stay = all.into_iter().filter(|(_, goes)| !goes);
     Some(stay.map(|(one, _)| one.at).collect())
+}
+
+/// Whether the entries Tisty writes for the hooks of one of those assistants go in that file.
+pub fn goes_in(place: &Place, asked: &[&str], at: &Path) -> bool {
+    let at = as_led(at);
+    asked.iter().any(|id| {
+        let own = super::agent_place_left(place, id)
+            .and_then(|(client, place)| hooks::kind(&client)?.file(&place));
+        own.is_some_and(|own| same_file(&as_led(&own), &at))
+    })
+}
+
+/// Whether a file calls that hook, or None when it does not read.
+pub fn called_in(text: &str, name: &str) -> Option<bool> {
+    commands_of(text, name).map(|all| !all.is_empty())
+}
+
+/// What a file says without Tisty's entry for that hook. None when it would be called still, or the person turned the
+/// entry off there.
+pub fn without(kind: hooks::Kind, at: &Path, text: &str, name: &str) -> Option<String> {
+    if user_hooks::off_by_hand(kind, text, name) {
+        return None;
+    }
+    let now = user_hooks::taken_away(kind, text, name, files::before(at).as_deref())?;
+    commands_of(&now, name)?.is_empty().then_some(now)
 }
 
 // Each file once, and whether taking Tisty's entry out leaves nothing in it that calls.
