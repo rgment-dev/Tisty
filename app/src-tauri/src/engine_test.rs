@@ -120,7 +120,7 @@ fn no_window_is_built_but_through_the_one_that_cuts_the_engine_off() {
 }
 
 fn plugin_frame_file() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/plugins/frame.ts")
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/plugins/running/frame.ts")
 }
 
 fn the_plugin_frame(path: &std::path::Path) -> bool {
