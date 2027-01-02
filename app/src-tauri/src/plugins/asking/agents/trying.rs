@@ -7,13 +7,12 @@ use tisty_core::api::syncing::linked as files;
 use tisty_core::processes::Held;
 use tisty_plugin::calls::agents::AgentsRunHook;
 use tisty_plugin::calls::docs::Body;
-use tisty_plugin::calls::{Fault, json as said, read};
+use tisty_plugin::calls::{Fault, Refused, json as said, read};
 
 use super::hooks::{WSL, distro, enters, misread, reached, refused, seen};
 use super::tickets::Tickets;
 use crate::answers::user_hooks::{self, Trial, Tried};
 use crate::platform::{Current, Tether};
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::run_once::{Script, Shown as Running};
 use crate::plugins::kept::why::because;

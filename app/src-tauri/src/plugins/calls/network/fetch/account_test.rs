@@ -3,6 +3,7 @@ use tisty_plugin::record::Installed;
 
 use super::super::tests::asked;
 use super::*;
+use crate::plugins::door::lacks;
 use crate::plugins::kept::accounts::Keys;
 use crate::plugins::kept::trade::tests::{ACCESS, REFRESH, good, never, nowhere, plain, saying};
 
@@ -177,7 +178,7 @@ fn given_now(change: impl FnOnce(&mut Vec<Service>)) -> Option<Refused> {
 
 #[test]
 fn the_key_goes_only_while_what_is_given_says_the_same() {
-    let host = Refused::Lacks(lacks::Lacks::host());
+    let host = Refused::Lacks(Lacks::host());
     let elsewhere = || Url::parse("https://accounts.example.com/other").unwrap();
     assert_eq!(given_now(|_| {}), None);
     assert_eq!(given_now(Vec::clear), Some(Refused::Unfit));

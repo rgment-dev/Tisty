@@ -1,10 +1,9 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tisty_core::api::syncing::agents;
+use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::agents::rows::AgentWhom;
 use tisty_plugin::calls::json;
-
-use crate::plugin_bridge::Refused;
 
 pub fn as_declared<T: DeserializeOwned>(one: &impl Serialize) -> Result<T, Refused> {
     serde_json::from_value(json(one)?).map_err(|_| Refused::Failed)

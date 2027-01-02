@@ -23,7 +23,6 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 use ulid::Ulid;
 
-use crate::plugin_next::live::moved;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::mirrors::asked::part_of;
 use crate::plugins::kept::mirrors::foreseen::{
@@ -36,6 +35,7 @@ use crate::plugins::kept::mirrors::naming::{self, ShownScript};
 use crate::plugins::kept::mirrors::titled::{ShownOf, of, way};
 use crate::plugins::kept::mirrors::{AsItAsked, DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
+use crate::plugins::kept::watches::moved;
 use crate::unfinished::Unfinished;
 use crate::{Answer, Refusal, Session, held};
 

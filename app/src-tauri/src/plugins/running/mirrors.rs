@@ -18,12 +18,12 @@ use tisty_platform::watching::{Watch, watch};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{MIRROR, PROCESSES};
 
-use crate::plugin_next::live;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::mirrors::found;
 use crate::plugins::kept::mirrors::waking::{Mirroring, Wake, noted};
 use crate::plugins::kept::placed::led::called;
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::kept::watches;
 use crate::plugins::running::noticed::awake;
 use crate::session::Reads;
 use crate::surviving::survived;
@@ -322,7 +322,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
                     crate::plugin_bridge::notice_of_a_mirror(app, &whose().plugin, "", text)
                 });
                 if one.hooks(&|| crate::wiring::hooks_place(None).ok()) {
-                    live::moved(app, PROCESSES, Some(&whose().plugin));
+                    watches::moved(app, PROCESSES, Some(&whose().plugin));
                 }
                 crossed
             })
@@ -338,7 +338,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
             let one = app.try_state::<Mirroring>();
             one.map(|one| one.who_waits()).unwrap_or_default()
         },
-        moved: &|plugin| live::moved(app, MIRROR, Some(plugin)),
+        moved: &|plugin| watches::moved(app, MIRROR, Some(plugin)),
         alone: &|did| {
             let mut telling = telling.borrow_mut();
             telling.go(did, |plugin, mirror, did| {

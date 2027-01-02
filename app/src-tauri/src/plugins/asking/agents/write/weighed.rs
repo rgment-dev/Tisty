@@ -8,12 +8,11 @@ use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::{DocsAppend, DocsCreate};
 use tisty_plugin::calls::filing::{DocsMove, DocsSetFields, FieldsOf};
-use tisty_plugin::calls::{Call, Change, Fault, read};
+use tisty_plugin::calls::{Call, Change, Fault, Refused, read};
 
 use super::worded::{self, Asked, Beyond, named};
 use super::{Wish, waiting};
 use crate::answers::agents_sync::bodies;
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::writing::body;
 use crate::plugins::kept::found::doc_named;

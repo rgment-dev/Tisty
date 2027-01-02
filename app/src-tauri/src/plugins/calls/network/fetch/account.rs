@@ -53,7 +53,7 @@ pub fn open_to(private: &Path, asked: &Asked, named: &Named) -> Result<Account, 
         .find(|one| one.is(&account.at, &account.key_from))
         .ok_or(Refused::Unfit)?;
     if !within(&service.hosts, &asked.url) {
-        return Err(Refused::Lacks(lacks::Lacks::host()));
+        return Err(Refused::Lacks(Lacks::host()));
     }
     match within(&account.sites, &asked.url) {
         true => Ok(account),

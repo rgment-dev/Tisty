@@ -6,13 +6,12 @@ use serde_json::Value;
 use tisty_core::api::syncing::linked as files;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::{AgentsSetHookEntry, HookEntryDo};
-use tisty_plugin::calls::{Fault, json as said, read};
+use tisty_plugin::calls::{Fault, Refused, json as said, read};
 
 use super::hooks::{called, reached, refused, seen};
 use super::tickets::Tickets;
 use super::write::{Written, kept_up};
 use crate::answers::hooks_original::{self, Original};
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::LetIn;
 use crate::plugins::kept::agent_places::hook_named;

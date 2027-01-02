@@ -14,14 +14,13 @@ use tisty_core::Paths;
 use tisty_plugin::calls::computer::{
     Fetched, LONGEST_SENT, MOST_HEADERS, NetworkFetch, SecretSent, Verb,
 };
-use tisty_plugin::calls::docs::cut;
+use tisty_plugin::calls::docs::{LONGEST_BODY, cut};
 use tisty_plugin::calls::network::{AnswerForm, LONGEST_FETCHED, LONGEST_WAIT_SECONDS};
-use tisty_plugin::calls::{Cause, Fault, Reason, read};
+use tisty_plugin::calls::{Cause, Fault, Lacks, Reason, Refused, read};
 use tisty_plugin::settings::{Kind, PERMISSION, Setting};
 use zeroize::Zeroizing;
 
 use crate::afar::{self, Ended, GLANCE};
-use crate::plugin_bridge::{LONGEST_BODY, Refused, lacks};
 use crate::plugins::Pass;
 use crate::plugins::asking::sends::{Item, What};
 use crate::plugins::kept::approved::Package;
@@ -436,7 +435,7 @@ pub(crate) fn asked(pass: &Pass, args: &Value) -> Result<Asked, Fault> {
     };
     let listed = listed || given.is_some();
     if !listed {
-        return Err(Refused::Lacks(lacks::Lacks::host()).into());
+        return Err(Refused::Lacks(Lacks::host()).into());
     }
     url.set_fragment(None);
     let does = said.method.0.unwrap_or(Verb::Get);

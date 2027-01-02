@@ -9,7 +9,7 @@ use tisty_plugin::family::door;
 use tisty_plugin::record::Installed;
 
 use super::*;
-use crate::plugin_bridge::lacks;
+use crate::plugins::door::lacks;
 use crate::plugins::kept::alarms::Kept;
 use crate::plugins::running::alarms::Shown;
 use crate::to_window::Rang;

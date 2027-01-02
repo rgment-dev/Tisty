@@ -7,12 +7,11 @@ use tisty_core::model::{DocId, FolderId, Kept, ListId};
 use tisty_core::{State, TaskId};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::bridge::{PRIVATE, Target, holds, reaches};
-use tisty_plugin::calls::Partly;
 use tisty_plugin::calls::changes::{Became, MOST_CHANGES, TaskChange};
+use tisty_plugin::calls::{Fault, Partly};
 use tisty_plugin::record::Installed;
 
 use crate::Session;
-use crate::plugin_bridge::Fault;
 use crate::plugins::door::folders::folder_reached;
 use crate::plugins::door::pass::let_in;
 use crate::plugins::door::reach::doc_reached;

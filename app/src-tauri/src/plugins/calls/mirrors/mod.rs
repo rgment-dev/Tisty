@@ -8,10 +8,11 @@ use tisty_plugin::watching::MIRROR;
 
 use crate::Session;
 use crate::answers::agents_switched::{self, LetGo};
-use crate::plugin_next::{Called, live};
+use crate::plugin_next::Called;
 use crate::plugins::asking::mirrors::{setting, undoing};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::mirrors::{list, pausing, settled, waking};
+use crate::plugins::kept::watches;
 
 mod run;
 
@@ -73,7 +74,7 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
                 return Ok(json(&settled(Outcome::Waiting))?);
             }
             let answer = pausing::pause(&session, asked.pass, &args, pausing::Who::Plugin)?;
-            live::moved(asked.app, MIRROR, Some(id));
+            watches::moved(asked.app, MIRROR, Some(id));
             waking::noted(asked.app);
             Ok(json(&settled(answer))?)
         }

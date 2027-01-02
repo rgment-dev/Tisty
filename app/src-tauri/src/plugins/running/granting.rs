@@ -5,7 +5,9 @@ use tisty_plugin::api::SERVED;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::{Grant, Installed, Standing};
 
+use crate::plugins::door::standing;
 use crate::plugins::kept::asked::{chosen_as, key_of};
+use crate::plugins::kept::os_folders::FolderKept;
 use crate::plugins::kept::record::{record_of, recorded};
 use crate::plugins::running::bundled::backs_at;
 use crate::plugins::running::listing::{judged_now, waits_for_an_answer};
@@ -153,7 +155,7 @@ pub fn plugin_linked_approve(
     }
     approved.renew(approved_linked(&paths.plugins(), &id, &patterns)?);
     drop(now);
-    crate::plugin_bridge::knocked(&paths.private(), &patterns);
+    standing::knocked(&paths.private(), &patterns);
     Ok(())
 }
 
@@ -174,16 +176,13 @@ pub fn plugin_folders_kept(
     method: Option<String>,
     path: Option<String>,
     session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<Vec<crate::plugin_bridge::FolderKept>> {
+) -> Answer<Vec<FolderKept>> {
     let (plugins, (private, shared)) = {
         let session = held(&session);
-        (
-            session.paths.plugins(),
-            crate::plugin_bridge::folders_of(&session),
-        )
+        (session.paths.plugins(), standing::folders_of(&session))
     };
     let record = record_of(&plugins, &id)?;
-    crate::plugin_bridge::folders_kept(
+    standing::folders_kept(
         (&private, shared.as_deref()),
         &record,
         method.as_deref(),

@@ -5,13 +5,13 @@ use tisty_core::api::tasks::seats::{Lead, Seat, led, standing};
 use tisty_core::event::{DeviceId, DeviceKind, Event, ListAdd, LogAdd, RecordAdd, TaskAdd};
 use tisty_core::model::{ListId, RecordKind, RecordStage};
 use tisty_core::{Paths, State};
+use tisty_plugin::calls::Refused;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
-use crate::plugin_bridge::Refused;
 use crate::plugins::door::pass::testing::passing;
 
 fn agent() -> DeviceId {
@@ -142,12 +142,12 @@ fn without_either_permission_the_task_is_denied() {
             Some(one) if one.id == "agents.sessions" => "tasks.read",
             _ => "agents.sessions",
         };
-        let told = crate::plugin_bridge::lacks::of(&record, lacks);
+        let told = crate::plugins::door::lacks::of(&record, lacks);
         assert_eq!(planned.err(), Some(told), "{:?}", record.granted);
         if lacks == "tasks.read" {
             assert_eq!(
                 asked(&state, &passing(&record), &args(mine)).err(),
-                Some(crate::plugin_bridge::lacks::of(&record, lacks).into())
+                Some(crate::plugins::door::lacks::of(&record, lacks).into())
             );
         }
     }

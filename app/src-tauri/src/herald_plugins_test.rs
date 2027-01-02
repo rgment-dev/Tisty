@@ -4,6 +4,7 @@ use serde_json::json;
 use tisty_core::event::{DocAdd, Event, Filed, FolderAdd, SCHEMA_VERSION, TaskAdd, TaskPatch};
 use tisty_core::{DateSpec, DeviceId, Op, Paths, Pen, Store, TaskId};
 use tisty_plugin::bridge::Method;
+use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::changes::Became;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::{Grant, Installed};
@@ -12,7 +13,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::Session;
-use crate::plugin_bridge::{Fault, call_until};
+use crate::plugin_bridge::call_until;
 use crate::plugin_events::{Hearing, news};
 use crate::plugins::kept::approved::Approved;
 use crate::to_window::Saved;

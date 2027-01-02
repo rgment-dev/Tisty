@@ -4,11 +4,10 @@ use tisty_core::api::tasks::sourced;
 use tisty_core::event::{Event, Telling, Whence};
 use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, TaskId};
 use tisty_plugin::calls::tasks::{NoteWritten, TaskWritten};
-use tisty_plugin::calls::{Fault, Id};
+use tisty_plugin::calls::{Fault, Id, Refused};
 use ulid::Ulid;
 
 use super::{reached, task_of};
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::kept::why::{because, told as failed};
 use crate::{Refusal, Session};

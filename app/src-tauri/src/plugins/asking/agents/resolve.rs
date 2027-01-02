@@ -12,7 +12,7 @@ use tisty_plugin::bridge::{LOCKED, Method};
 use tisty_plugin::calls::agents::cards::{AgentCopy, AgentLine};
 use tisty_plugin::calls::agents::{AgentKeep, AgentsGetCopy, AgentsGetDiff, AgentsKeep};
 use tisty_plugin::calls::docs::Body;
-use tisty_plugin::calls::{Cause, Fault, Partly, json as said, read};
+use tisty_plugin::calls::{Cause, Fault, Partly, Refused, json as said, read};
 
 use super::tickets::Tickets;
 use super::wording::as_declared;
@@ -21,7 +21,6 @@ use crate::answers::agent_skills;
 use crate::answers::agents_readers::{TheirsForeseen, theirs_chosen, theirs_foreseen};
 use crate::answers::agents_sync::{self, Line, compared, too_long};
 use crate::answers::papers::writable;
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::LetIn;
 use crate::plugins::asking::changed::{Looked, asked_for, asked_in_part, asked_whole, refused};

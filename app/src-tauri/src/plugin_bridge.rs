@@ -7,11 +7,10 @@ use tisty_core::State;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::computer::{PlatformListWsl, SyncCheck};
 use tisty_plugin::calls::docs::DocsListFolders;
-pub use tisty_plugin::calls::docs::LONGEST_BODY;
 use tisty_plugin::calls::json;
 use tisty_plugin::calls::own::SettingsGet;
 use tisty_plugin::calls::tasks::{TaskRead, TasksListLists};
-pub use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::calls::{Fault, Refused};
 #[cfg(test)]
 use tisty_plugin::record::Installed;
 
@@ -42,10 +41,9 @@ use crate::plugins::calls::links::file;
 use crate::plugins::calls::links::network;
 use crate::plugins::calls::tasks::{cards as task_cards, searched as tasks_searched};
 use crate::plugins::calls::{linked, links::drawn as links, notices};
-pub(crate) use crate::plugins::door::lacks;
-pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
+use crate::plugins::door::lacks::{self, Lacks};
+use crate::plugins::door::standing::{folders_of, knocked};
 use crate::plugins::kept::bases::with_bases_here;
-pub use crate::plugins::kept::os_folders::FolderKept;
 use crate::plugins::kept::promised;
 use crate::plugins::kept::searching as search;
 pub(crate) use agents::undone;
@@ -53,7 +51,6 @@ pub use calls::{Calls, Ticket};
 #[cfg(test)]
 pub use calls::{MOST_EARLY, MOST_RUNNING};
 pub use calls::{patience, until_free};
-use lacks::Lacks;
 pub use notices::of_a_mirror as notice_of_a_mirror;
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
 pub use notices::pressed as notice_pressed;
@@ -305,7 +302,7 @@ fn finished(
                 asked, paths,
             ))
         }
-        Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
+        Planned::Distros => json(&crate::plugins::door::computer::distros()),
         Planned::Process(asked) => {
             let pass = words.ok_or(Refused::Failed)?.pass();
             json(&run_once::look_here(pass, asked, brain)?)
@@ -378,7 +375,7 @@ pub(crate) fn called(
     }
     if method == Method::SyncCheck {
         tisty_plugin::calls::read::<SyncCheck>(args)?;
-        let said = crate::plugin_bridge_platform::sync_state(&held(session));
+        let said = crate::plugins::door::computer::sync_state(&held(session));
         return Ok(json(&said)?);
     }
     if file::answers(method) {

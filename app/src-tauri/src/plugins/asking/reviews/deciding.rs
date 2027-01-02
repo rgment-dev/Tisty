@@ -21,7 +21,7 @@ use crate::answers::papers::{Making, made_as, written_by_hand};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::talked::converses;
-use crate::plugins::kept::watches as live;
+use crate::plugins::kept::watches;
 use crate::to_window::{wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session, blamed, held};
@@ -280,7 +280,7 @@ pub fn review_take(
         wrote_in(app, stirred);
     }
     wrote_beyond(app);
-    live::moved(app, REVIEWS, None);
+    watches::moved(app, REVIEWS, None);
     Ok(())
 }
 
@@ -299,7 +299,7 @@ pub fn review_leave(
         _ => left(&now, named(&review)?, &print)?,
     }
     drop(now);
-    live::moved(window.app_handle(), REVIEWS, None);
+    watches::moved(window.app_handle(), REVIEWS, None);
     Ok(())
 }
 

@@ -9,7 +9,7 @@ use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, ListAdd, TaskAdd};
 use tisty_core::model::{Kept, TaskId};
 
 use tisty_plugin::calls::MOST_RUNNING_EACH;
-use tisty_plugin::calls::docs::{IdeaInstead, InsteadKind};
+use tisty_plugin::calls::docs::{IdeaInstead, InsteadKind, LONGEST_BODY};
 use tisty_plugin::calls::{Ask, Lacks};
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;

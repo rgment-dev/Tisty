@@ -3,9 +3,8 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::time::{Duration, Instant};
 
+use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::items::{A_WHILE_MS, MOST_AT_A_TIME};
-
-use crate::plugin_bridge::Refused;
 
 /// A board sorted at once may move this many: past them each waits its turn, and none is refused.
 pub const MOST_CHANGED: usize = 100;

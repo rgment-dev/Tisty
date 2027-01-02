@@ -10,11 +10,11 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
 use crate::answers::agents_switched::{self, LetGo};
-use crate::plugin_next::live::moved;
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::mirrors::pausing::{Who, pause, place_paused};
+use crate::plugins::kept::watches::moved;
 use crate::{Answer, Refusal, Session};
 
 /// All that goes to one place, as the menu of a card offers to pause it.

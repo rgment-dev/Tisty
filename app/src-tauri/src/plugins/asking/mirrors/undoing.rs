@@ -25,7 +25,6 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 use ulid::Ulid;
 
-use crate::plugin_next::live::moved;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::mirrors::here::{Ground, named};
@@ -33,6 +32,7 @@ use crate::plugins::kept::mirrors::list::{Looked, says, standing_of};
 use crate::plugins::kept::mirrors::pausing::Who;
 use crate::plugins::kept::mirrors::{AsItAsked, DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
+use crate::plugins::kept::watches::moved;
 use crate::{Answer, Refusal, Session};
 
 pub(crate) const OUT: &str = "mirror.out";

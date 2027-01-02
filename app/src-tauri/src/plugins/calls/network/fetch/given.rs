@@ -27,7 +27,7 @@ pub(crate) fn may(pass: &Pass) -> Option<May> {
 pub fn open_to(private: &Path, asked: &Asked, may: May) -> Result<Given, Refused> {
     let given = sites::given(private, &asked.plugin, &asked.url)
         .filter(|one| if one.local { may.home } else { may.world })
-        .ok_or(Refused::Lacks(lacks::Lacks::host()))?;
+        .ok_or(Refused::Lacks(Lacks::host()))?;
     let plain = asked.url.username().is_empty() && asked.url.password().is_none();
     let (side, fits) = match given.local {
         true => (home::Side::Home, !sites::is_tistys(&asked.url)),
@@ -36,7 +36,7 @@ pub fn open_to(private: &Path, asked: &Asked, may: May) -> Result<Given, Refused
     let named = matches!(asked.url.host(), Some(url::Host::Domain(_)));
     match plain && fits && (named || home::says(&asked.url) == Some(side)) {
         true => Ok(given),
-        false => Err(Refused::Lacks(lacks::Lacks::host())),
+        false => Err(Refused::Lacks(Lacks::host())),
     }
 }
 

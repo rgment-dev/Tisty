@@ -6,7 +6,7 @@ use tisty_plugin::record::Installed;
 use super::*;
 use crate::held;
 use crate::housed::Housed;
-use crate::plugin_bridge::lacks;
+use crate::plugins::door::lacks;
 use crate::plugins::door::pass::testing::passing;
 use crate::recording::Form;
 
