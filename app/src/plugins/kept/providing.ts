@@ -1,7 +1,12 @@
-import type { OpenPlugin } from "../api/pluginOpened";
-import type { Provider } from "./calls/sharing/sharing";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import type { Bridge } from "./bridge";
 
 const SHARES = "share.provider";
+
+export interface Provider {
+  id: string;
+  bridge: Bridge;
+}
 
 type Finder = (plugin: string) => Provider | undefined;
 

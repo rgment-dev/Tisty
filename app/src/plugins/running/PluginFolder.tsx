@@ -5,7 +5,6 @@ import { onFocused } from "../../api/events";
 import { fill } from "../../locales";
 import { reads } from "../door/methods";
 import { pageMethods } from "../door/pageMethods";
-import { useFolderWays } from "../folderWays";
 import type { Bridge } from "../kept/bridge";
 import {
   type FolderKept,
@@ -17,6 +16,7 @@ import {
   toldAs,
   useOpenAsked,
 } from "../kept/folders";
+import { useFolderWays } from "../kept/folderWays";
 import type { PluginFrame } from "../kept/frame";
 import { handWhile, oneGesture } from "../kept/gesture";
 import { official } from "../kept/opened";

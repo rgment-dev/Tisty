@@ -6,8 +6,8 @@ import { copied } from "../core";
 import { adopt, fill, t } from "../locales";
 import { SHARE_METHODS } from "../plugins/calls/sharing/sharing";
 import { setOpen } from "../plugins/kept/opened";
+import { setProviders } from "../plugins/kept/providing";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { setProviders } from "../plugins/providing";
 import ShareWay from "../ui/ShareWay";
 
 const invoked = vi.hoisted(() => vi.fn());

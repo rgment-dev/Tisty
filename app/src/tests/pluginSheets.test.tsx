@@ -75,8 +75,8 @@ import { adopt, fill, t } from "../locales";
 import { deletesEntries } from "../plugins/asking/entryDeleting";
 import { DRAFTS, WRITES } from "../plugins/kept/methodPermissions";
 import { setOpen } from "../plugins/kept/opened";
+import { useSheetHere } from "../plugins/kept/sheets";
 import Sheet, { SheetBorder } from "../plugins/running/PluginSheet";
-import { useSheetHere } from "../plugins/sheets";
 import { busy, leftUnsaved, unsettled } from "../saving";
 
 const PluginSheet = (props: Omit<ComponentProps<typeof Sheet>, "deletesEntries">) => (

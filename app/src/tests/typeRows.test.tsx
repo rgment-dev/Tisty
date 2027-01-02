@@ -8,7 +8,7 @@ import { sheetChoices } from "../plugins/calls/interface/pluginChoices";
 import { readItems } from "../plugins/kept/items";
 import { setOpen } from "../plugins/kept/opened";
 import { readRows, setRows } from "../plugins/kept/rows";
-import { chooseSheet } from "../plugins/sheets";
+import { chooseSheet } from "../plugins/kept/sheets";
 import Folder from "../ui/Folder";
 import Tree from "../ui/Tree";
 import { sheetsOpen } from "./carriedOpen";

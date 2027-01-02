@@ -160,7 +160,7 @@ import { adopt, fill, t } from "../locales";
 import { heightOf, keepHeight } from "../plugins/calls/interface/cards";
 import LaidCards from "../plugins/calls/interface/LaidCards";
 import { setOpen } from "../plugins/kept/opened";
-import { seeWays } from "../plugins/sheets";
+import { seeWays } from "../plugins/kept/sheets";
 import LentCard from "../ui/LentCard";
 import * as keys from "../ui/menuKeys";
 import type { CardShown } from "../ui/useProposal";

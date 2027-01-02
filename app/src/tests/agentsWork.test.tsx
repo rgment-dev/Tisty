@@ -49,9 +49,9 @@ vi.mock("../desk", () => ({
 
 import { agentsWork, tellAgentsWork } from "../plugins/kept/agentsWork";
 import { seeAgentsWork } from "../plugins/kept/seeingAgentsWork";
+import { chooseSheet, FOLDER } from "../plugins/kept/sheets";
 import { reopened } from "../plugins/running/health";
 import { tellWent, wentNow } from "../plugins/running/went";
-import { chooseSheet, FOLDER } from "../plugins/sheets";
 import AgentsKeeper from "../ui/AgentsKeeper";
 
 const asked = (cmd: string) => ipc.calls.filter((one) => one === cmd).length;

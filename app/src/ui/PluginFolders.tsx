@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FolderWay, Named } from "../api/pluginFolders";
 import { fill, t } from "../locales";
-import { type Pick, pickFolder, seeFolderWays, useFolderWays } from "../plugins/folderWays";
+import { type Pick, pickFolder, seeFolderWays, useFolderWays } from "../plugins/kept/folderWays";
 import { saidPlainly } from "../refusal";
 import type { Word as Heard } from "./Card";
 import Menu, { type Choice } from "./Menu";

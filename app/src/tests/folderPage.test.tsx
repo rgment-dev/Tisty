@@ -76,8 +76,8 @@ import {
 import { spokenAs } from "../plugins/kept/offered";
 import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import { seeWays } from "../plugins/kept/sheets";
 import FolderPage from "../plugins/running/FolderPage";
-import { seeWays } from "../plugins/sheets";
 
 const TREE = {
   id: "agents",

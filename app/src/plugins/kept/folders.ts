@@ -4,10 +4,10 @@ import type { FolderWay } from "../../api/pluginFolders";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import type { SheetWay } from "../../api/pluginSheets";
 import type { Papers } from "../../core";
-import { folderWays, useFolderWays } from "../folderWays";
-import { keepersOf, useSheetWays } from "../sheets";
+import { folderWays, useFolderWays } from "./folderWays";
 import { offered } from "./offered";
 import { openPlugins, useHosted } from "./opened";
+import { keepersOf, useSheetWays } from "./sheets";
 import { AGENTS_AT, type FolderPlace, isOf, standsOf } from "./stands";
 
 export type { FolderPlace };

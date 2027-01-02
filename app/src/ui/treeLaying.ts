@@ -4,8 +4,9 @@ import type { Filed, Folded, Papers } from "../api/documents";
 import type { Apart } from "../api/pluginTrees";
 import { below } from "../folders";
 import { t, type Word } from "../locales";
-import { mayAdd, type TreeShown } from "../plugins/calls/interface/trees";
+import { mayAdd } from "../plugins/calls/interface/treeAdding";
 import { AGENTS_AT, type FolderPlace } from "../plugins/kept/stands";
+import type { TreeShown } from "../plugins/kept/trees";
 import type { SkillGroup } from "./agentRows";
 
 export interface LaidAdd {

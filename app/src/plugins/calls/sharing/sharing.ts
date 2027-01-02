@@ -1,5 +1,5 @@
 import type { FullData, PluginMethods } from "tisty-api";
-import type { Bridge } from "../../kept/bridge";
+import type { Provider } from "../../kept/providing";
 import { BridgeRefusal, type Theirs } from "../../kept/refusal";
 
 export const SHARE_METHODS = {
@@ -43,11 +43,6 @@ export class ShareRefusal extends Error {
 export interface SharePass {
   id: string;
   hosts: readonly string[];
-}
-
-export interface Provider {
-  id: string;
-  bridge: Bridge;
 }
 
 export type Parcel = Asked<"share.create">;

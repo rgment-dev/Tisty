@@ -6,8 +6,8 @@ import {
   pluginFolderChoose,
   pluginFolderFollow,
   pluginFolders,
-} from "../api/pluginFolders";
-import { readTrees } from "./calls/interface/trees";
+} from "../../api/pluginFolders";
+import { readTrees } from "./trees";
 
 const NONE: FolderWays = { offered: [], chosen: [], free: [] };
 let ways: FolderWays = NONE;

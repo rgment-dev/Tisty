@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { breaksIn } from "./plugin-folders.mjs";
-import { askingOutside, asksThePerson, edgesIn, looseIn } from "./plugin-folders-window.mjs";
+import { askingOutside, asksThePerson, edgesIn, goneFrom, looseIn } from "./plugin-folders-window.mjs";
 
 test("what is loose is in plugins/ and outside the five folders", () => {
   const loose = ["plugins/bridge.ts", "plugins/next/files.ts", "plugins/calls/docs.ts"];
   const inside = ["plugins/door/bridge.ts", "plugins/calls/docs/list.ts", "ui/Docs.tsx", "api/plugins.ts"];
   assert.deepEqual(looseIn([...loose, ...inside]), loose);
+});
+
+test("only what is named may stay outside, and a name with no file is told", () => {
+  const named = ["plugins/PluginCard.tsx", "plugins/PluginHost.tsx", "plugins/entriesDrawn.ts"];
+  assert.deepEqual(looseIn([...named, "plugins/next/PluginHost.tsx"]), ["plugins/next/PluginHost.tsx"]);
+  assert.deepEqual(goneFrom(named.slice(1)), ["plugins/PluginCard.tsx"]);
 });
 
 test("a file asks the person when it names what opens a question, not when a comment does", () => {

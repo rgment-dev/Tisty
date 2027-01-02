@@ -3,7 +3,6 @@ import {
   deleteThrough,
   liveThrough,
   type Parcel,
-  type Provider,
   renewThrough,
   SHARE_METHODS,
   SHARE_WITHIN_MS,
@@ -12,6 +11,7 @@ import {
   shareThrough,
 } from "../plugins/calls/sharing/sharing";
 import type { Bridge } from "../plugins/kept/bridge";
+import type { Provider } from "../plugins/kept/providing";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 
 const pass: SharePass = { id: "sender-plugin", hosts: ["a.example.com"] };

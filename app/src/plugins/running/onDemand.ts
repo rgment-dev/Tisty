@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import type { Bridge } from "../kept/bridge";
 import { offered } from "../kept/offered";
-import { mayShare } from "../providing";
+import { mayShare } from "../kept/providing";
 import { kindsOf } from "./events";
 import { writesOf } from "./writing";
 

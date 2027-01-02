@@ -1,6 +1,6 @@
 import type { FolderHere } from "./api/pluginFolders";
 import { fill, t } from "./locales";
-import { type Pick, pickFolder } from "./plugins/folderWays";
+import { type Pick, pickFolder } from "./plugins/kept/folderWays";
 import type { Choice } from "./ui/Menu";
 
 interface Says {

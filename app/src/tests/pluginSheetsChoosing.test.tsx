@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 import { adopt, fill, t } from "../locales";
 import { sheetChoices } from "../plugins/calls/interface/pluginChoices";
 import { setOpen, setRunner } from "../plugins/kept/opened";
-import { chooseSheet, FOLDER, holderOf, seeWays, useSheetWays } from "../plugins/sheets";
+import { chooseSheet, FOLDER, holderOf, seeWays, useSheetWays } from "../plugins/kept/sheets";
 import PluginSheets, { PluginSheetAsk } from "../ui/PluginSheets";
 
 const plugin = (id: string, over: Partial<OpenPlugin> = {}): OpenPlugin => ({

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { type MountedCard, pluginCard } from "../../../api/pluginCards";
 import type { OpenPlugin } from "../../../api/pluginOpened";
 import { stored } from "../../../stored";
-import { useFolderWays } from "../../folderWays";
+import { useFolderWays } from "../../kept/folderWays";
 import { offered } from "../../kept/offered";
 import { official, useHosted } from "../../kept/opened";
+import { FOLDER, useSheetWays, useWaysRead } from "../../kept/sheets";
 import { CHOSEN, isOf, OF_TYPE, type Stands } from "../../kept/stands";
-import { FOLDER, useSheetWays, useWaysRead } from "../../sheets";
 import { cardFell } from "./around";
 
 const MOST_HEIGHTS = 200;
