@@ -1,6 +1,8 @@
 use super::*;
+use crate::docs::BODY_AT_MOST;
+use crate::mirror::calls::filled;
 use crate::mirror::parted::tests::Old;
-use crate::mirror::{Answer, Called, EarlierHere, MOST_CALLS, Shell, Side};
+use crate::mirror::{Answer, Called, EarlierHere, Given, Half, MOST_CALLS, Shell, Side};
 
 const FILE: &str = "s.json";
 const LINE: &str = r#""C:\Tisty\tisty.exe" run-script --name one.example:check.sh"#;
@@ -172,6 +174,20 @@ fn a_call_names_a_script_of_its_own_plugin_in_a_piece_of_json_and_nothing_else()
     let named = |line: &str| json!([{ "instead": "x", "script": "a.sh", "line": line }]);
     assert_eq!(fits(json!([call("x", "a.sh")])), Ok(()));
     assert_eq!(fits(named("start")), Ok(()));
+    let with = |more: serde_json::Value| {
+        let mut one = call("x", "a.sh");
+        one.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        json!([one])
+    };
+    for right in [
+        json!({ "gives": "program" }),
+        json!({ "gives": "args" }),
+        json!({ "within": true, "windows": "powershell" }),
+    ] {
+        assert_eq!(fits(with(right.clone())), Ok(()), "{right}");
+    }
     let many: Vec<_> = (0..=MOST_CALLS)
         .map(|one| call(&format!("{one}"), "a.sh"))
         .collect();
@@ -182,16 +198,84 @@ fn a_call_names_a_script_of_its_own_plugin_in_a_piece_of_json_and_nothing_else()
         json!([call("", "a.sh")]),
         json!([call("x", "a.sh"), call("x", "b.sh")]),
         named("a:b"),
+        with(json!({ "gives": "args", "within": true })),
+        with(json!({ "gives": "program", "windows": "cmd" })),
         json!(many),
     ] {
         assert_eq!(fits(wrong.clone()), Err(Unset::Calls), "{wrong}");
     }
     let one: Called = serde_json::from_value(call("x", "a.sh")).unwrap();
     assert_eq!(one.windows, Shell::Sh);
+    assert_eq!(serde_json::to_value(&one).unwrap(), call("x", "a.sh"));
     let mut whole = calling("key", json!([call("x", "a.sh")]));
     whole.to[0].part = None;
     assert_eq!(whole.fits(), Err(Unset::Calls));
     let mut line = calling("line", json!([call("x", "a.sh")]));
     line.to[0].at = "s.txt".into();
     assert_eq!(line.fits(), Err(Unset::Calls));
+}
+
+fn puts_in(piece: serde_json::Value, calls: serde_json::Value) -> Result<String, Why> {
+    let calls: Vec<Called> = serde_json::from_value(calls).unwrap();
+    let line = |one: &Called| match (one.script.as_str(), one.gives) {
+        ("none.sh", _) => Err(Why::Unapproved),
+        (_, Some(Half::Program)) => Ok(Given::Text("/opt/tisty".into())),
+        (_, Some(Half::Args)) => Ok(Given::List(vec!["run".into(), "a \"b\"".into()])),
+        ("odd.sh", None) => Ok(Given::Text("{line} {li}".into())),
+        (_, None) => Ok(Given::Text(LINE.into())),
+    };
+    filled(&piece.to_string(), &calls, &line).map(|(words, _)| words)
+}
+
+fn read_back(words: Result<String, Why>) -> serde_json::Value {
+    serde_json::from_str(&words.unwrap()).unwrap()
+}
+
+#[test]
+fn a_program_and_what_it_is_started_with_go_each_in_its_own_value() {
+    let calls = json!([
+        { "instead": "{program}", "script": "a.sh", "gives": "program" },
+        { "instead": "{args}", "script": "a.sh", "gives": "args" },
+    ]);
+    let piece = json!({ "command": "{program}", "args": "{args}", "note": "{args} and more" });
+    assert_eq!(
+        read_back(puts_in(piece, calls)),
+        json!({ "command": "/opt/tisty", "args": ["run", "a \"b\""], "note": "{args} and more" })
+    );
+}
+
+#[test]
+fn a_line_goes_among_other_words_only_where_the_call_says_it_may() {
+    let within =
+        |mark: &str, script: &str| json!({ "instead": mark, "script": script, "within": true });
+    let piece = json!({ "run": "ñ {line} || {line}; \"true\"", "whole": "{line}", "{line}": 1 });
+    let one = json!([within("{line}", "a.sh")]);
+    let run = format!("ñ {LINE} || {LINE}; \"true\"");
+    assert_eq!(
+        read_back(puts_in(piece.clone(), one)),
+        json!({ "run": run, "whole": LINE, "{line}": 1 })
+    );
+    let not = json!([{ "instead": "{line}", "script": "a.sh" }]);
+    assert_eq!(read_back(puts_in(piece.clone(), not))["run"], piece["run"]);
+    let missing = json!([within("{line}", "none.sh")]);
+    assert_eq!(puts_in(piece, missing), Err(Why::Unapproved));
+}
+
+#[test]
+fn what_a_line_says_is_never_taken_for_another_call_and_the_longest_mark_wins() {
+    let calls = json!([
+        { "instead": "{li", "script": "a.sh", "within": true },
+        { "instead": "{line}", "script": "odd.sh", "within": true },
+    ]);
+    assert_eq!(
+        read_back(puts_in(json!("x {line} {li"), calls)),
+        json!(format!("x {{line}} {{li}} {LINE}"))
+    );
+}
+
+#[test]
+fn a_piece_that_its_lines_make_too_long_is_not_made() {
+    let calls = json!([{ "instead": "x", "script": "a.sh", "within": true }]);
+    let long = "x".repeat(BODY_AT_MOST as usize / LINE.len() + 1);
+    assert_eq!(puts_in(json!(long), calls), Err(Why::TooBig));
 }

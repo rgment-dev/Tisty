@@ -8,7 +8,9 @@ use std::rc::Rc;
 
 use tisty_core::Paths;
 use tisty_core::State;
-use tisty_core::api::syncing::mirror::{self, Book, KeysSaid, Laid, Place, Ways, Why, unsigned};
+use tisty_core::api::syncing::mirror::{
+    self, Book, Given, KeysSaid, Laid, Place, Ways, Why, unsigned,
+};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::calls::files::{PlaceKind, PlaceState, PlaceUse};
@@ -333,10 +335,10 @@ impl<'a> Ground<'a> {
         }
     }
 
-    /// The line that calls a script here, for whatever reads the files of a place.
-    pub fn line(&self, by: &Whose, place: &str, one: &mirror::Called) -> Result<String, Why> {
+    /// What calls a script here, for whatever reads the files of a place.
+    pub fn line(&self, by: &Whose, place: &str, one: &mirror::Called) -> Result<Given, Why> {
         use tisty_core::api::programs::scripts;
-        use tisty_core::api::syncing::mirror::Shell;
+        use tisty_core::api::syncing::mirror::{Half, Shell};
 
         self.may_call(by, place)?;
         let (judged, lent) = (self.judged(by).ok_or(Why::Off)?, self.lent(by, place)?);
@@ -346,13 +348,20 @@ impl<'a> Ground<'a> {
         if !there.open {
             return Err(Why::Failed);
         }
-        let written = scripts::written_for_shells(&there.command, &key);
-        match one.windows {
-            _ if there.os != Os::Windows => Ok(written.sh),
-            Shell::Cmd => written.cmd.ok_or(Why::Unfit),
-            Shell::Powershell => Ok(written.powershell),
-            Shell::Sh => Ok(written.sh),
+        match one.gives {
+            Some(Half::Program) => return Ok(Given::Text(there.command)),
+            Some(Half::Args) => return Ok(Given::List(scripts::args(&key))),
+            None => (),
         }
+        let written = scripts::written_for_shells(&there.command, &key);
+        let line = match one.windows {
+            _ if there.os != Os::Windows => written.sh,
+            Shell::Cmd => written.cmd.ok_or(Why::Unfit)?,
+            Shell::Powershell if one.within => scripts::within_powershell(&there.command, &key),
+            Shell::Powershell => written.powershell,
+            Shell::Sh => written.sh,
+        };
+        Ok(Given::Text(line))
     }
 
     /// What another program does with a file there, when it obeys it or runs it.

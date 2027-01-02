@@ -13,14 +13,25 @@ pub struct Written {
     pub sh: String,
 }
 
+/// What the program is started with, each as it goes.
+pub fn args(key: &str) -> Vec<String> {
+    [RUNS, "--name", key].map(str::to_owned).to_vec()
+}
+
 // A key holds nothing a shell reads as its own, so only the path of the program is quoted.
 pub fn written(program: &str, key: &str) -> Written {
     let rest = format!("{RUNS} --name {key}");
     Written {
         cmd: in_cmd(program).map(|program| format!("{program} {rest}")),
-        powershell: format!("{BEGINS}; & {} {rest}; {ENDS}", in_powershell(program)),
+        powershell: format!("{}; {ENDS}", within_powershell(program, key)),
         sh: format!("'{}' {rest}", program.replace('\'', r"'\''")),
     }
+}
+
+/// The call for PowerShell inside more words. It leaves its code for them, where the whole line ends with it and nothing
+/// after it would run.
+pub fn within_powershell(program: &str, key: &str) -> String {
+    format!("{BEGINS}; & {} {RUNS} --name {key}", in_powershell(program))
 }
 
 // Handed one line, cmd may take off its first and last quote, unless the line starts with something else.

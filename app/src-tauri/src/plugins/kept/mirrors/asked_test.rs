@@ -380,3 +380,26 @@ fn new_files_are_taken_only_to_one_folder_kept_both_ways_with_one_place() {
     brings["way"] = json!("both");
     assert_eq!(asks(brings).unwrap_err(), Fault::invalid("from"));
 }
+
+#[test]
+fn a_half_of_a_line_is_for_no_shell_and_has_nothing_around_it() {
+    let call = |more: Value| {
+        let mut one = json!({ "instead": "{x}", "script": "a.sh" });
+        one.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        serde_json::from_value(one).map(called).unwrap()
+    };
+    let half = |more| call(more).map(|one| one.gives);
+    assert_eq!(half(json!({ "gives": "program" })), Ok(Some(Half::Program)));
+    assert_eq!(half(json!({ "gives": "args" })), Ok(Some(Half::Args)));
+    let among = call(json!({ "within": true, "windows": "powershell" })).unwrap();
+    assert!(among.within && among.windows == Shell::Powershell);
+    for wrong in [
+        json!({ "gives": "args", "windows": "sh" }),
+        json!({ "gives": "program", "windows": "cmd" }),
+        json!({ "gives": "program", "within": true }),
+    ] {
+        assert_eq!(half(wrong.clone()), Err(Fault::invalid("calls")), "{wrong}");
+    }
+}

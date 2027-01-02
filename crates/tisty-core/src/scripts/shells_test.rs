@@ -29,6 +29,13 @@ fn each_shell_reads_the_program_as_one_word() {
 }
 
 #[test]
+fn inside_more_words_powershell_goes_on_after_the_script() {
+    let program = r"C:\Program Files\Tisty\tisty.exe";
+    let within = within_powershell(program, "notes:s.sh:a");
+    assert_eq!(within, format!("{BEGINS}; & '{program}' {REST}"));
+}
+
+#[test]
 fn a_path_that_cmd_would_cut_starts_with_no_quote() {
     for path in [r"C:\Tools,v2\t.exe", r"C:\a=b\t.exe", r"\\nas\a;b\t.exe"] {
         assert_eq!(all(path).cmd.unwrap(), format!("@\"{path}\" {REST}"));
