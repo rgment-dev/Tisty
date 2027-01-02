@@ -39,7 +39,7 @@ the tests.
 ```sh
 npm install
 npm run build    # builds the plugin in package/
-npm run check    # runs the tests and every check of the directory
+npm run check    # tests and checks; the directory looks at more when you send it
 ```
 
 ## Licence
