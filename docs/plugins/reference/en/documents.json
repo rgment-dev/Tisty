@@ -288,7 +288,7 @@
         "folder": "Id of the folder to create it in. If omitted, the document is not placed in any folder.",
         "items": {
           "since": "1.1.0",
-          "said": "Several documents, in place of `text` and `folder`. All of them are created, or none."
+          "said": "Several documents, in place of `text` and `folder`. All of them are created, or none. The whole call must fit in one message of up to 1,000,000 characters."
         },
         "leaveTaken": {
           "since": "1.1.0",
@@ -314,7 +314,7 @@
           "said": "The document would exceed 500 KB.",
           "later": {
             "since": "1.1.0",
-            "said": "A document would exceed 500 KB, or all the ones in `items` together would exceed 5 MB."
+            "said": "A document would exceed 500 KB, or the whole call would exceed 1,000,000 characters."
           }
         },
         "unfit": "The text declares a document type that does not belong to the plugin, the folder does not accept this document, or a file it would reach already says something else and you did not send `leaveTaken`.",
@@ -1053,7 +1053,7 @@
         "folder": "Id of the folder to create it in. If omitted, the document is not placed in any folder.",
         "items": {
           "since": "1.1.0",
-          "said": "Several documents, in place of `text` and `folder`. All of them are created, or none."
+          "said": "Several documents, in place of `text` and `folder`. All of them are created, or none. The whole call must fit in one message of up to 1,000,000 characters."
         },
         "text": {
           "said": "Content of the document, in Markdown. Its first heading is the title of the document.",

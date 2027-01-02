@@ -531,7 +531,7 @@ impl Described for DocsCreate {
             (Refused::Locked, "The folder is locked or archived."),
             (
                 Refused::TooBig,
-                "A document would pass 500 KB, or all the items together 5 MB.",
+                "A document would pass 500 KB, or the whole call 1,000,000 characters.",
             ),
             (
                 Refused::Full,

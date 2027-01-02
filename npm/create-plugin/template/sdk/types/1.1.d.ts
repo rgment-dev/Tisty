@@ -1594,8 +1594,8 @@ export interface DocsCreateArgs {
   /** The id of the folder it goes in. Left out, it is loose. */
   readonly folder?: string;
   /**
-   * Up to 50 documents in place of text and folder, of 5 MB together at most. All of them are made,
-   * or none.
+   * Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000
+   * characters. All of them are made, or none.
    */
   readonly items?: readonly DocNew[];
   /**

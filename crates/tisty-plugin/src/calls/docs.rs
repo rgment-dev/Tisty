@@ -23,9 +23,8 @@ pub use listed::{ApartWhy, DocAbove, DocApart, DocListed, DocsListed};
 
 pub const LONGEST_BODY: usize = 200_000;
 pub const MOST_BYTES: u64 = 500 * 1024;
-/// The most documents one call makes, and the most all of them say together.
+/// The most documents one call makes.
 pub const MOST_MADE: usize = 50;
-pub const MOST_MADE_BYTES: u64 = 10 * MOST_BYTES;
 pub const LONGEST_DOC_ID: usize = 200;
 pub const LONGEST_NAME: usize = 200;
 pub const MOST_ENTRIES: usize = 200;
@@ -309,7 +308,7 @@ pub struct DocsCreate {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "Up to 50 documents in place of text and folder, of 5 MB together at most. All of them are made, or none.",
+            description = "Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000 characters. All of them are made, or none.",
             length(min = 1),
             extend("x-tisty-since" = "1.1")
         )

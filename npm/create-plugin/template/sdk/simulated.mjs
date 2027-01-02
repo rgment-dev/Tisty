@@ -45,6 +45,12 @@ const keptAs = ({ name, lines }) => ({ script: name, lines: lines ? lines.map((o
 // Something nobody has used yet.
 const quietOf = (of) => ({ of, activity: { about: [], days: [], ends: [], latest: [], notes: [], now: [], parts: [], places: [], score: null, since: null, slowest: [], slowMs: null, typicalMs: null, unseen: [], versions: [], who: [] } });
 const changed = (of) => ({ ...SETTLED, things: [of] });
+// Several made at once are named in things, in their order, and with try nothing is made.
+const made = (asked) => {
+  const several = asked?.items && !asked.try ? asked.items.map((_, at) => ({ doc: `simulated-${at + 1}` })) : [];
+  const unnamed = asked?.try || asked?.items;
+  return { ...WRITTEN, ...(unnamed && { id: "", print: "" }), answer: "done", things: several, review: null };
+};
 const drafted = (asked) => ({ draft: "simulated", to: { kind: "simulated" }, text: "", whenClosed: "save", whole: false, ...asked, print: WRITTEN.print, at: "2026-01-01T09:00:00Z", state: "same" });
 export const ANSWERS = {
   "tasks.list": { items: [], next: null },
@@ -75,7 +81,7 @@ export const ANSWERS = {
   "docs.update": WRITTEN,
   "docs.append": { ...WRITTEN, answer: "done", things: [], review: null },
   "docs.addEntry": { ...WRITTEN, entry: { entry: "simulated", print: "0".repeat(64) } },
-  "docs.create": (asked) => ({ ...WRITTEN, ...(asked?.try && { id: "", print: "" }), answer: "done", things: [], review: null }),
+  "docs.create": made,
   "docs.unflag": WRITTEN,
   "docs.moveEntry": { id: TASK.id, removed: true, title: null, entry: null, print: WRITTEN.print },
   "docs.updateEntry": { ...WRITTEN, entry: { entry: "simulated", print: "0".repeat(64) } },

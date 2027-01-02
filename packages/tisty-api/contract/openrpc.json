@@ -5122,7 +5122,7 @@
             "type": "string"
           },
           "items": {
-            "description": "Up to 50 documents in place of text and folder, of 5 MB together at most. All of them are made, or none.",
+            "description": "Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000 characters. All of them are made, or none.",
             "items": {
               "$ref": "#/components/schemas/DocNew"
             },
@@ -25813,7 +25813,7 @@
           }
         },
         {
-          "description": "Up to 50 documents in place of text and folder, of 5 MB together at most. All of them are made, or none.",
+          "description": "Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000 characters. All of them are made, or none.",
           "name": "items",
           "required": false,
           "schema": {
@@ -25879,7 +25879,7 @@
         "invalid": "The text is empty or has control characters, the folder is not an id, or items is empty, has too many, or comes beside text or folder.",
         "locked": "The folder is locked or archived.",
         "missing": "There is no such folder, or it is out of the reach of the plugin.",
-        "too-big": "A document would pass 500 KB, or all the items together 5 MB.",
+        "too-big": "A document would pass 500 KB, or the whole call 1,000,000 characters.",
         "unfit": "The text claims a type that is not the plugin's own, or the folder takes no such document. Or a file a document for assistants would reach already says something else, and leaveTaken was not sent."
       },
       "x-tisty-limits": {

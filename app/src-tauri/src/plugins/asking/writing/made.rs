@@ -2,7 +2,7 @@ use serde_json::Value;
 use tisty_core::api::documents::docs::{self, Doc};
 use tisty_core::api::documents::places::Making as Makes;
 use tisty_core::api::syncing::agents;
-use tisty_plugin::calls::docs::{DocsCreate, MOST_MADE_BYTES, New};
+use tisty_plugin::calls::docs::{DocsCreate, New};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::manifest::Root;
@@ -16,10 +16,6 @@ use crate::viewing::Stirred;
 impl Asked<'_> {
     pub(super) fn created(&self, asked: &DocsCreate) -> Result<Written, Fault> {
         let all = asked.all()?;
-        let said: usize = all.iter().map(|(text, _)| text.len()).sum();
-        if asked.several() && said as u64 > MOST_MADE_BYTES {
-            return Err(Refused::TooBig.into());
-        }
         for (text, _) in &all {
             self.may_say(body(text)?, asked.several())?;
         }

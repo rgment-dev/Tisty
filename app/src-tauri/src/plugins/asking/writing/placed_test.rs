@@ -266,7 +266,7 @@ fn one_document_that_cannot_be_made_makes_none_of_them() {
     let at = mine.to_string();
     let good = json!({"text": "# One", "folder": at});
     let beside = |other: Value| json!({"items": [good, other]});
-    let big = json!({"text": "x".repeat(500 * 1024), "folder": at});
+    let big = json!({"text": "x".repeat(500 * 1024 + 1), "folder": at});
     let invalid = Fault::invalid;
     for (args, refused) in [
         (beside(json!({"text": "# Two"})), Refused::Missing.into()),
@@ -275,7 +275,7 @@ fn one_document_that_cannot_be_made_makes_none_of_them() {
             Refused::Unfit.into(),
         ),
         (beside(json!({"text": " ", "folder": at})), invalid("text")),
-        (json!({"items": vec![big; 11]}), Refused::TooBig.into()),
+        (json!({"items": [good, big]}), Refused::TooBig.into()),
         (json!({"items": vec![&good; 51]}), invalid("items")),
         (json!({"items": []}), invalid("items")),
         (json!({}), invalid("text")),

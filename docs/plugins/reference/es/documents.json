@@ -288,7 +288,7 @@
         "folder": "Identificador de la carpeta donde se crea. Si se omite, el documento queda sin carpeta.",
         "items": {
           "since": "1.1.0",
-          "said": "Varios documentos, en lugar de `text` y `folder`. Se crean todos o ninguno."
+          "said": "Varios documentos, en lugar de `text` y `folder`. Se crean todos o ninguno. La llamada completa tiene que caber en un mensaje de hasta 1 000 000 de caracteres."
         },
         "leaveTaken": {
           "since": "1.1.0",
@@ -314,7 +314,7 @@
           "said": "El documento superaría los 500 KB.",
           "later": {
             "since": "1.1.0",
-            "said": "Un documento superaría los 500 KB, o todos los de `items` juntos superarían los 5 MB."
+            "said": "Un documento superaría los 500 KB, o la llamada completa superaría 1 000 000 de caracteres."
           }
         },
         "unfit": "El texto declara un tipo de documento que no pertenece al plugin, la carpeta no admite este documento, o un archivo al que llegaría ya dice otra cosa y no enviaste `leaveTaken`.",
@@ -1053,7 +1053,7 @@
         "folder": "Identificador de la carpeta donde se crea. Si se omite, el documento queda sin carpeta.",
         "items": {
           "since": "1.1.0",
-          "said": "Varios documentos, en lugar de `text` y `folder`. Se crean todos o ninguno."
+          "said": "Varios documentos, en lugar de `text` y `folder`. Se crean todos o ninguno. La llamada completa tiene que caber en un mensaje de hasta 1 000 000 de caracteres."
         },
         "text": {
           "said": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
