@@ -10,11 +10,11 @@ use tisty_plugin::calls::mirror::{MirrorDoes, MirrorRan, MirrorRun};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
 
+use super::foreseen;
 use super::here::{Ground, named};
 use super::list::Looked;
-use super::setting;
 use crate::Session;
-use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::{DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer};
 
 /// All there was to do, right before it was done.
@@ -55,7 +55,7 @@ fn names(looked: &Looked, plugin: &dyn Mirrored, asked: &MirrorRun) -> Result<Op
     }
     let seen = |kept: &_| plugin.knows_of(state, kept);
     let of = asked.of.0.as_ref();
-    of.map(|of| super::one_of(looked, plugin, of, &seen))
+    of.map(|of| super::allowed::one_of(looked, plugin, of, &seen))
         .transpose()
 }
 
@@ -83,7 +83,7 @@ impl Before {
         (asked, only): (&MirrorRun, Option<Of>),
         stood: &[Stood],
     ) -> MirrorRan {
-        let reads = plugin.holds(super::DOCS);
+        let reads = plugin.holds(DOCS);
         let by = plugin.whose();
         let asked = |key: &str| (asked.mirror.0.as_ref()).is_none_or(|one| one.as_str() == key);
         let all = self.looked.state.mirrors();
@@ -92,7 +92,7 @@ impl Before {
             .map(|one| (mirror_of(&by, one.key), one.union))
             .collect();
         // Which documents those take says what is in them, so to who may not read any it is only told that they wait.
-        let hides = |one: &Union| !reads && super::chosen_by_words(one);
+        let hides = |one: &Union| !reads && super::allowed::chosen_by_words(one);
         let hidden = all.iter().any(|(_, one)| one.as_ref().is_some_and(hides));
         let held = self.laid.held.iter().any(|one| {
             let its = one.doc.is_none() || only.is_none() || one.doc == only;
@@ -126,9 +126,9 @@ impl Before {
         let (changes, more) = match reads {
             true => {
                 let kept = (&self.book, &mine);
-                setting::changes(looked, &ground, plugin, &self.laid, &self.seen, kept)
+                foreseen::changes(looked, &ground, plugin, &self.laid, &self.seen, kept)
             }
-            false => setting::unnamed(looked, &ground, plugin, &self.laid, &mine),
+            false => foreseen::unnamed(looked, &ground, plugin, &self.laid, &mine),
         };
         let changes: Vec<_> = changes.into_iter().map(|one| one.change).collect();
         let waits = hidden || held || changes.iter().any(|one| one.does == MirrorDoes::Wait);

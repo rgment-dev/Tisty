@@ -8,13 +8,12 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::MirrorDrop;
 use tisty_plugin::record::Installed;
 
-use super::in_settings::{record_of, unkept};
 use super::list::Looked;
-use super::pausing::Who;
+use super::pausing::{Who, unkept};
 use super::undoing::{self, Looks, OUT, Shown, Undoing, on_this_one};
 use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::kept::from_window::{self, record_of};
 use crate::plugins::kept::synced::whose;
-use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session};
 
 /// What the person is being shown, apart from what a plugin asks them: neither takes the place of the other.
@@ -67,7 +66,7 @@ pub fn plugin_mirror_removal(
     removing: tauri::State<'_, Removing>,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<Removal> {
-    setup::main_or_its_own(&window, &id)?;
+    from_window::main_or_its_own(&window, &id)?;
     let record = record_of(&session, &id)?;
     crate::session::caught_up(&session).map_err(|_| Refusal::of("unwritable"))?;
     let looks = &on_this_one;
@@ -83,7 +82,7 @@ pub fn plugin_mirror_remove(
     removing: tauri::State<'_, Removing>,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
-    setup::main_or_its_own(&window, &id)?;
+    from_window::main_or_its_own(&window, &id)?;
     let still = || record_of(&session, &id).ok();
     let asked = (&*id, &*sheet, window.label());
     let told = undoing::said_yes(&app, &removing.0, asked, &still);

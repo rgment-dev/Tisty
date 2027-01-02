@@ -1,7 +1,10 @@
+use std::sync::Mutex;
+
 use tauri::Manager;
+use tisty_plugin::record::Installed;
 
 use crate::viewing::{self, Shown, Views};
-use crate::{Answer, Refusal};
+use crate::{Answer, Refusal, Session, held};
 
 pub const MAIN: &str = "main";
 
@@ -50,4 +53,10 @@ pub fn judged(views: &Views, label: &str, plugin: Option<&str>) -> Answer<()> {
     may(views, label, plugin)
         .then_some(())
         .ok_or_else(|| Refusal::of("notAllowed"))
+}
+
+/// What the person approved of it, whether it is open or not.
+pub(crate) fn record_of(session: &Mutex<Session>, id: &str) -> Answer<Installed> {
+    let plugins = held(session).paths.plugins();
+    tisty_plugin::approved::record(&plugins, id).ok_or_else(|| Refusal::of("gone"))
 }

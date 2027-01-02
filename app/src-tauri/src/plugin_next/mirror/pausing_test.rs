@@ -1,8 +1,10 @@
 use serde_json::{Value, json};
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
+use super::super::placed_still::{going, turned};
 use super::*;
 use crate::plugins::kept::found::doc_named;
+use tisty_plugin::record::Installed;
 
 fn asked(said: Value) -> MirrorPause {
     serde_json::from_value(said).unwrap()

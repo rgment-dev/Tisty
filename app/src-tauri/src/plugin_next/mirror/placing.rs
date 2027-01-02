@@ -12,12 +12,12 @@ use tisty_plugin::closed::{Shut, written};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::in_settings::record_of;
 use super::list::Looked;
 use crate::plugin_next::live::moved;
 use crate::plugins::asking::placed::{self, Shown};
 use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::from_window::{self, record_of};
 use crate::plugins::kept::placed::{granted, may, read};
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
@@ -111,7 +111,7 @@ pub fn plugin_mirror_place(
     session: tauri::State<'_, Mutex<Session>>,
     approved: tauri::State<'_, Approved>,
 ) -> Answer<Shown> {
-    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
+    from_window::main_or_its_own(&window, &id)?;
     // The yes is taken only for one that is open.
     if approved.record(&id).is_none() {
         return Err(Refusal::of("stopped"));
@@ -134,7 +134,7 @@ pub fn plugin_mirror_not_here(
     place: String,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
-    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
+    from_window::main_or_its_own(&window, &id)?;
     left_out(&session, &record_of(&session, &id)?, (&mirror, &place))?;
     moved(&app, MIRROR, Some(&id));
     crate::plugins::kept::mirrors::waking::noted(&app);

@@ -2,7 +2,6 @@
 //! They see it whole, with every reason it waits for, and their yes is for that alone.
 
 use std::ops::Range;
-use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::json;
@@ -11,17 +10,13 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_core::event::Whose;
 use tisty_plugin::package::sha256;
-use tisty_plugin::record::Installed;
 
-use super::clashes::{
-    Asks, Chosen, ClashTold, Kept, Spotted, Table, heard, may_answer, name, on_table, written,
-};
+use super::clashes::{Asks, Chosen, ClashTold, Kept, Spotted, Table, name};
 use super::here;
-use super::list::Looked;
 use super::naming::ShownScript;
 use super::unborn::Becomes;
 use crate::plugins::kept::compared::{Looked as Compared, lines_seen, looked as compared};
-use crate::{Answer, Refusal, Session};
+use crate::{Answer, Refusal};
 
 /// Every reason, in the order they are told.
 const WHYS: [&str; 7] = [
@@ -334,7 +329,7 @@ impl Table<'_> {
     }
 
     /// What to write down of a yes, only while all of it is as the person saw it.
-    fn let_go(&self, review: &str, print: &str) -> Answer<Chosen> {
+    pub(super) fn let_go(&self, review: &str, print: &str) -> Answer<Chosen> {
         let group = self.group_of(review)?;
         if group.print() != print {
             return Err(Refusal::of("reviewChanged"));
@@ -378,30 +373,6 @@ fn asks_of(keep: Side) -> Asks {
         Side::Doc => Asks::Out,
         Side::File => Asks::In,
     }
-}
-
-#[tauri::command(async)]
-pub fn waiting_let(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    review: String,
-    print: String,
-) -> Answer<()> {
-    use tauri::Manager;
-    may_answer(&window, &session, &review)?;
-    let tells = settled(&session, Looked::wanted, (&review, &print))?;
-    heard(window.app_handle(), tells);
-    Ok(())
-}
-
-/// Written down alone: the next round looks at all of it again and does it.
-pub(crate) fn settled(
-    session: &Mutex<Session>,
-    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
-    (review, print): (&str, &str),
-) -> Answer<Option<String>> {
-    let chosen = on_table(session, wanted, |table| table.let_go(review, print))?;
-    written(session, chosen)
 }
 
 #[cfg(test)]

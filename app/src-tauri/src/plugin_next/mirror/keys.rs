@@ -4,25 +4,19 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::sync::Mutex;
 
-use tauri::Manager;
 use tisty_core::api::sharing::veiled::{self, Hides, Seal, VeilKey};
 use tisty_core::api::syncing::mirror::{
     Act, Arriving, Book, Foreseen, Keys, Leaving, Thing, Why, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::{Paths, State};
-use tisty_plugin::calls::Refused;
 
-use super::clashes::{self, Asks, ClashTold, Table, may_answer, on_table};
-use super::list::Looked;
+use super::clashes::{self, Asks, ClashTold, Table};
 use crate::plugin_passing::{
     self, Holding, Outlets, Readers, Source, SourceKind, Toward, Word, kept,
 };
-use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::mirrors::waking::{Wake, noted, wake};
-use crate::{Answer, Refusal, Session};
+use crate::{Answer, Refusal};
 
 /// Some that go to one place, or come from it, for the person to say of all of them at once.
 #[derive(Debug)]
@@ -326,7 +320,7 @@ impl Table<'_> {
     }
 
     /// The one that is named, and after it all the others that are to go to that very place, or to come from it.
-    fn unsaid(&self, review: &str) -> Answer<Unsaid> {
+    pub(super) fn unsaid(&self, review: &str) -> Answer<Unsaid> {
         let gone = || Refusal::of("clashGone");
         let mut waiting: Vec<_> = self.with_keys().collect();
         waiting.sort_by_key(|(_, _, name)| name != review);
@@ -353,38 +347,6 @@ impl Table<'_> {
             all: std::iter::once(first.what).chain(rest).collect(),
         })
     }
-}
-
-/// Asked in the main window of Tisty, whoever's window it is asked from. Whether they said something.
-#[tauri::command]
-pub async fn mirror_keys_ask(window: tauri::WebviewWindow, review: String) -> Answer<bool> {
-    // It waits for the person, however long they take.
-    let asked = tauri::async_runtime::spawn_blocking(move || asked(&window, &review));
-    asked.await.map_err(|_| Refusal::of("clashUnread"))?
-}
-
-fn asked(window: &tauri::WebviewWindow, review: &str) -> Answer<bool> {
-    let app = window.app_handle();
-    let session = app.state::<Mutex<Session>>();
-    may_answer(window, &session, review)?;
-    let Unsaid { plugin, from, all } =
-        on_table(&session, Looked::wanted, |table| table.unsaid(review))?;
-    let record = app.state::<Approved>().record(&plugin);
-    let record = record.ok_or_else(|| Refusal::of("clashGone"))?;
-    let stopped = || app.get_webview_window(window.label()).is_none();
-    match plugin_passing::asked_in_a_review(app, &record, &all, &from, &stopped) {
-        Ok(_) => {}
-        Err(Refused::Cancelled) => return Ok(false),
-        Err(Refused::Changed) => return Err(Refusal::of("reviewChanged")),
-        Err(Refused::Failed) => return Err(Refusal::of("unwritable")),
-        Err(_) => return Err(Refusal::of("clashGone")),
-    }
-    let said = plugin_passing::kept_of(app, &record, &from, &all[0]).is_some();
-    if said {
-        noted(app);
-        wake(app, Wake::Look);
-    }
-    Ok(said)
 }
 
 #[cfg(test)]

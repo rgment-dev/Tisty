@@ -7,6 +7,7 @@ use super::super::here::tests::{EVERY, RUNS, Room, approves, holding, holding_as
 use super::super::naming::Yes;
 use super::*;
 use crate::plugins::kept::synced::whose;
+use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes};
 
 /// Shows a computer to who looks at it.
 pub(crate) type Shows<'a> = &'a dyn Fn(&mut dyn FnMut(&Computer<'_>));
