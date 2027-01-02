@@ -247,9 +247,10 @@ function Shown({
   locked = false,
   editing = false,
   onFailed = undefined as ((name: string) => void) | undefined,
+  asleep = false,
 }) {
   const card = { doc: one, file, id: "01R", editing, locked, ...hands };
-  return <LentCard card={card} writing={editing} onFailed={onFailed} />;
+  return <LentCard card={card} writing={editing} onFailed={onFailed} asleep={asleep} />;
 }
 
 const last = () => made[made.length - 1];
@@ -912,6 +913,21 @@ describe("what a card asks to write", () => {
     expect(asks.order).toEqual(["saved", "ran"]);
     expect(hands.onEdit).not.toHaveBeenCalled();
     expect(desk.papersChanged).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing once its document was left, though the person had just pressed in it", async () => {
+    setOpen([plugin({ id: "agents", provenance: "reviewedToChangeTisty", speaksNext: true })]);
+    const view = await opened();
+    const { methods, acted } = last();
+    view.rerender(<Shown asleep />);
+    acted();
+
+    await expect(methods["processes.run"].run({})).rejects.toThrow("denied");
+    await expect(methods["agents.runHook"].run({})).rejects.toThrow("denied");
+    view.rerender(<Shown />);
+    await act(async () => void (await methods["processes.run"].run({})));
+
+    expect(asks.order).toEqual(["saved", "ran"]);
   });
 
   it("counts a hook from now on and leaves the person writing", async () => {

@@ -173,10 +173,12 @@ export default function PluginCard(props: Props) {
         throw new BridgeRefusal("failed");
       });
     };
+    // Out of sight it asks nothing, not even with the yes the person gave before leaving.
+    const seen = handWhile(() => here && !now.current.asleep, gesture);
     const asking: Hand = {
       ...hand,
       claimToAsk: async () => {
-        const claim = await hand.claimToAsk();
+        const claim = await seen.claimToAsk();
         if (claim) await kept();
         return claim;
       },

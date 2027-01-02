@@ -2720,6 +2720,17 @@ document.body.append(old, well);`;
     assert.deepEqual(said(["ui.views", "ui.blocks"], { calls: '<script>call("docs.listBlocks")</script>' }), [], "another page needs it for a call");
   });
 
+  await t.test("lets a card run a script only in a plugin of 1.1, and any other page in both", async () => {
+    const { answering: asked } = await its("simulated.mjs");
+    const run = async (api, page) => {
+      const told = { ...FULL, methods: { "processes.run": ["processes.run"] }, permissions: [{ id: "processes.run" }] };
+      const said = await asked({ told, api, granted: new Set(["processes.run"]) })("index.html", "processes.run", {}, () => {}, page);
+      return said.error ?? said.value.answer;
+    };
+    assert.equal(await run("1.0.0", "card"), "unknown");
+    for (const [api, page] of [["1.1.0", "card"], ["1.0.0", "view"], ["1.1.0", "view"]]) assert.equal(await run(api, page), "declined");
+  });
+
   await t.test("takes a reminder for a notice, and any other change of a task for none", async () => {
     const { answering: asked } = await its("simulated.mjs");
     const told = { ...FULL, methods: { "tasks.update": ["tasks.change"] }, permissions: ["tasks.change", "notices.show"].map((id) => ({ id })) };
