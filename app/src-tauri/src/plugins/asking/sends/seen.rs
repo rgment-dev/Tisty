@@ -216,6 +216,7 @@ impl Seen {
         self.bytes.len()
     }
 
+    #[cfg(test)]
     pub fn pages(&self) -> usize {
         self.pages.len()
     }

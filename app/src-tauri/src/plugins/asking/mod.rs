@@ -12,8 +12,6 @@ pub(crate) mod placed;
 pub(crate) mod reviews;
 pub(crate) mod run_once;
 pub(crate) mod scripts;
-// Whole, and only links go through it yet: each other way out does as it is connected.
-#[allow(dead_code)]
 pub(crate) mod sends;
 pub(crate) mod sign_in;
 pub(crate) mod site;

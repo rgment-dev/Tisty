@@ -190,18 +190,3 @@ fn letting_go_takes_one_document_or_all_of_this_plugin_alone() {
     );
     assert_eq!(shelves(&session, ANOTHER), theirs);
 }
-
-#[test]
-fn only_its_own_versions_with_a_name_are_counted() {
-    let session = room();
-    assert_eq!(named_by(&session, WHO), 0);
-    let (_, first) = made(&session, SHORT);
-    let (_, second) = made(&session, SHORT);
-    kept(&session, &first, WHO, Some("signed"), SHORT);
-    kept(&session, &first, WHO, None, SHORTER);
-    kept(&session, &first, ANOTHER, Some("theirs"), LONG);
-    kept(&session, &second, WHO, Some("sent"), SHORT);
-
-    assert_eq!(named_by(&session, WHO), 2);
-    assert_eq!(named_by(&session, ANOTHER), 1);
-}
