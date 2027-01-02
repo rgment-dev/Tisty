@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tisty_core::model::FolderId;
 
-use super::testing::pass;
+use super::testing::{pass, stands_without, talked};
 use super::*;
 
 const DOCS: &str = "docs.read";
@@ -251,6 +251,29 @@ fn who_takes_the_whole_record_ends_with_anything_taken_back() {
         &pass,
         &[all(DOCS), all(TASKS), all("links.read")]
     ));
+}
+
+#[test]
+fn a_call_asked_apart_leans_on_the_leave_to_ask_only_where_it_talked() {
+    const RUNS: &str = "processes.run";
+    let room = tempfile::tempdir().unwrap();
+    let mut record = holding(&[all(RUNS), all(CONFIRMED), all(DOCS)]);
+    for (id, talks) in [("apart-and-talked", true), ("apart-and-quiet", false)] {
+        record.id = id.to_owned();
+        let session = talked(room.path(), "apart-and-talked");
+        let pass = let_in(record.clone(), Method::ProcessesRun).unwrap();
+
+        assert_eq!(pass.asked_apart(&session), Ok(talks));
+
+        assert_eq!(stands_without(&pass, CONFIRMED), !talks);
+        assert!(!stands_without(&pass, RUNS));
+        assert!(stands_without(&pass, DOCS));
+    }
+    record.id = "apart-and-talked".to_owned();
+    record.granted.retain(|one| one.id != CONFIRMED);
+    let shut = let_in(record, Method::ProcessesRun).unwrap();
+    let refused = shut.asked_apart(&talked(room.path(), "apart-and-talked"));
+    assert_eq!(refused, Err(shut.lacks(CONFIRMED)));
 }
 
 #[test]

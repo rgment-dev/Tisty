@@ -15,7 +15,6 @@ use url::Url;
 use crate::plugin_bridge::agents::again;
 use crate::plugin_bridge::calls::Calls;
 use crate::plugins::Pass;
-use crate::plugins::asking::letting;
 use crate::plugins::asking::opening::{Stands, at_ease, shown_first};
 use crate::plugins::asking::words::{Words, read_whole};
 use crate::plugins::kept::approved::Approved;
@@ -162,13 +161,13 @@ fn followed(
     }
     let to = Url::parse(to.trim()).map_err(|_| Refused::Failed)?;
     // One that talked with an agent and may not ask sends nothing, not even an address the person wrote.
-    letting::allowed_now(&session, pass.whole())?;
+    pass.asks_first(&session)?;
     if theirs {
         return crate::linking::sent_out(to.as_str()).map_err(|_| Refused::Failed.into());
     }
     let gone = || left() || !pass.stands(&approved);
     let stands = Stands::of(kept, pass.id());
-    shown_first(app, pass.whole(), (to, stands), &gone).map(drop)
+    shown_first(app, pass, (to, stands), &gone).map(drop)
 }
 
 /// Whether that plugin still reads a document, and the document still links to that address.

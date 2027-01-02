@@ -18,11 +18,10 @@ use tisty_plugin::calls::asks::{
 };
 use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::{Cause, Fault, Refused, read};
-use tisty_plugin::record::Installed;
 
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::agents::again;
-use crate::plugin_bridge::{Calls, Ticket, admitted};
+use crate::plugin_bridge::{Calls, Ticket};
 use crate::plugins::Pass;
 use crate::plugins::asking::letting::Letting;
 use crate::plugins::asking::sends::{Item, Leaves, Leaving, To, What, Works};
@@ -158,7 +157,7 @@ fn breaks_unseen(name: &str, script: &str) -> bool {
 }
 
 /// What the window shows the person before it runs. Nothing is remembered: each run is asked for.
-pub fn look(record: &Installed, asked: Asked) -> Result<Looked, Refused> {
+pub fn look(plugin: &str, asked: Asked) -> Result<Looked, Refused> {
     let with = runs_with(&asked)?;
     let looked = Looked {
         ticket: ulid::Ulid::generate().to_string(),
@@ -170,17 +169,17 @@ pub fn look(record: &Installed, asked: Asked) -> Result<Looked, Refused> {
         seconds: asked.seconds,
         more: asked.more.shown(),
     };
-    waiting().insert(record.id.clone(), (looked.ticket.clone(), asked));
+    waiting().insert(plugin.to_owned(), (looked.ticket.clone(), asked));
     Ok(looked)
 }
 
 /// The same once what it names of this computer is found.
-pub fn look_here(record: &Installed, asked: Asked, paths: Option<&Paths>) -> Result<Looked, Fault> {
+pub fn look_here(pass: &Pass, asked: Asked, paths: Option<&Paths>) -> Result<Looked, Fault> {
     let asked = {
         let paths = paths.ok_or(Refused::Failed)?;
-        more::placed(asked, record, &paths.private())?
+        more::placed(asked, pass, &paths.private())?
     };
-    Ok(look(record, asked)?)
+    Ok(look(pass.id(), asked)?)
 }
 
 fn runs_with(asked: &Asked) -> Result<String, Refused> {
@@ -223,10 +222,10 @@ pub(crate) fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
 }
 
 /// What the person said yes to with that ticket. The yes comes later than the call, so it is asked again whether it may.
-pub fn agreed(record: &Installed, ticket: &str) -> Result<Asked, Refused> {
-    admitted(record, Method::ProcessesRun)?;
+pub fn agreed(pass: &Pass, ticket: &str) -> Result<Asked, Refused> {
+    pass.needs(Method::ProcessesRun.permission())?;
     let (_, asked) = waiting()
-        .remove(&record.id)
+        .remove(pass.id())
         .filter(|(one, _)| one == ticket)
         .ok_or(Refused::Missing)?;
     Ok(asked)
@@ -234,7 +233,7 @@ pub fn agreed(record: &Installed, ticket: &str) -> Result<Asked, Refused> {
 
 /// The very script the person read runs, once.
 pub fn run(
-    record: &Installed,
+    pass: &Pass,
     asked: Asked,
     scratch: &Path,
     shown: Shown<'_>,
@@ -256,12 +255,12 @@ pub fn run(
         .args(args)
         .arg(&copy)
         .current_dir(&room)
-        .env(NAME_VAR, &record.id);
+        .env(NAME_VAR, pass.id());
     // The call may have ended, or the plugin gone, while this waited for its turn.
     if stopped() {
         return Err(Refused::Cancelled);
     }
-    let place = shown.runs.begin(record, &asked.name, shown.tell);
+    let place = shown.runs.begin(pass.who(), &asked.name, shown.tell);
     let ran = processes::run_held(
         Started {
             command,
@@ -280,7 +279,7 @@ pub fn run(
     if stopped() {
         return Err(Refused::Cancelled);
     }
-    if record.speaks_next() {
+    if pass.speaks_next() {
         return Ok(more::ended(ran, None));
     }
     Ok(Ran {
@@ -347,14 +346,14 @@ pub async fn plugin_process_yes(
     held_run(app, pass, place, move |run| {
         let what = || leaving(run.pass.id(), &ticket);
         run.letting.unasked(apart).out_unless_asked(what)?;
-        let asked = agreed(run.pass.whole(), &ticket)?;
+        let asked = agreed(run.pass, &ticket)?;
         let paths = held(run.session).paths.clone();
         if asked.more.asks() {
             return Ok(more::run(run.pass, asked, &paths, run.shown, run.stopped)?);
         }
         let scratch = paths.plugin_runs();
         Ok(self::run(
-            run.pass.whole(),
+            run.pass,
             asked,
             &scratch,
             run.shown,

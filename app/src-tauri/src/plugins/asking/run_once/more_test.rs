@@ -5,6 +5,7 @@ use tisty_core::api::syncing::agents::hook_run;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::files::PlaceKind;
 use tisty_plugin::placed::Placed;
+use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::plugins::asking::run_once::look;
@@ -73,7 +74,8 @@ impl Lab {
     }
 
     fn asks(&self, args: &Value) -> Result<Asked, Fault> {
-        placed(process::asked(args)?, &self.who, &self.paths.private())
+        let pass = let_in(self.who.clone(), Method::ProcessesRun)?;
+        placed(process::asked(args)?, &pass, &self.paths.private())
     }
 
     fn runs(&self, asked: Asked) -> Result<Ran, Refused> {
@@ -135,7 +137,7 @@ fn a_script_works_in_the_folder_the_person_gave_and_leaves_nothing_of_tistys_the
     );
 
     let asked = lab.asks(&args).unwrap();
-    let shown = json(&look(&lab.who, asked.clone()).unwrap());
+    let shown = json(&look(&lab.who.id, asked.clone()).unwrap());
     assert_eq!(shown["at"], json!(archive.to_string_lossy()));
     assert_eq!(json(&lab.runs(asked).unwrap())["code"], 0);
 
@@ -198,7 +200,7 @@ fn a_key_in_what_it_is_sent_is_told_to_the_person_and_one_it_writes_comes_covere
     let asked = lab.asks(&args).unwrap();
 
     assert_eq!(
-        json(&look(&lab.who, asked.clone()).unwrap())["secretInInput"],
+        json(&look(&lab.who.id, asked.clone()).unwrap())["secretInInput"],
         true
     );
     let told = json(&lab.runs(asked).unwrap());
@@ -246,6 +248,7 @@ fn what_it_is_sent_has_a_limit_and_one_made_for_1_0_asks_for_none_of_this() {
     );
 
     let old = plugin("limits-of-a-run-old", "1.0.0");
+    let old = let_in(old, Method::ProcessesRun).unwrap();
     let private = lab.paths.private();
     for (field, more) in [
         ("input", json!({ "input": "a" })),
@@ -271,7 +274,7 @@ fn another_input_folder_or_answer_is_another_question() {
     lab.gives(&[("archive", &archive)]);
     let print = |more: Value| {
         let asked = lab.asks(&asking("cat", "exit", &more)).unwrap();
-        json(&look(&lab.who, asked).unwrap())["print"].clone()
+        json(&look(&lab.who.id, asked).unwrap())["print"].clone()
     };
     let all = [
         json!({}),
@@ -299,7 +302,7 @@ fn one_that_talked_shows_all_it_would_run_with_before_it_leaves() {
     let vars = json!({ "TISTY_HOOK_EVENT": "Stop" });
     let more = json!({ "input": "milk\n", "output": true, "place": "archive", "vars": vars });
     let asked = lab.asks(&asking("cat", "exit", &more)).unwrap();
-    let ticket = json(&look(&lab.who, asked).unwrap())["ticket"].clone();
+    let ticket = json(&look(&lab.who.id, asked).unwrap())["ticket"].clone();
 
     let leaving = process::leaving(&lab.who.id, ticket.as_str().unwrap())
         .unwrap()
@@ -336,7 +339,10 @@ fn a_script_gets_the_values_it_is_given_and_the_person_sees_each() {
     let asked = lab
         .asks(&args(&json!({ "vars": vars, "output": true })))
         .unwrap();
-    assert_eq!(json(&look(&lab.who, asked.clone()).unwrap())["vars"], vars);
+    assert_eq!(
+        json(&look(&lab.who.id, asked.clone()).unwrap())["vars"],
+        vars
+    );
     let told = json(&lab.runs(asked).unwrap());
     assert_eq!(
         told["output"]["text"],
@@ -345,7 +351,7 @@ fn a_script_gets_the_values_it_is_given_and_the_person_sees_each() {
 
     assert_eq!(lab.told(&args(&json!({ "vars": vars })))["code"], 0);
     assert_eq!(lab.told(&args(&json!({ "vars": {} })))["code"], 4);
-    let without = look(&lab.who, lab.asks(&args(&json!({}))).unwrap()).unwrap();
+    let without = look(&lab.who.id, lab.asks(&args(&json!({}))).unwrap()).unwrap();
     assert!(json(&without).get("vars").is_none());
 }
 

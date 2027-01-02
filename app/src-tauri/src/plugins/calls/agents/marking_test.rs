@@ -11,9 +11,9 @@ use tisty_plugin::manifest::Reach;
 use super::*;
 use crate::answers::agents_sync::tests::{HERE, doc_here};
 use crate::answers::hooks_original::tests::{SCRIPT, body, set, written};
-use crate::plugin_bridge::admitted;
 use crate::plugins::asking::agents::hooks::tests::{CLAUDE, GUARD, Lab, lab, lab_of, plugin};
 use crate::plugins::calls::agents::tests::{grant, hide_from_plugins};
+use crate::plugins::door::pass::let_in;
 use crate::plugins::door::pass::testing::passing;
 use tisty_plugin::record::Installed;
 
@@ -194,10 +194,11 @@ fn marking_asks_the_permission_the_other_hook_methods_ask() {
     let mut without = plugin("marking-without");
     without.granted.retain(|one| one.id != "agents.hooks");
 
-    let refused = admitted(&without, Method::AgentsSetMeterMark);
+    let refused = |method| let_in(without.clone(), method).err();
+    let marks = refused(Method::AgentsSetMeterMark);
 
-    assert!(matches!(&refused, Err(Refused::Lacks(one)) if one.permission == "agents.hooks"));
-    assert_eq!(refused, admitted(&without, Method::AgentsSetHook));
+    assert!(matches!(&marks, Some(Refused::Lacks(one)) if one.permission == "agents.hooks"));
+    assert_eq!(marks, refused(Method::AgentsSetHook));
 }
 
 #[test]

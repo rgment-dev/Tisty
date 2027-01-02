@@ -2,7 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
-use tisty_plugin::record::Installed;
+
+use super::who::Who;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Going {
@@ -26,14 +27,14 @@ pub const TOLD_IN: &str = "main";
 pub type Tell<'a> = &'a dyn Fn(Vec<Going>);
 
 impl Runs {
-    pub fn begin<'a>(&'a self, record: &Installed, script: &str, tell: Tell<'a>) -> Place<'a> {
+    pub fn begin<'a>(&'a self, who: Who, script: &str, tell: Tell<'a>) -> Place<'a> {
         let run = ulid::Ulid::generate().to_string();
         let stop = Arc::new(AtomicBool::new(false));
         let one = One {
             told: Going {
                 run: run.clone(),
-                plugin: record.id.clone(),
-                name: record.name.clone(),
+                plugin: who.id,
+                name: who.name,
                 script: script.to_owned(),
             },
             stop: Arc::clone(&stop),

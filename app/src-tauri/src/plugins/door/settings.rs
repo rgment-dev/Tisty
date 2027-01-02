@@ -6,6 +6,7 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::record::Installed;
 use tisty_plugin::settings::PERMISSION;
 
+use crate::plugins::Pass;
 use crate::plugins::kept::settings::Named;
 
 pub fn asked(record: &Installed) -> Result<(), Refused> {
@@ -21,6 +22,14 @@ pub fn named(state: &State, record: &Installed) -> Named {
     }
 }
 
+/// The same for a call, which leans on each list it is told.
+pub fn named_to(state: &State, pass: &Pass) -> Named {
+    Named {
+        folders: folders_of(state),
+        lists: lists_that(state, &|list| pass.works_in(list)),
+    }
+}
+
 fn folders_of(state: &State) -> Vec<String> {
     state
         .folders
@@ -32,11 +41,16 @@ fn folders_of(state: &State) -> Vec<String> {
 
 // The ones the plugin reads or writes tasks in, and none it could do nothing with.
 pub fn lists_of(state: &State, record: &Installed) -> Vec<String> {
-    let reached = |list: &str| {
-        ["tasks.read", "tasks.write"]
-            .iter()
-            .any(|permission| reaches(record, permission, Target::Task { list: Some(list) }))
-    };
+    lists_that(state, &|list| works_in(record, list))
+}
+
+pub(super) fn works_in(record: &Installed, list: &str) -> bool {
+    ["tasks.read", "tasks.write"]
+        .iter()
+        .any(|permission| reaches(record, permission, Target::Task { list: Some(list) }))
+}
+
+fn lists_that(state: &State, reached: &dyn Fn(&str) -> bool) -> Vec<String> {
     state
         .lists
         .iter()
