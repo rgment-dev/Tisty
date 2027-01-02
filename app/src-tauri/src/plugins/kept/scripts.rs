@@ -128,7 +128,7 @@ pub fn called(one: &Approval, program: &str) -> Vec<ScriptCall> {
         ScriptCall {
             line,
             program: program.to_owned(),
-            args: vec![scripts::RUNS.to_owned(), "--name".to_owned(), key],
+            args: scripts::args(&key),
             written: ScriptWritten {
                 cmd: written.cmd,
                 powershell: written.powershell,

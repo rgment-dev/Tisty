@@ -917,7 +917,7 @@ fn a_line_that_is_another_one_by_the_time_it_is_written_waits_and_writes_nothing
         stood.into_iter().map(|one| one.act).collect::<Vec<_>>()
     };
     let mut before = due.lines().to_vec();
-    before[0].1.push_str(" --moved");
+    before[0].1 = mirror::Given::Text("moved".to_owned());
     assert_eq!(writes(before), [Act::Wait(Why::Moving)]);
     assert_eq!(room.says("s.json"), None);
     assert_eq!(writes(due.lines().to_vec()), [Act::Write]);

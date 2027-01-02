@@ -13,6 +13,11 @@ pub struct Written {
     pub sh: String,
 }
 
+/// What the program is started with, each as it goes.
+pub fn args(key: &str) -> Vec<String> {
+    [RUNS, "--name", key].map(str::to_owned).to_vec()
+}
+
 // A key holds nothing a shell reads as its own, so only the path of the program is quoted.
 pub fn written(program: &str, key: &str) -> Written {
     let rest = format!("{RUNS} --name {key}");
@@ -20,6 +25,19 @@ pub fn written(program: &str, key: &str) -> Written {
         cmd: in_cmd(program).map(|program| format!("{program} {rest}")),
         powershell: format!("{BEGINS}; & {} {rest}; {ENDS}", in_powershell(program)),
         sh: format!("'{}' {rest}", program.replace('\'', r"'\''")),
+    }
+}
+
+/// The same call for going among other words: one command that they may pipe into, chain or assign, and that leaves its
+/// code to them.
+pub fn written_within(program: &str, key: &str) -> Written {
+    let whole = written(program, key);
+    let program = in_powershell(program);
+    Written {
+        // What comes after may have quotes of its own.
+        cmd: (whole.cmd).map(|line| format!("@{}", line.trim_start_matches('@'))),
+        powershell: format!("& $({BEGINS}; {program}) {RUNS} --name {key}"),
+        sh: whole.sh,
     }
 }
 

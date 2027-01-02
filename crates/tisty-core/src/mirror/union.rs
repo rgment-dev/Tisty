@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tisty_markdown::front;
 
 use super::born;
-use super::calls::{self, Called, Line};
+use super::calls::{self, Called, Given, Line};
 use super::came::{self, Coming, Outside};
 use super::owned::{Of, Owned};
 use super::route::{Astray, asked, laid, literal};
@@ -403,8 +403,8 @@ impl State {
 /// Whether a file of a place, given by whose it is, the place and the whole path, may go those ways.
 pub type Lets<'a> = &'a dyn Fn(&Whose, &str, &Path, Ways) -> Result<(), Why>;
 
-/// The line of a script that a piece names for a place, by whose it is, or why it has none here.
-pub type Calls<'a> = &'a dyn Fn(&Whose, &str, &Called) -> Result<String, Why>;
+/// What a script that a piece names puts there for a place, by whose it is, or why it has nothing here.
+pub type Calls<'a> = &'a dyn Fn(&Whose, &str, &Called) -> Result<Given, Why>;
 
 /// What a plugin keeps for itself under a key, or `None` when it keeps nothing there.
 pub type Owns<'a> = &'a dyn Fn(&Whose, &str) -> Result<Option<Owned>, Why>;
@@ -930,7 +930,7 @@ fn worded(
     target: &Target,
     body: &Rc<str>,
     form: Form,
-    line: &dyn Fn(&Called) -> Result<String, Why>,
+    line: &dyn Fn(&Called) -> Result<Given, Why>,
 ) -> Result<(Rc<str>, Form, Vec<Line>), Why> {
     let said = match target.calls.is_empty() {
         true => None,

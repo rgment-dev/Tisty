@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::api::programs::scripts;
 use tisty_core::api::syncing::mirror::{
-    Act, Called, Desk, Grant, Shell, Stood, foresee, named as mirror_of, round, signed,
+    Act, Called, Desk, Given, Grant, Half, Shell, Stood, foresee, named as mirror_of, round, signed,
 };
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use ulid::Ulid;
@@ -710,18 +710,30 @@ fn a_piece_gets_the_line_of_a_script_only_while_the_person_lets_this_plugin_run_
     let laid = room.laid(&record);
     let (one, line) = &laid.due[0].lines()[0];
     assert_eq!(one.script, name);
-    let given = scripts::written_for_shells(&crate::command::calling(), &format!("{RUNS}:{name}"));
-    assert_eq!(*line, given.sh, "the very line it was given");
-    let shells = |windows| {
-        let one = Called {
-            windows,
-            ..one.clone()
-        };
+    let key = format!("{RUNS}:{name}");
+    let given = scripts::written_for_shells(&crate::command::calling(), &key);
+    let text = |line: &str| Given::Text(line.to_owned());
+    assert_eq!(*line, text(&given.sh), "the very line it was given");
+    let puts = |one: Called| {
         room.asks(&record, |ground| {
             ground.line(&whose(&record), "notes", &one)
         })
         .ok()
     };
+    let shells = |windows| {
+        puts(Called {
+            windows,
+            ..one.clone()
+        })
+    };
+    let half = |gives| {
+        puts(Called {
+            gives: Some(gives),
+            ..one.clone()
+        })
+    };
+    assert_eq!(half(Half::Program), Some(text(&crate::command::calling())));
+    assert_eq!(half(Half::Args), Some(Given::List(scripts::args(&key))));
     let there = wiring::hooks_place(None).unwrap();
     let (cmd, powershell) = match there.os {
         Os::Windows => (given.cmd, given.powershell),
@@ -729,10 +741,26 @@ fn a_piece_gets_the_line_of_a_script_only_while_the_person_lets_this_plugin_run_
     };
     assert_eq!(
         (shells(Shell::Cmd), shells(Shell::Powershell)),
-        (cmd, Some(powershell))
+        (cmd.as_deref().map(text), Some(text(&powershell)))
+    );
+    let among = |windows| {
+        puts(Called {
+            windows,
+            within: true,
+            ..one.clone()
+        })
+    };
+    let within = scripts::written_within(&crate::command::calling(), &key);
+    let (cmd, powershell) = match there.os {
+        Os::Windows => (within.cmd, within.powershell),
+        _ => (Some(within.sh.clone()), within.sh),
+    };
+    assert_eq!(
+        (among(Shell::Cmd), among(Shell::Powershell)),
+        (cmd.as_deref().map(text), Some(text(&powershell)))
     );
     let words: String = serde_json::from_str(laid.due[0].thing().words).unwrap();
-    assert_eq!(&words, line);
+    assert_eq!(text(&words), *line);
 
     let fewer = |gone: &str| {
         let left: Vec<_> = every.iter().copied().filter(|one| *one != gone).collect();

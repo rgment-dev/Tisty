@@ -137,12 +137,23 @@ pub enum LineFor {
     Sh,
 }
 
+/// One half of the line that calls a script, for a program that is started with no shell.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum LineHalf {
+    /// The program to start, as a text.
+    Program,
+    /// What to start it with, as a list of texts.
+    Args,
+}
+
 /// A script the person approved, named in a piece.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MirrorCall {
-    /// A text the plugin picks. Wherever the piece has a value that is this text and nothing else, the file gets the line that calls the script on that computer.
+    /// A text the plugin picks. Wherever the piece has a value that is this text, the file gets the line that calls the script on that computer.
     pub instead: Text<LONGEST_CALLED>,
     /// The script, as processes.keep named it. Only one of the plugin's own.
     pub script: FileName,
@@ -152,6 +163,12 @@ pub struct MirrorCall {
     /// For what the line is written in a folder of Windows. Left out, sh. In any other folder it is always sh.
     #[serde(default)]
     pub windows: Maybe<LineFor>,
+    /// Which half of the line goes there, for a file that keeps the program and its arguments apart. It goes with neither windows nor within. Left out, the whole line as one text.
+    #[serde(default)]
+    pub gives: Maybe<LineHalf>,
+    /// Whether the text may have more around it in its value, as in {line} || true. With words around it, a PowerShell line does not end the shell, which by itself gives 1 for any code but 0: to give the script's own, end the value with ; exit $LASTEXITCODE. Left out, the value is that text and nothing else.
+    #[serde(default)]
+    pub within: Maybe<bool>,
 }
 
 /// What of a document goes to its file.

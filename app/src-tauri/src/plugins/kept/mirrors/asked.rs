@@ -3,13 +3,13 @@ use std::collections::BTreeSet;
 use tisty_core::api::documents::selecting::{Selection, Wanted};
 use tisty_core::api::programs::plugin_data;
 use tisty_core::api::syncing::mirror::{
-    Born, Called, Kind, Part, Piece, Shape, Shell, Taken, Target, Union, Unset, Ways,
+    Born, Called, Half, Kind, Part, Piece, Shape, Shell, Taken, Target, Union, Unset, Ways,
 };
 use tisty_core::api::syncing::pieces::Unfit;
 use tisty_core::api::syncing::shaping::Cut;
 use tisty_plugin::calls::mirror::{
-    FilePart, LineFor, MirrorAsked, MirrorBorn, MirrorCall, MirrorCut, MirrorFrom, MirrorTakes,
-    MirrorTo, MirrorWay, PartKind,
+    FilePart, LineFor, LineHalf, MirrorAsked, MirrorBorn, MirrorCall, MirrorCut, MirrorFrom,
+    MirrorTakes, MirrorTo, MirrorWay, PartKind,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Refused, plain};
@@ -220,8 +220,12 @@ pub fn part_of(piece: &Piece) -> Option<FilePart> {
     serde_json::from_value(json!({ "kind": kind, "at": piece.at })).ok()
 }
 
-fn called(asked: MirrorCall) -> Called {
-    Called {
+fn called(asked: MirrorCall) -> Result<Called, Fault> {
+    let within = asked.within.0.unwrap_or_default();
+    if asked.gives.0.is_some() && (within || asked.windows.0.is_some()) {
+        return Err(Fault::invalid("calls"));
+    }
+    Ok(Called {
         instead: asked.instead.into_string(),
         script: asked.script.as_str().to_owned(),
         line: asked.line.0.map(|one| one.into_string()),
@@ -230,7 +234,12 @@ fn called(asked: MirrorCall) -> Called {
             LineFor::Powershell => Shell::Powershell,
             LineFor::Sh => Shell::Sh,
         },
-    }
+        gives: asked.gives.0.map(|one| match one {
+            LineHalf::Program => Half::Program,
+            LineHalf::Args => Half::Args,
+        }),
+        within,
+    })
 }
 
 fn target(asked: MirrorTo) -> Result<Target, Fault> {
@@ -247,6 +256,7 @@ fn target(asked: MirrorTo) -> Result<Target, Fault> {
         MirrorTakes::Code => Taken::Always(Part::Code),
         MirrorTakes::ByExtension => Taken::ByExtension,
     };
+    let calls = asked.calls.0.into_iter().flatten().map(called);
     let when = asked
         .when
         .0
@@ -257,7 +267,7 @@ fn target(asked: MirrorTo) -> Result<Target, Fault> {
         when: when.transpose()?.unwrap_or_default(),
         form: Shape { taken, head },
         part: asked.part.0.map(piece),
-        calls: (asked.calls.0.into_iter().flatten()).map(called).collect(),
+        calls: calls.collect::<Result<_, _>>()?,
     })
 }
 

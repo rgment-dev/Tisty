@@ -174,7 +174,7 @@ impl World {
                 },
                 may_call: &|_, _| Ok(()),
                 calls: &|by, _, one| match self.approved.get(&one.script) {
-                    Some(line) if *by == whose() => Ok(line.clone()),
+                    Some(line) if *by == whose() => Ok(Given::Text(line.clone())),
                     _ => Err(Why::Unapproved),
                 },
                 runs: &|at| at.ends_with("run.sh"),

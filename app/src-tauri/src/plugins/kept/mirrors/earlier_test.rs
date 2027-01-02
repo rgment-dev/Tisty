@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use tisty_core::api::programs::scripts::{Manner, Wanted};
 use tisty_core::api::syncing::agents::{Event, Tools};
-use tisty_core::api::syncing::mirror::{Shell, signed};
+use tisty_core::api::syncing::mirror::{Given, Shell, signed};
 
 use super::*;
 use crate::answers::hooks_original::tests::{Set, registered, set};
@@ -88,8 +88,11 @@ impl Old {
             script: script.to_owned(),
             line: Some(agent.to_owned()),
             windows: Shell::default(),
+            gives: None,
+            within: false,
         };
-        self.before.without(from, at, text, &[(one, String::new())])
+        self.before
+            .without(from, at, text, &[(one, Given::Text(String::new()))])
     }
 }
 
@@ -270,9 +273,18 @@ fn while_nobody_can_tell_what_was_approved_the_piece_waits() {
         script: NAME.to_owned(),
         line: Some("claude-code".to_owned()),
         windows: Shell::default(),
+        gives: None,
+        within: false,
     };
     let at = &old.set.settings;
-    let goes = |text: &str| read.without(&from(), at, text, &[(line.clone(), String::new())]);
+    let goes = |text: &str| {
+        read.without(
+            &from(),
+            at,
+            text,
+            &[(line.clone(), Given::Text(String::new()))],
+        )
+    };
     assert_eq!(goes(&was), Err(Why::Unread));
     assert_eq!(goes("{}"), Ok(None));
     old.script_of("unclear.sh", None);

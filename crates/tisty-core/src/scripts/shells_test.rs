@@ -29,6 +29,18 @@ fn each_shell_reads_the_program_as_one_word() {
 }
 
 #[test]
+fn among_other_words_the_call_is_one_command_that_leaves_its_code() {
+    for program in [r"C:\Program Files\Tisty\tisty.exe", r"C:\a,b\tisty.exe"] {
+        let within = written_within(program, "notes:s.sh:a");
+        assert_eq!(within.cmd, Some(format!("@\"{program}\" {REST}")));
+        let powershell = format!("& $({BEGINS}; '{program}') {REST}");
+        assert_eq!(within.powershell, powershell);
+        assert_eq!(within.sh, all(program).sh);
+    }
+    assert_eq!(written_within(r"C:\100%\t.exe", "a:b").cmd, None);
+}
+
+#[test]
 fn a_path_that_cmd_would_cut_starts_with_no_quote() {
     for path in [r"C:\Tools,v2\t.exe", r"C:\a=b\t.exe", r"\\nas\a;b\t.exe"] {
         assert_eq!(all(path).cmd.unwrap(), format!("@\"{path}\" {REST}"));

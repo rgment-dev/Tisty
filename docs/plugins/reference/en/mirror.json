@@ -222,10 +222,20 @@
       "since": "1.1.0",
       "is": "A script the person approved, named in a piece of a file.",
       "fields": {
-        "instead": "A text of your choice. Wherever the piece has a value that is exactly this text, the file gets the line that calls the script.",
+        "instead": "A text of your choice. Wherever the piece has a value that is exactly this text, the file gets the line that calls the script. With `within`, the value may say more.",
         "script": "The script, by the name given to `processes.keep`. Only the plugin's own.",
         "line": "Which of its lines. It may be omitted only for a script whose lines have no name.",
-        "windows": "Which shell reads the line in a folder of Windows. If omitted, `sh`. In any other folder it is always `sh`."
+        "windows": "Which shell reads the line in a folder of Windows. If omitted, `sh`. In any other folder it is always `sh`.",
+        "gives": "Which half of the line goes there, for a file that keeps the program and its arguments apart. It cannot go with `windows` or `within`. If omitted, the whole line, as one text.",
+        "within": "`true` if the text may have more around it in its value, as in `{line} || true`. With words around it, a PowerShell line does not end the shell, which by itself gives 1 for any code but 0: to give the script's own, end the value with `; exit $LASTEXITCODE`. If omitted, the value has to be that text and nothing else."
+      }
+    },
+    "LineHalf": {
+      "since": "1.1.0",
+      "is": "One half of the line that calls a script.",
+      "values": {
+        "program": "The program to start, as a text.",
+        "args": "What to start it with, as a list of texts."
       }
     },
     "LineFor": {

@@ -6201,6 +6201,13 @@ export type LineFor =
   /** For a shell as those of Linux, as bash. */
   | "sh";
 
+/** One half of the line that calls a script, for a program that is started with no shell. */
+export type LineHalf =
+  /** The program to start, as a text. */
+  | "program"
+  /** What to start it with, as a list of texts. */
+  | "args";
+
 /** One page of a list that can be read to its end. */
 export interface ListOfAsideCard {
   /** What this page holds. */
@@ -6330,12 +6337,17 @@ export interface MirrorBorn {
 /** A script the person approved, named in a piece. */
 export interface MirrorCall {
   /**
-   * A text the plugin picks. Wherever the piece has a value that is this text and nothing else, the
-   * file gets the line that calls the script on that computer.
+   * A text the plugin picks. Wherever the piece has a value that is this text, the file gets the
+   * line that calls the script on that computer.
    */
   readonly instead: string;
   /** The script, as processes.keep named it. Only one of the plugin's own. */
   readonly script: string;
+  /**
+   * Which half of the line goes there, for a file that keeps the program and its arguments apart.
+   * It goes with neither windows nor within. Left out, the whole line as one text.
+   */
+  readonly gives?: LineHalf;
   /** Which of its lines. Left out, the only one of a script with no names for them. */
   readonly line?: string;
   /**
@@ -6343,6 +6355,13 @@ export interface MirrorCall {
    * always sh.
    */
   readonly windows?: LineFor;
+  /**
+   * Whether the text may have more around it in its value, as in {line} || true. With words around
+   * it, a PowerShell line does not end the shell, which by itself gives 1 for any code but 0: to
+   * give the script's own, end the value with ; exit $LASTEXITCODE. Left out, the value is that
+   * text and nothing else.
+   */
+  readonly within?: boolean;
 }
 
 /** One thing a mirror keeps in step, or the mirror itself while it has none. */
