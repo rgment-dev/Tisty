@@ -25,7 +25,7 @@ use crate::mcp::tasks::{chores, owning};
 use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::mother::{self, Unpublished};
 use tisty_core::api::tasks::record_link;
-use tisty_core::model::{Record, RecordKind, Task};
+use tisty_core::model::{Record, RecordKind, Task, TaskId};
 
 const WHY_AT_MOST: usize = 500;
 
@@ -89,16 +89,8 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
             chores::SAID_DONE_WAY_OUT
         )));
     }
-    let open_parts = open_parts(&state, id);
-    if !drop && open_parts > 0 {
-        return Err(Refused::Tool(format!(
-            "{:?} still has {open_parts} part(s) open, and a whole is done only when its parts \
-             are. Say each of yours done as you finish it. What only the person can do goes to \
-             them with `task_edit_steps` (`action: \"remove\"`, `to_person: true`), and their part \
-             never holds the whole; then `task_resolve` (`outcome: \"done\"`). Whether to let the \
-             rest go is the person's call: say what is left with `task_note`.",
-            task.title
-        )));
+    if !drop && let Some(refusal) = parts_open(&state, task) {
+        return Err(refusal);
     }
     if drop && (task.repeat.is_some() || task.after.is_some()) {
         return Err(Refused::Tool(format!(
@@ -178,26 +170,18 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
                         .landing(branch.clone(), pr.clone()),
                 },
             ],
-            |events| {
-                let held = State::replay(events);
-                held.tasks.get(&id).is_none_or(|now| {
-                    !still_in_sight(now)
-                        || held.agents_own(now) != attended
-                        || now.resolved.is_some()
-                        || (!drop && now.steps.iter().any(|step| step.open()))
-                        || (!drop && now.records.iter().any(mother::against_done))
-                })
-            },
+            |events| !may_still_be_said(&State::replay(events), id, attended, drop),
         )
         .map_err(hitch)?;
     if written.is_none() {
-        let failed_since = match drop {
+        let held_since = match drop {
             true => None,
-            false => opened(paths)
-                .ok()
-                .and_then(|(now, _)| now.tasks.get(&id).and_then(against_done)),
+            false => opened(paths).ok().and_then(|(held, _)| {
+                let now = held.tasks.get(&id)?;
+                against_done(now).or_else(|| parts_open(&held, now))
+            }),
         };
-        return Err(failed_since.unwrap_or_else(|| moved(task)));
+        return Err(held_since.unwrap_or_else(|| moved(task)));
     }
 
     let mut kept = json!({
@@ -278,6 +262,32 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
     Ok(told(said, kept))
 }
 
+fn may_still_be_said(held: &State, id: TaskId, attended: bool, drop: bool) -> bool {
+    held.tasks.get(&id).is_some_and(|now| {
+        still_in_sight(now)
+            && held.agents_own(now) == attended
+            && now.resolved.is_none()
+            && (drop
+                || (!now.steps.iter().any(|step| step.open())
+                    && !now.records.iter().any(mother::against_done)
+                    && mother::holding_back(held, id) == 0))
+    })
+}
+
+fn parts_open(state: &State, task: &Task) -> Option<Refused> {
+    let open = mother::holding_back(state, task.id);
+    (open > 0).then(|| {
+        Refused::Tool(format!(
+            "{:?} still has {open} part(s) open, and a whole is done only when its parts \
+             are. Say each of yours done as you finish it. What only the person can do goes to \
+             them with `task_edit_steps` (`action: \"remove\"`, `to_person: true`), and their part \
+             never holds the whole; then `task_resolve` (`outcome: \"done\"`). Whether to let the \
+             rest go is the person's call: say what is left with `task_note`.",
+            task.title
+        ))
+    })
+}
+
 fn against_done(task: &Task) -> Option<Refused> {
     let against: Vec<&Record> = task
         .records
@@ -298,16 +308,6 @@ fn against_done(task: &Task) -> Option<Refused> {
          settled, or `\"discarded\"`. Then `task_resolve` again. Nothing was said.",
         task.title
     )))
-}
-
-/// The agent's parts still open and unmarked, which keep a whole from being said done.
-pub(in crate::mcp) fn open_parts(state: &State, id: tisty_core::model::TaskId) -> usize {
-    state
-        .parts_of(id)
-        .filter(|part| {
-            part.is_open() && !part.folded() && part.resolved.is_none() && !part.for_person
-        })
-        .count()
 }
 
 const LANDED_AT_MOST: usize = 200;
@@ -341,3 +341,7 @@ fn landed(args: &Value, key: &str) -> Result<Option<String>, Refused> {
     }
     Ok(Some(said))
 }
+
+#[cfg(test)]
+#[path = "finishing_test.rs"]
+mod tests;

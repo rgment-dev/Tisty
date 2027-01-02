@@ -20,8 +20,9 @@ pub mod ics {
 
 pub mod mother {
     pub use crate::mother::{
-        PartLine, StateOf, Unpublished, Waiting, against_done, finished, first_line_of, key_notes,
-        label_of, own_records, part_lines, part_stage, parts_of, state_of, turns, unpublished,
+        PartLine, StateOf, Unpublished, Waiting, against_done, finished, first_line_of,
+        holding_back, key_notes, label_of, own_records, part_lines, part_stage, parts_of, state_of,
+        turns, unpublished,
     };
 }
 

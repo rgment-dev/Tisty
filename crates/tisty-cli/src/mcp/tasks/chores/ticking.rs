@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use tisty_core::api::tasks::{stages, up_next};
+use tisty_core::api::tasks::{mother, stages, up_next};
 use tisty_core::event::{Op, StepRef};
 use tisty_core::{Paths, Pen, State};
 
@@ -13,7 +13,6 @@ use crate::mcp::kept::store_opened::opened;
 use crate::mcp::kept::telling::told;
 use crate::mcp::kept::within_reach::{already_said_done, reaching, still_in_sight};
 use crate::mcp::kept::{who_leads, worded};
-use crate::mcp::tasks::saying;
 use crate::mcp::tasks::step_named::steps_named;
 
 pub(in crate::mcp) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
@@ -90,7 +89,7 @@ pub(in crate::mcp) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused
     if !already.is_empty() {
         said.push_str(&format!("{} ticked already. ", already.len()));
     }
-    let parts = saying::open_parts(&state, id);
+    let parts = mother::holding_back(&state, id);
     said.push_str(&match (left, &up_next) {
         (0, Some(up_next)) if raised_again => format!(
             "None left unticked, but up next is {up_next:?}: set that right before \
