@@ -1,13 +1,15 @@
 use serde_json::Value;
-use tisty_core::State;
+use tisty_core::event::{Op, TaskPatch};
 use tisty_core::model::{Task, TaskId};
+use tisty_core::{Pen, State, Store};
 
 use super::dropped_tasks;
 use super::ended::named;
 use super::hitching::hitch;
-use super::refused::Refused;
+use super::refused::{Refused, moved};
 use super::shown::when;
 use super::unpathing::unpathed_body;
+use super::within_reach::still_in_sight;
 
 // The door turns a task's file away before any tool runs, so its page is named here by the task's id.
 pub(in crate::mcp) fn task_named(state: &State, which: &str) -> Option<TaskId> {
@@ -32,19 +34,45 @@ pub(in crate::mcp) fn gone(state: &State, said: &str) -> Refused {
 }
 
 /// Writes on a task that still stands with the store held: one deleted meanwhile would swallow it in silence.
-pub(in crate::mcp) fn landing(
-    store: &mut tisty_core::Store,
-    id: TaskId,
-    ops: Vec<tisty_core::Op>,
-) -> Result<(), Refused> {
-    if tisty_core::Pen::write_on(store, ops, id)
-        .map_err(hitch)?
-        .is_some()
-    {
+pub(in crate::mcp) fn landing(store: &mut Store, id: TaskId, ops: Vec<Op>) -> Result<(), Refused> {
+    if store.write_on(ops, id).map_err(hitch)?.is_some() {
         return Ok(());
     }
     let now = State::replay(&store.read_all().map_err(hitch)?);
     Err(gone(&now, &id.to_string()))
+}
+
+/// Writes the priority, tags or reminders worked out from `read` only while the task still holds
+/// the ones read: each goes in whole, so it would undo what somebody else set meanwhile.
+pub(in crate::mcp) fn landing_as_read(
+    store: &mut Store,
+    read: &Task,
+    patch: TaskPatch,
+) -> Result<(), Refused> {
+    let id = read.id;
+    let (priority, tags, reminders) = (
+        patch.priority.is_some(),
+        patch.tags.is_some(),
+        patch.reminders.is_some(),
+    );
+    let written = store
+        .write_unless(vec![Op::TaskUpdate { id, d: patch }], |events| {
+            State::replay(events).tasks.get(&id).is_none_or(|now| {
+                !still_in_sight(now)
+                    || (priority && now.priority != read.priority)
+                    || (tags && now.tags != read.tags)
+                    || (reminders && now.reminders != read.reminders)
+            })
+        })
+        .map_err(hitch)?;
+    if written.is_some() {
+        return Ok(());
+    }
+    let now = State::replay(&store.read_all().map_err(hitch)?);
+    Err(match now.tasks.contains_key(&id) {
+        true => moved(read),
+        false => gone(&now, &id.to_string()),
+    })
 }
 
 pub(in crate::mcp) fn standing(task: &Task) -> String {
@@ -171,3 +199,7 @@ pub(in crate::mcp) fn facts_line(whole: &Value) -> String {
 pub(in crate::mcp) fn named_task(state: &State, task: &Task) -> String {
     format!("{:?} {} [{}]", task.title, placed(state, task), task.id)
 }
+
+#[cfg(test)]
+#[path = "naming_tasks_test.rs"]
+mod tests;

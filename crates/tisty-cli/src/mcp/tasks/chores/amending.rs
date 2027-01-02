@@ -51,14 +51,11 @@ pub(in crate::mcp) fn remind(paths: &Paths, args: &Value) -> Result<Value, Refus
         ));
     }
     all.sort_by_key(|one| one.at);
-    let rings = Op::TaskUpdate {
-        id,
-        d: TaskPatch {
-            reminders: Some(all.clone()),
-            ..Default::default()
-        },
+    let rings = TaskPatch {
+        reminders: Some(all.clone()),
+        ..Default::default()
     };
-    naming_tasks::landing(&mut store, id, vec![rings])?;
+    naming_tasks::landing_as_read(&mut store, task, rings)?;
     Ok(told(
         format!("{:?} will ring {added} time(s) more.", task.title),
         json!({
