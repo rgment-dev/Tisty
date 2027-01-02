@@ -4,12 +4,11 @@ use tisty_core::api::syncing::agents::{
     self, Card, Kind, SKILL_FILE, TIMEOUT_AT_MOST, Tools, Trigger,
 };
 use tisty_plugin::calls::agents::{AgentsSetHeader, LONGEST_HEADER_ABOUT};
-use tisty_plugin::calls::{Cause, Fault, Text, read};
+use tisty_plugin::calls::{Cause, Fault, Refused, Text, read};
 
 use super::hooks::{event_of, known_agent, tools_of};
 use super::write::own;
 use crate::answers::agent_skills;
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 
 const HOOKS: &str = "agents.hooks";

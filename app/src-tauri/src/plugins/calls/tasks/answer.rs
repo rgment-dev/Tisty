@@ -3,10 +3,9 @@ use std::time::Instant;
 
 use serde_json::Value;
 use tisty_plugin::bridge::Method;
-use tisty_plugin::calls::Fault;
+use tisty_plugin::calls::{Fault, Refused};
 
 use super::made::planned;
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::tasks::{
     PERMISSION, Told, Written, already_there, written, written_here,

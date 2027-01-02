@@ -1,13 +1,12 @@
 use serde::Serialize;
 use tisty_core::api::syncing::agents::{self, Card, Kind};
 use tisty_markdown::front;
-use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::agents::LONGEST_HEADER_ABOUT;
+use tisty_plugin::calls::{Fault, Refused};
 
 use super::super::header::{Header, heads_a_skill};
 use super::own;
 use crate::answers::agent_skills;
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::wiring::agents::{Homes, Readers, landed};
 

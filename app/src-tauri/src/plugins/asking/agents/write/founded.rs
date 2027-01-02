@@ -9,7 +9,7 @@ use tisty_core::{Op, State};
 use tisty_markdown::front;
 use tisty_plugin::bridge::ADD;
 use tisty_plugin::calls::docs::{DocsAppend, DocsCreate};
-use tisty_plugin::calls::{Cause, Fault};
+use tisty_plugin::calls::{Cause, Fault, Refused};
 
 use super::super::hooks::{known_agent, misread};
 use super::odd::{Odd, odd_in, stands_already};
@@ -23,7 +23,6 @@ use crate::answers::agents_homes::{Rooms, root_made};
 use crate::answers::agents_ledger;
 use crate::answers::agents_sync::{bodies, root_of};
 use crate::answers::{agent_skills, papers};
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::writing::body;
 use crate::plugins::asking::writing::many::{self, Wanted};

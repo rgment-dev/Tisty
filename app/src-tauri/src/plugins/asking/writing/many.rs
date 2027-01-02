@@ -4,14 +4,13 @@ use std::sync::Mutex;
 use tisty_core::api::documents::{docs, policy};
 use tisty_core::api::syncing::agents;
 use tisty_core::model::FolderId;
-use tisty_plugin::calls::Fault;
+use tisty_plugin::calls::{Fault, Refused};
 
 use super::stood::{self, Moved};
 use super::{By, Change, Ideas, Judging, Keeps, Whose, moving, refused};
 use crate::answers::laying::held_alone;
 use crate::answers::papers::writable;
 use crate::answers::{agent_rewrite, earlier};
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;

@@ -9,9 +9,8 @@ use tisty_plugin::calls::tasks::journal::{LONGEST_NOTE_SHOWN, NOTES_AT_ONCE};
 use tisty_plugin::calls::tasks::{
     self, Hand, TaskNote, TaskRecord, TasksListNotes, TasksListRecords,
 };
-use tisty_plugin::calls::{Fault, Id, Listed, json};
+use tisty_plugin::calls::{Fault, Id, Listed, Refused, json};
 
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::kept::hands::{author, client};
 

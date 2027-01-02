@@ -8,7 +8,6 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use crate::plugin_next::live;
 use crate::plugin_passing;
 use crate::plugins::door::mirrors::as_it_stands;
 use crate::plugins::kept::approved::Approved;
@@ -21,6 +20,7 @@ use crate::plugins::kept::mirrors::keys::Unsaid;
 use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::mirrors::waking::{Wake, noted, wake};
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::kept::watches;
 use crate::{Answer, Refusal, Session};
 
 /// `wanted` are all the plugins the person wants on, whoever's the mirror is.
@@ -127,7 +127,7 @@ pub fn clash_settle(
 
 pub(super) fn heard(app: &tauri::AppHandle, tells: Option<String>) {
     if let Some(plugin) = tells {
-        live::moved(app, MIRROR, Some(&plugin));
+        watches::moved(app, MIRROR, Some(&plugin));
     }
     noted(app);
 }

@@ -5,10 +5,9 @@ use tisty_core::model::Tag;
 use tisty_core::{DeviceId, Op, State, TaskId};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::tasks::{LONGEST_STEP, TasksAddNote, TasksCreate};
-use tisty_plugin::calls::{Fault, Line};
+use tisty_plugin::calls::{Fault, Line, Refused};
 use ulid::Ulid;
 
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::tasks::{Planned, let_in, list_for, spec, task_of};
 use crate::plugins::asking::tasks::{may_ring, rings};

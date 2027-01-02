@@ -5,6 +5,7 @@ use tisty_core::agent::through_plugin;
 use tisty_core::event::{DeviceKind, Event, ListAdd, LogAdd, RecordAdd, StepAdd, TaskAdd};
 use tisty_core::model::{ListId, LogId, StepId, TaskId};
 use tisty_core::{DeviceId, Op};
+use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::tasks::Author;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::{Grant, Installed};
@@ -12,7 +13,6 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
-use crate::plugin_bridge::Refused;
 use crate::plugins::door::pass::testing::passing;
 
 fn answered(
@@ -255,13 +255,13 @@ fn without_either_permission_both_methods_are_denied() {
                 let fault = super::answered(&state, &passing(record), method, &args).unwrap_err();
                 assert_eq!(
                     fault,
-                    Fault::from(crate::plugin_bridge::lacks::of(record, lacks))
+                    Fault::from(crate::plugins::door::lacks::of(record, lacks))
                 );
             }
             let planned = crate::plugin_bridge::plan(&state, record, method, &args);
             assert_eq!(
                 planned.err(),
-                Some(crate::plugin_bridge::lacks::of(record, lacks)),
+                Some(crate::plugins::door::lacks::of(record, lacks)),
                 "{name} {method:?}"
             );
         }

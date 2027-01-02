@@ -12,7 +12,6 @@ use tisty_plugin::closed::{Shut, written};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use crate::plugin_next::live::moved;
 use crate::plugins::asking::placed::{self, Shown};
 use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::approved::Approved;
@@ -20,6 +19,7 @@ use crate::plugins::kept::from_window::{self, record_of};
 use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::placed::{granted, may, read};
 use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::watches::moved;
 use crate::{Answer, Refusal, Session};
 
 /// What the person is asked for a place of a mirror: the same sheet the plugin would open, for what the mirror does there.

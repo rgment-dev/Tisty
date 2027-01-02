@@ -17,7 +17,7 @@ use tisty_plugin::calls::agents::{
     AgentsCreateHook, AgentsGetHook, AgentsListHooks, AgentsSetHook, HookKind, HookSource,
     LONGEST_HOOK_SECONDS, LONGEST_NAME,
 };
-use tisty_plugin::calls::{Fault, Listed, Maybe, Text, read};
+use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, Text, read};
 
 use super::tickets::Tickets;
 use super::wording::{as_declared, kebab};
@@ -30,7 +30,6 @@ use crate::answers::hooks_foreseen::{self as foreseeing, Coming, writes};
 use crate::answers::hooks_found::{self, Bringing, FoundHook};
 use crate::answers::hooks_original;
 use crate::answers::user_hooks::{self, Came, DistroHook, NewHook};
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::LetIn;
 use crate::plugins::kept::agent_places::hook_named;

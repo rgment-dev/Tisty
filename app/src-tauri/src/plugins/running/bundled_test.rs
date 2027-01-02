@@ -1352,7 +1352,7 @@ fn changed(from: &Path, to: &Path, change: impl FnOnce(&mut serde_json::Value)) 
 
 #[test]
 fn the_five_stay_open_when_a_new_version_offers_one_more_and_it_is_asked_as_it_is_used() {
-    use crate::plugin_bridge::lacks::{Ask, person};
+    use crate::plugins::door::lacks::{Ask, person};
     use tisty_plugin::bridge::Method;
 
     // The very packages an installer carries, where the build brought them.

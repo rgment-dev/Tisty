@@ -12,10 +12,9 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::links::cards::LinkGroup;
 use tisty_plugin::calls::links::{LinksGetNetwork, Network, NodeFilter, NodeKind};
 use tisty_plugin::calls::things::Filter;
-use tisty_plugin::calls::{Fault, Id, Text};
+use tisty_plugin::calls::{Fault, Id, Refused, Text};
 
 use super::drawn::Drawn;
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::selected::selection;

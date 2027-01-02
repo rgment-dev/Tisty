@@ -3,11 +3,10 @@ use std::path::PathBuf;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::entries::Named;
 use tisty_core::api::sharing::veiled::VeilKey;
-use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::docs::EntryNow;
+use tisty_plugin::calls::{Fault, Refused};
 
 use crate::Session;
-use crate::plugin_bridge::Refused;
 
 /// The prints one plugin knows a document by: those of its words when it reads it, and its own when it only writes there.
 pub(crate) struct Prints<'a> {

@@ -242,7 +242,7 @@ fn the_print_comes_only_with_the_whole_document_and_never_with_a_part_of_it() {
     let short = room.doc(OLD);
     let long = room.doc(&format!(
         "# Long\n\n{}",
-        "word ".repeat(crate::plugin_bridge::LONGEST_BODY / 4)
+        "word ".repeat(tisty_plugin::calls::docs::LONGEST_BODY / 4)
     ));
     let read = |doc: &Doc, after: Option<&Value>| {
         let mut args = json!({"id": doc.file});

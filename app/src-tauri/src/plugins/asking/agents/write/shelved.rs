@@ -4,8 +4,8 @@ use tisty_core::Op;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::agents::{self, Card, Kind};
 use tisty_core::model::Kept;
-use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::filing::DocsMove;
+use tisty_plugin::calls::{Fault, Refused};
 
 use super::worded::{Beyond, same_skill};
 use super::{Change, Desk, Left, Wish};
@@ -14,7 +14,6 @@ use crate::answers::agents_draft::Drafts;
 use crate::answers::agents_sync::bodies;
 use crate::answers::papers::writable;
 use crate::answers::{agents_drop, agents_homes};
-use crate::plugin_bridge::Refused;
 use crate::plugins::asking::writing::many::{self, Rewritten};
 use crate::plugins::asking::writing::moving::{Route, routed};
 use crate::wiring::agents as places;

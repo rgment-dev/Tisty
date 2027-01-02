@@ -476,7 +476,7 @@ fn a_reminder_that_was_not_there_needs_the_permission_to_show_notices() {
 
     let moved = json!({"title": "Mine", "reminders": ["2031-04-01T09:00"]});
     let fault = room.refused_change(&quiet(), task, moved);
-    let lacks = crate::plugin_bridge::lacks::of(&quiet(), "notices.show");
+    let lacks = crate::plugins::door::lacks::of(&quiet(), "notices.show");
     assert_eq!(fault, lacks);
     assert_eq!(room.now(task), was);
 

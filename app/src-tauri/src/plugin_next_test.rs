@@ -3,7 +3,7 @@ use tisty_plugin::family::{Does, doors};
 use tisty_plugin::record::Installed;
 
 use super::*;
-use crate::plugin_bridge::lacks;
+use crate::plugins::door::lacks;
 
 #[test]
 fn every_call_tisty_answers_has_a_file_that_answers_it_and_one_it_only_tells_has_none_to() {
@@ -37,7 +37,11 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
         let file = file_of(door.name).unwrap_or_else(|| panic!("{} goes to no file", door.name));
         let file = file.trim_start_matches("calls::");
         let under = file.replace("::", "/");
-        let own = [format!("{under}/answer.rs"), format!("{under}.rs")];
+        let own = [
+            format!("{under}/answer.rs"),
+            format!("{under}/mod.rs"),
+            format!("{under}.rs"),
+        ];
         let own = own.map(|one| here.join("plugins/calls").join(one));
         let at = own
             .into_iter()
@@ -123,7 +127,7 @@ fn whatever_may_be_watched_has_who_says_that_it_changed() {
         let area = how.wakes[0];
         assert!(
             written.contains(&area) || MOVED_APART.contains(&area),
-            "{} may be watched and nobody says when it changes: say live::moved where it does and name it in MOVED_APART, \
+            "{} may be watched and nobody says when it changes: say watches::moved where it does and name it in MOVED_APART, \
              or mark it outside if Tisty cannot know",
             door.name
         );

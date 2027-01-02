@@ -1,4 +1,5 @@
 pub(crate) mod blocks;
+pub(crate) mod computer;
 pub(crate) mod folders;
 pub(crate) mod gone;
 pub(crate) mod hidden;

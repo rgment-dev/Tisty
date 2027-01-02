@@ -38,5 +38,5 @@ pub fn listed(registered: Vec<Registered>, running: &[String]) -> Vec<WslDistro>
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_platform_test.rs"]
+#[path = "computer_test.rs"]
 mod tests;

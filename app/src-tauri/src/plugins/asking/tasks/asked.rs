@@ -1,9 +1,8 @@
 use tisty_core::model::{DateSpec, ListId};
 use tisty_core::{State, Task};
-use tisty_plugin::calls::{Day, Fault, Id};
+use tisty_plugin::calls::{Day, Fault, Id, Refused};
 
 use super::PERMISSION;
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 
 pub(crate) fn reached(pass: &Pass, list: Option<ListId>) -> bool {

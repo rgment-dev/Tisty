@@ -10,7 +10,7 @@ use crate::plugins::calls::{
     self, activity, clock, device, files, history, network, scripts, settings, store, tasks, texts,
 };
 use crate::plugins::kept::mirrors::waking;
-pub(crate) use crate::plugins::kept::watches as live;
+use crate::plugins::kept::watches;
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
 pub struct Called<'a> {
@@ -66,7 +66,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
         let only = [CLOCK, PROCESSES]
             .contains(&area)
             .then_some(called.pass.id());
-        live::moved(called.app, area, only);
+        watches::moved(called.app, area, only);
         if area == PROCESSES {
             // A mirror may name one, and a hook that went over leaves with its script.
             waking::wake(called.app, waking::Wake::Look);

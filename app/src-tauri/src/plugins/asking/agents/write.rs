@@ -15,7 +15,7 @@ use tisty_plugin::calls::agents::{
     AgentsAddLead, AgentsCopyRule, AgentsCreateRule, AgentsCreateSkill, AgentsMoveSkill,
     AgentsResolveShort, AgentsSetHere, LONGEST_ABOUT, ShortAnswer,
 };
-use tisty_plugin::calls::{Cause, Fault, Text, json as said, read};
+use tisty_plugin::calls::{Cause, Fault, Refused, Text, json as said, read};
 
 use super::header::{self, Header};
 use super::wording::level;
@@ -30,7 +30,6 @@ use crate::answers::agents_ledger;
 use crate::answers::agents_readers::Written as Laid;
 use crate::answers::agents_sync::{self, bodies, gated, rewritten_by};
 use crate::answers::papers::writable;
-use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::LetIn;
 use crate::plugins::asking::changed::{Looked, asked_in_part, asked_whole};

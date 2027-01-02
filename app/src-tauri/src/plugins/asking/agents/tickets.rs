@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-
-use crate::plugin_bridge::Refused;
+use tisty_plugin::calls::Refused;
 
 /// What each plugin asked and the person has not answered: one of each at most, and a newer one takes its place.
 pub struct Tickets<T>(Mutex<BTreeMap<String, (String, T)>>);

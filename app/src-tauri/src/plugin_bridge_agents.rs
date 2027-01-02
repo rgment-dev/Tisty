@@ -1,10 +1,10 @@
 use std::sync::Mutex;
 
 use tisty_plugin::bridge::Method;
-use tisty_plugin::calls::Fault;
+use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
-use super::{Calls, Refused};
+use super::Calls;
 use crate::Session;
 use crate::plugins::Pass;
 use crate::plugins::asking::agents::trying::{self, Ended};

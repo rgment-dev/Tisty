@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::*;
-use crate::plugin_bridge::{Planned, Refused, answer, plan};
+use crate::plugin_bridge::{Planned, answer, plan};
 use crate::plugins::calls::tasks::searched::asked as tasks_asked;
 use crate::plugins::door::pass::let_in;
 use crate::plugins::door::sight::sight;
@@ -12,6 +12,7 @@ use tisty_core::Op;
 use tisty_core::event::{DeviceId, DeviceKind, DocAdd, Event, FolderAdd, ListAdd, Said, TaskAdd};
 use tisty_core::model::{DateSpec, Flagged, Priority, Tag, TaskId};
 use tisty_plugin::bridge::Method;
+use tisty_plugin::calls::Refused;
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
