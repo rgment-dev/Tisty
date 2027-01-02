@@ -23,7 +23,12 @@ fn with_an_agent() -> State {
 }
 
 fn told(worded: Option<Worded>, by: &str, via: Option<&str>) -> serde_json::Value {
-    let said = wrote(&with_an_agent(), worded.as_ref(), (Some(&named(by)), via));
+    let said = wrote(
+        &with_an_agent(),
+        "scribe",
+        worded.as_ref(),
+        (Some(&named(by)), via),
+    );
     serde_json::to_value(said).unwrap()
 }
 
@@ -55,6 +60,13 @@ fn what_the_person_took_is_told_of_whoever_proposed_it() {
 
     assert_eq!(told(penned(ME, Some("plugin:scribe")), ME, None), scribe);
     assert_eq!(told(penned(ROBOT, None), ME, None), robot);
+}
+
+#[test]
+fn another_plugin_is_told_of_without_its_name() {
+    let another = json!({ "kind": "plugin", "name": null });
+    assert_eq!(told(None, ME, Some("plugin:kanban")), another);
+    assert_eq!(told(penned(ME, Some("plugin:kanban")), ME, None), another);
 }
 
 #[test]

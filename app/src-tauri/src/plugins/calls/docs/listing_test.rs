@@ -385,6 +385,15 @@ fn a_plugin_made_for_1_0_is_answered_as_it_was_and_refused_what_came_later() {
 
     let listed = room.asks(&old, Method::DocsList, json!({})).unwrap();
     assert_eq!(listed, json!({ "items": [card], "next": null }));
+    let got = json!({ "id": doc });
+    let whole = room.asks(&old, Method::DocsGet, got.clone()).unwrap();
+    assert_eq!(whole.get("by"), None, "{whole}");
+    let whole = room.asks(&reader(), Method::DocsGet, got).unwrap();
+    let person = json!({ "kind": "person", "name": null });
+    assert_eq!(whole["by"], person, "{whole}");
+    let found = json!({ "items": [{ "doc": { "id": doc, "by": person } }] });
+    let old_found = crate::plugins::kept::promised::to(false, Method::DocsListBlocks, found);
+    assert_eq!(old_found, json!({ "items": [{ "doc": { "id": doc } }] }));
 
     card["line"] = Value::Null;
     let found = room.asks(&old, Method::DocsSearch, json!({ "query": "trip" }));

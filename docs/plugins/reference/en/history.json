@@ -724,7 +724,7 @@
       "is": "A version.",
       "fields": {
         "at": "When it was kept, in UTC.",
-        "by": "Who made it, or `null` if Tisty does not know.",
+        "by": "Who made it, or `null` if Tisty does not know. If the person approved a proposal, it is whoever proposed it. Another plugin comes without its name: `name` is `null`.",
         "bytes": "Its size in bytes.",
         "name": "Name this plugin gave it, or `null`.",
         "of": "The item with that version, to use in other calls.",

@@ -26,9 +26,16 @@ pub fn client(state: &State, by: Option<&DeviceId>, via: Option<&str>) -> Option
     }
 }
 
-/// Who wrote some words, which is not always whoever put them there.
+/// What whoever did it is called, as that plugin is told: which other plugins the person has is nothing to it.
+pub(crate) fn named_to(plugin: &str, via: &str) -> Option<String> {
+    let name = hand_named(via);
+    (!from_a_plugin(via) || name == plugin).then_some(name)
+}
+
+/// Who wrote some words, which is not always whoever put them there, as that plugin is told.
 pub(crate) fn wrote(
     state: &State,
+    plugin: &str,
     worded: Option<&Worded>,
     (by, via): (Option<&DeviceId>, Option<&str>),
 ) -> MadeBy {
@@ -49,15 +56,15 @@ pub(crate) fn wrote(
     };
     MadeBy {
         kind,
-        name: via.map(hand_named),
+        name: via.and_then(|via| named_to(plugin, via)),
     }
 }
 
 /// Who wrote what a document says now, or nothing where no write told of it.
-pub(crate) fn wrote_now(state: &State, kept: &Kept) -> Option<MadeBy> {
+pub(crate) fn wrote_now(state: &State, plugin: &str, kept: &Kept) -> Option<MadeBy> {
     let by = kept.wrote_by.as_ref().filter(|_| kept.print.is_some())?;
     let via = kept.wrote_via.as_deref();
-    Some(wrote(state, kept.worded.as_ref(), (Some(by), via)))
+    Some(wrote(state, plugin, kept.worded.as_ref(), (Some(by), via)))
 }
 
 /// For the window, which knows the names of the plugins that are open and not those of the clients.

@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type { Answer, Body, FieldsRead, Outcome, Thing } from "./shapes";
+import type { Answer, Body, FieldsRead, MadeBy, Maker, Outcome, Thing } from "./shapes";
 
 /** What happened to each thing. */
 export interface Activities {
@@ -393,25 +393,6 @@ export interface ListOfVersionCard {
    */
   readonly next: string | null;
 }
-
-/** Who did something. */
-export interface MadeBy {
-  /** Whose hand. */
-  readonly kind: Maker;
-  /** What the plugin or the agent is called, or null. */
-  readonly name: string | null;
-}
-
-/** Whose hand did something. */
-export type Maker =
-  /** The person's. */
-  | "person"
-  /** A plugin's. */
-  | "plugin"
-  /** An agent's. */
-  | "agent"
-  /** It came from outside Tisty. */
-  | "outside";
 
 /** How a remark sounds. */
 export type NoteTone =
@@ -954,6 +935,8 @@ export interface VersionCard {
   /**
    * Who wrote it, or null when Tisty does not know or something of it is covered. Always null for a
    * file.
+Of a proposal the person approved, whoever proposed it. Another plugin is told of without
+   * its name.
    */
   readonly by: MadeBy | null;
   /** How many bytes it holds, with each password and key as short as its mark. */

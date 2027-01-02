@@ -288,7 +288,7 @@ impl Past<'_> {
                     weighs: called.weighs,
                     by: by.map(|row| {
                         let wrote = (row.device.as_ref(), row.via.as_deref());
-                        hands::wrote(&state, row.worded.as_ref(), wrote)
+                        hands::wrote(&state, me, row.worded.as_ref(), wrote)
                     }),
                     own: None,
                 })

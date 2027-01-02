@@ -724,7 +724,7 @@
       "is": "Una versión.",
       "fields": {
         "at": "Cuándo se conservó, en UTC.",
-        "by": "Quién la hizo, o `null` si Tisty no lo sabe.",
+        "by": "Quién la hizo, o `null` si Tisty no lo sabe. Si la persona aprobó una propuesta, es quien la propuso. Otro plugin aparece sin su nombre: `name` es `null`.",
         "bytes": "Su tamaño en bytes.",
         "name": "Nombre que le puso este plugin, o `null`.",
         "of": "El elemento con esa versión, para usarlo en otras llamadas.",

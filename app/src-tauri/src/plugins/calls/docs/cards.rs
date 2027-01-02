@@ -15,6 +15,7 @@ use crate::plugins::Pass;
 use crate::plugins::kept::cards::kind;
 use crate::plugins::kept::folders::Given;
 use crate::plugins::kept::found::{folders_up, listed};
+use crate::plugins::kept::hands::wrote_now;
 use crate::{Session, held};
 
 pub fn doc_card(state: &State, pass: &Pass, kept: &Kept) -> DocCard {
@@ -30,6 +31,7 @@ pub fn doc_card(state: &State, pass: &Pass, kept: &Kept) -> DocCard {
         language: kept.lang.clone(),
         created_at: kept.made.map(|at| at.to_string()),
         changed_at: kept.wrote.map(|at| at.to_string()),
+        by: wrote_now(state, pass.id(), kept),
         locked: state.shut(kept.id),
         archived: state.held_away(kept),
         flagged: kept.flagged.is_some(),

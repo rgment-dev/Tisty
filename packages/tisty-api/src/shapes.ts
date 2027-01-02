@@ -622,6 +622,25 @@ export type LiveKind =
   /** Nothing more: it can no longer be read. The plugin need not drop it. */
   | "over";
 
+/** Who did something. */
+export interface MadeBy {
+  /** Whose hand. */
+  readonly kind: Maker;
+  /** What the plugin or the agent is called, or null. */
+  readonly name: string | null;
+}
+
+/** Whose hand did something. */
+export type Maker =
+  /** The person's. */
+  | "person"
+  /** A plugin's. */
+  | "plugin"
+  /** An agent's. */
+  | "agent"
+  /** It came from outside Tisty. */
+  | "outside";
+
 /**
  * One of the permissions a manifest may ask for more than once, told apart by the one field it
  * narrows it with. Empty, the

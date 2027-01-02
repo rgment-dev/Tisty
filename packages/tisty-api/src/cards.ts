@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type { Answer, Body, FieldsRead, Filter, Outcome, Thing } from "./shapes";
+import type { Answer, Body, FieldsRead, Filter, MadeBy, Outcome, Thing } from "./shapes";
 
 /** Why nobody can tell whether a document meets a filter. */
 export type ApartWhy =
@@ -98,6 +98,11 @@ export interface DocApart {
 export interface DocCard {
   /** Whether it is archived, by itself or by what holds it. */
   readonly archived: boolean;
+  /**
+   * Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person
+   * approved, whoever proposed it. Another plugin is told of without its name.
+   */
+  readonly by: MadeBy | null;
   /** When it was last written, or null when that is not known. */
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */
@@ -195,6 +200,11 @@ export interface DocFound {
   readonly above: DocAbove | null;
   /** Whether it is archived, by itself or by what holds it. */
   readonly archived: boolean;
+  /**
+   * Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person
+   * approved, whoever proposed it. Another plugin is told of without its name.
+   */
+  readonly by: MadeBy | null;
   /** When it was last written, or null when that is not known. */
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */
@@ -236,6 +246,11 @@ export interface DocListed {
   readonly above: DocAbove | null;
   /** Whether it is archived, by itself or by what holds it. */
   readonly archived: boolean;
+  /**
+   * Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person
+   * approved, whoever proposed it. Another plugin is told of without its name.
+   */
+  readonly by: MadeBy | null;
   /** When it was last written, or null when that is not known. */
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */
@@ -328,6 +343,11 @@ export interface DocRead {
   readonly archived: boolean;
   /** What the document says, in Markdown. */
   readonly body: Body;
+  /**
+   * Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person
+   * approved, whoever proposed it. Another plugin is told of without its name.
+   */
+  readonly by: MadeBy | null;
   /** When it was last written, or null when that is not known. */
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */

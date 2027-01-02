@@ -50,7 +50,7 @@ fn take(
 /// Whose the words of a document are told to be, as its card and its versions say it.
 fn whose_words(room: &Room, id: Ulid) -> serde_json::Value {
     let now = crate::held(&room.session);
-    let wrote = crate::plugins::kept::hands::wrote_now(&now.state, &now.state.docs[&id]);
+    let wrote = crate::plugins::kept::hands::wrote_now(&now.state, WHO, &now.state.docs[&id]);
     serde_json::to_value(wrote).unwrap()
 }
 
