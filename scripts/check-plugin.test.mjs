@@ -9,6 +9,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { build, version } from "vite";
 import { disordered } from "../npm/create-plugin/template/sdk/base.mjs";
+import { doc, read as docRead } from "../npm/create-plugin/template/tests/docs.ts";
+import { mirror } from "../npm/create-plugin/template/tests/mirrors.ts";
 import { atOdds, endedApart, ended, judgedBy, lacking, leaving, misplaced, mistyped, named, OFFICIAL, rebuilt, rewritten, unmatched, untyped } from "../npm/create-plugin/template/sdk/check.mjs";
 import { covered, mapsOf, ran, ranInNode, tied, together } from "../npm/create-plugin/template/sdk/coverage.mjs";
 import { dead, formsIn } from "../npm/create-plugin/template/sdk/forms.mjs";
@@ -705,6 +707,16 @@ test("what the simulated Tisty answers and says is what the types of the API say
   assert.match(againstApi({ ...given, "sync.run": { carried: "off", more: 1 } }).join("\n"), /more/);
   assert.match(againstApi(given, { ...helloIn("en"), look: { ...helloIn("en").look, lift: 0 } }).join("\n"), /number/);
   assert.match(againstApi(given, helloIn("en"), ["forbidden"]).join("\n"), /forbidden/);
+});
+
+test("the sample answers of the template are what the types of the API say", () => {
+  const trip = doc("Trip", { tags: ["work"] });
+  const answers = { DocListed: trip, DocRead: docRead(trip, "Pack."), MirrorCard: mirror(trip.id, "trip.md") };
+  const code = (types) =>
+    Object.entries(answers)
+      .map(([type, one], at) => `import type { ${type} } from ${types};\nexport const answer${at}: ${type} = ${JSON.stringify(one)};\n`)
+      .join("");
+  assert.deepEqual(mistyped(ROOT, "samples", code), []);
 });
 
 test("the simulated Tisty tells a view what the person had open only where the plugin may read it", () => {
