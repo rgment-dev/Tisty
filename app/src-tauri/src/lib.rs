@@ -941,9 +941,10 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<plugins::kept::watches::Watches>()
             .forget(window.label());
-        window
-            .state::<plugins::kept::drafts::Drafts>()
-            .window_gone(window.label());
+        // A window may close while Tisty still starts, with no drafts yet.
+        if let Some(drafts) = window.try_state::<plugins::kept::drafts::Drafts>() {
+            drafts.window_gone(window.label());
+        }
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {
