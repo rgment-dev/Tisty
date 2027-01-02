@@ -8,6 +8,7 @@ const SENT_AT_ONCE = 2;
 // Tisty keeps 32 waiting, and refuses the next one with no place in its line.
 const WRITES_AT_ONCE = 16;
 const AGAIN_MS = 100;
+const LONGEST_REST_MS = 2_000;
 const READS_WAIT_MS = 6_000;
 // What asks the person counts from their click, which lasts a second.
 const ASKS_WAIT_MS = 700;
@@ -37,6 +38,25 @@ export const isReplaced = (method: string): boolean =>
   );
 // Two of these may speak of different things, so none is left out, and they go in order.
 export const isInOrder = (method: string): boolean => /^(?:tree\.show|ui\.setItems)$/.test(method);
+// It only draws and asks nobody, so no click runs out while it waits.
+const isDrawing = (method: string): boolean =>
+  /^(?:tree\.show|ui\.setItems|(?:block|card|sheet)\.resize|block\.setDrawing)$/.test(method);
+
+interface Told {
+  readonly tree?: string;
+  readonly folder?: string;
+  readonly items?: readonly object[];
+}
+
+// One telling takes the place of another only when it speaks of the same and says as much of it.
+function subject(method: string, { tree, folder, items }: Told): string {
+  // What is not well formed still goes to Tisty, which says so.
+  const named = (Array.isArray(items) ? items : []).map((item: unknown) => {
+    const { kind, id, ...says } = Object(item) as Record<string, unknown>;
+    return JSON.stringify([kind, id, Object.keys(says).sort()]);
+  });
+  return JSON.stringify([method, tree, folder, named.sort()]);
+}
 
 const rest = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -47,18 +67,20 @@ async function unlessBusy<T>(
   isWanted = () => true,
 ): Promise<T> {
   const until = Date.now() + within;
+  let pause = AGAIN_MS;
   for (;;) {
     try {
       return await work();
     } catch (why) {
-      if (!isBusy(why) || Date.now() + AGAIN_MS > until) throw why;
-      await rest(AGAIN_MS);
+      if (!isBusy(why) || !isWanted() || Date.now() + pause > until) throw why;
+      await rest(pause);
       if (!isWanted()) throw why;
+      if (within === Infinity) pause = Math.min(pause * 2, LONGEST_REST_MS);
     }
   }
 }
 
-export type Line = <T>(method: string, work: () => Promise<T>) => Promise<T>;
+export type Line = <T>(method: string, work: () => Promise<T>, args?: object) => Promise<T>;
 
 function turns(atOnce: number) {
   const next: (() => void)[] = [];
@@ -83,18 +105,22 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
   const latest = new Map<string, symbol>();
   const showing = turns(1);
   const sending = turns(SENT_AT_ONCE);
-  return (method, work) => {
+  return (method, work, args = {}) => {
     // What the plugin keeps is read as its last writes left it, so it waits behind them.
     if (method.startsWith("store.") && isRead(method)) {
       return writing(() => unlessBusy(work, isBusy, READS_WAIT_MS));
     }
     if (isRead(method)) return reading(() => unlessBusy(work, isBusy, READS_WAIT_MS));
     if (isSent(method)) return sending(() => unlessBusy(work, isBusy, READS_WAIT_MS));
-    if (isInOrder(method)) return showing(() => unlessBusy(work, isBusy, ASKS_WAIT_MS));
-    if (isReplaced(method)) {
+    if (isInOrder(method) || isReplaced(method)) {
+      const about = subject(method, args);
       const mine = Symbol(method);
-      latest.set(method, mine);
-      return unlessBusy(work, isBusy, ASKS_WAIT_MS, () => latest.get(method) === mine);
+      latest.set(about, mine);
+      const within = isDrawing(method) ? Infinity : ASKS_WAIT_MS;
+      const isLast = () => latest.get(about) === mine;
+      const tell = () => unlessBusy(work, isBusy, within, isLast);
+      // One replaced before its turn is never sent: the newer one says all it would.
+      return isInOrder(method) ? showing(() => (isLast() ? tell() : Promise.resolve(null as never))) : tell();
     }
     // The page may go right after, and with it what waited here.
     if (/^drafts\.hold$/.test(method)) return work();

@@ -248,8 +248,8 @@ person, and offer to open your settings.
 - Reads take turns, two at a time, since Tisty runs four calls of a plugin at
   once. The rest goes at once, save `ui.setItems` and `tree.show`, which go in
   order. What finds Tisty busy waits for its place by itself: a refusal as `busy`
-  is one that waited in vain, or one of `block.hold`, `sheet.hold` and the like
-  that a newer one replaced.
+  is one that waited in vain, or one that a newer one replaced. What only draws,
+  as `tree.show`, `ui.setItems` or a resize, never waits in vain.
 - A read gives up after 35 seconds, more than Tisty takes to refuse one that is
   late. What writes, and what waits for the person, never gives up: made again,
   it would be done twice.

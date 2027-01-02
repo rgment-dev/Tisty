@@ -235,7 +235,7 @@ async function send(method: string, args: object): Promise<unknown> {
 export const call: TistyCall = <M extends keyof TistyMethods>(
   method: M,
   args: TistyMethods[M]["args"],
-) => inLine(method, () => send(method, args)) as Promise<TistyMethods[M]["value"]>;
+) => inLine(method, () => send(method, args), args) as Promise<TistyMethods[M]["value"]>;
 
 /** Lets a refusal go, and leaves it in the console: for what Tisty tells the person itself, or what loses nothing. Never for what holds their work. */
 export const unminded = (asked: Promise<unknown>): void =>
