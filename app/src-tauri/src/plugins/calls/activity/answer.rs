@@ -29,7 +29,7 @@ use crate::answers::user_hooks::{self, HookMeter};
 use crate::plugins::Pass;
 use crate::plugins::asking::called::Called;
 use crate::plugins::kept::found::caught_up;
-use crate::plugins::kept::hands::hand_named;
+use crate::plugins::kept::hands::{hand_named, named_to};
 use crate::plugins::kept::why::told;
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::Homes;
@@ -200,13 +200,10 @@ impl Looked<'_> {
     ) -> MadeBy {
         let agent = by.is_some_and(|one| state.assistants.contains(one));
         match via {
-            Some(via) if from_a_plugin(via) => {
-                let id = hand_named(via);
-                MadeBy {
-                    kind: Maker::Plugin,
-                    name: (id == self.pass.id()).then_some(id),
-                }
-            }
+            Some(via) if from_a_plugin(via) => MadeBy {
+                kind: Maker::Plugin,
+                name: named_to(self.pass.id(), via),
+            },
             _ if agent => MadeBy {
                 kind: Maker::Agent,
                 name: via.map(hand_named),

@@ -21,7 +21,7 @@ pub use op::{
 };
 pub use own::{OWN, OwnKept, OwnLetGo, Thing, Whose};
 pub use refer::Refer;
-pub use whence::{Telling, Way, Whence};
+pub use whence::{Penned, Telling, Way, Whence, Worded};
 pub use words::{Handing, Resolve};
 
 use serde::{Deserialize, Serialize};
@@ -98,6 +98,13 @@ fn is_zero(n: &u64) -> bool {
 }
 
 impl Event {
+    /// Whose words it leaves, where they are not of whoever writes them here.
+    pub(crate) fn worded(&self) -> Option<Worded> {
+        let given = matches!(&self.op, Op::DocAdd { d, .. } if d.guest);
+        let told = self.whence.as_ref().and_then(Whence::worded);
+        told.or_else(|| given.then_some(Worded::Outside))
+    }
+
     pub fn new(device: DeviceId, timestamp: jiff::Timestamp, op: Op) -> Self {
         Self {
             version: SCHEMA_VERSION,

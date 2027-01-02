@@ -1,13 +1,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::history::{self, named};
 use tisty_core::api::documents::policy;
-use tisty_core::api::mcp::agent::from_a_plugin;
 use tisty_core::api::sharing::veiled::{Hides, Seal, veiled};
 use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::mirror::{Row, unsigned};
@@ -18,7 +17,7 @@ use tisty_plugin::calls::history::{
     Compared, HistoryCompare, HistoryGet, HistoryKeep, HistoryList, HistoryRestore, KeepWhen,
     VersionCard,
 };
-use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingRead};
+use tisty_plugin::calls::things::{MadeBy, Outcome, Settled, Thing, ThingRead};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::placed::Places;
@@ -37,7 +36,7 @@ use crate::plugins::asking::reviews;
 use crate::plugins::asking::versions::{Versions, said_then, thing};
 use crate::plugins::asking::writing::{Ideas, opens_to_change, refused, stays_as_it_is};
 use crate::plugins::kept::found::{caught_up, doc_named};
-use crate::plugins::kept::hands::hand_named;
+use crate::plugins::kept::hands;
 use crate::plugins::kept::mirrors::here::{Ground, named as mirror_places};
 use crate::plugins::kept::mirrors::list::Looked as Mirrors;
 use crate::plugins::kept::placed;
@@ -269,6 +268,7 @@ impl Past<'_> {
         let rows: BTreeMap<&str, &history::Row> =
             rows.iter().map(|one| (one.print.as_str(), one)).collect();
         let (me, says) = (self.pass.id(), doc.called_now(&now).version);
+        let state = Arc::clone(&held(self.session).state);
         // Those that read the same once covered are told as one, and nothing of it tells how many or which they are.
         let mut all: BTreeMap<String, Grouped> = BTreeMap::new();
         for one in named::all(doc.paths.data(), &doc.file).map_err(failed)? {
@@ -286,7 +286,10 @@ impl Past<'_> {
                 .or_insert_with(|| Grouped {
                     at,
                     weighs: called.weighs,
-                    by: by.map(|row| made_by(row)),
+                    by: by.map(|row| {
+                        let wrote = (row.device.as_ref(), row.via.as_deref());
+                        hands::wrote(&state, me, row.worded.as_ref(), wrote)
+                    }),
                     own: None,
                 })
                 .joined(at, own);
@@ -536,18 +539,6 @@ fn mirrored(looked: &Mirrors, pass: &Pass, place: &str, at: &Path) -> Option<Vec
         let kept = rows.into_iter().filter(goes);
         kept.filter_map(|row| row.doc.parse().ok()).collect()
     })
-}
-
-fn made_by(row: &history::Row) -> MadeBy {
-    let kind = match row.via.as_deref() {
-        Some(via) if from_a_plugin(via) => Maker::Plugin,
-        Some(_) => Maker::Agent,
-        None => Maker::Person,
-    };
-    MadeBy {
-        kind,
-        name: row.via.as_deref().map(hand_named),
-    }
 }
 
 /// The versions of a document that a plugin is told of as one.

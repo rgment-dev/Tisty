@@ -17,7 +17,7 @@ use crate::plugins::asking::reviews::{
 };
 use crate::plugins::kept::cards;
 use crate::plugins::kept::found::{doc_named, folders_up};
-use crate::plugins::kept::hands::hand_named;
+use crate::plugins::kept::hands::named_to;
 use crate::plugins::kept::mirrors::list::{Torn, torn};
 use crate::plugins::kept::why::failed;
 use crate::{Session, held, native};
@@ -188,7 +188,7 @@ impl Desk<'_> {
             kind: kind_said(one.kind),
             doc_kind: kept.map(|kept| cards::kind(&now.state, self.pass.id(), kept)),
             of: place.map(thing).transpose()?.flatten(),
-            by: made_by(&one.by),
+            by: made_by(self.pass.id(), &one.by),
             computer: computer_of(now, &one.by),
             at: one.at.to_string(),
             said: native::with(lang, key, &[("name", &called)]),
@@ -270,16 +270,17 @@ fn thing(place: Place<'_>) -> Result<Option<Thing>, Fault> {
     serde_json::from_value(said).map_err(|_| Refused::Failed.into())
 }
 
-fn made_by(by: &By) -> MadeBy {
+fn made_by(plugin: &str, by: &By) -> MadeBy {
     let (kind, via) = match by {
         By::Plugin(whose) => (Maker::Plugin, Some(through_plugin(&whose.plugin))),
-        By::Removed(plugin) => (Maker::Plugin, Some(through_plugin(plugin))),
+        // One removed is another, even to a plugin that came later under its id.
+        By::Removed(_) => (Maker::Plugin, None),
         By::Agent { via, .. } => (Maker::Agent, via.clone()),
         By::Outside => (Maker::Outside, None),
     };
     MadeBy {
         kind,
-        name: via.as_deref().map(hand_named),
+        name: via.and_then(|via| named_to(plugin, &via)),
     }
 }
 

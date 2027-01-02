@@ -143,10 +143,7 @@ pub(crate) fn written_here(
         telling,
         ..
     } = planned;
-    let whence = Whence {
-        way: None,
-        talks: pass.converses(),
-    };
+    let whence = Whence::default().talking(pass.converses());
     let mut there = None;
     let mut why = None;
     let written = now
@@ -190,10 +187,7 @@ pub(crate) fn written(
         .map_err(unwritten)?
         .signing_with(key)
         .speaking_through(Some(through_plugin(pass.id())));
-    store.words_from(Some(Whence {
-        way: None,
-        talks: pass.converses(),
-    }));
+    store.words_from(Some(Whence::default().talking(pass.converses())));
     store.telling(planned.telling);
     match planned.from {
         None if planned.named != planned.about => {

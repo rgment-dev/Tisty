@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use tisty_core::api::syncing::agents::{self, Card, Ledger, Making, Whom};
-use tisty_core::event::{DeviceId, Draft, DraftId, Op};
+use tisty_core::event::{DeviceId, Draft, DraftId, Op, Way, Whence};
 use tisty_core::model::Drafted;
 
 use super::agents_homes::Rooms;
@@ -334,9 +334,12 @@ pub(crate) fn approve(
         return Err(Refusal::about(no.code, no.said));
     }
     let folder = placed_in(session, making, whom, &me)?;
+    let from = Whence::by(Way::Approved).penned(&drafted.by, drafted.via.as_deref());
     let mut first = None;
     for (_, body) in &made {
-        let doc = super::papers::made_with(session, Some(folder), None, body)?;
+        let doc = session.words_from(from.clone(), |now| {
+            super::papers::made_with(now, Some(folder), None, body)
+        })?;
         // Approving is not applying: what was just made waits here for «apply here» before any round writes it.
         if ledger.wait_all([doc.id.as_str()]) {
             ledger

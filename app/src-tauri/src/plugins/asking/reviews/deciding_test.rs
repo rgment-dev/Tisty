@@ -54,6 +54,13 @@ fn take(
     .map_err(|refusal| refusal.code.to_string())
 }
 
+/// Whose the words of a document are told to be, as its card and its versions say it.
+fn whose_words(room: &Room, id: Ulid) -> serde_json::Value {
+    let now = crate::held(&room.session);
+    let wrote = crate::plugins::kept::hands::wrote_now(&now.state, WHO, &now.state.docs[&id]);
+    serde_json::to_value(wrote).unwrap()
+}
+
 fn waits(room: &Room, id: Ulid) -> bool {
     Shelf::of(&room.paths()).read(id).is_some()
 }
@@ -83,6 +90,10 @@ fn an_untouched_document_takes_exactly_what_was_shown() {
 
     assert_eq!(room.body(&page), DOS);
     assert_eq!(print_of_text(&room.body(&page)), seen.text);
+    assert_eq!(
+        whose_words(&room, page.id),
+        json!({ "kind": "plugin", "name": WHO })
+    );
     assert!(!waits(&room, id));
 }
 
@@ -105,7 +116,10 @@ fn what_somebody_wrote_elsewhere_since_is_joined() {
 
 #[test]
 fn torn_lines_write_what_the_person_picked_for_them() {
-    for (picked, expected) in [(Pick::Mine, MINE_ABOVE), (Pick::Theirs, THEIRS)] {
+    for (picked, expected, whose) in [
+        (Pick::Mine, MINE_ABOVE, "person"),
+        (Pick::Theirs, THEIRS, "plugin"),
+    ] {
         let room = room();
         let (page, id) = changing(&room, BASE, THEIRS);
         room.file_says(&page, MINE_ABOVE);
@@ -132,6 +146,7 @@ fn torn_lines_write_what_the_person_picked_for_them() {
 
         assert!(taken.is_ok(), "{taken:?}");
         assert_eq!(room.body(&page), expected);
+        assert_eq!(whose_words(&room, page.id)["kind"], whose);
         assert!(!waits(&room, id));
     }
 }
@@ -264,6 +279,7 @@ fn something_new_is_made_once_in_its_folder_under_the_id_of_its_proposal() {
 
     let made = crate::held(&room.session).state.docs[&id].clone();
     assert_eq!(made.folder, Some(folder));
+    assert_eq!(whose_words(&room, id)["kind"], "plugin");
     let body = tisty_core::docs::read(&room.paths().docs(), &made.file).unwrap();
     assert_eq!(print_of_text(&body), seen.text);
     assert_eq!(

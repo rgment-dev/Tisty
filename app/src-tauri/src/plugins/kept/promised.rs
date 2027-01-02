@@ -30,7 +30,7 @@ pub fn to(speaks_next: bool, method: Method, mut said: Value) -> Value {
     }
     match method {
         Method::DocsGet => {
-            without(&mut said, &["fields", "wordsFields"]);
+            without(&mut said, &["by", "fields", "wordsFields"]);
             for idea in each(&mut said, "ideasFlagged") {
                 without(&mut idea["mark"]["instead"], &["title", "gone"]);
             }
@@ -57,9 +57,19 @@ pub fn to(speaks_next: bool, method: Method, mut said: Value) -> Value {
         }
         Method::LinksGetCard => without(&mut said, &["relations"]),
         Method::NetworkFetch => without(&mut said, &["content", "next", "veiled"]),
+        Method::DocsList => {
+            for one in each(&mut said, "items") {
+                without(one, &["by"]);
+            }
+        }
         Method::DocsSearch => {
             for one in each(&mut said, "items") {
-                without(one, &["above"]);
+                without(one, &["above", "by"]);
+            }
+        }
+        Method::DocsListBlocks => {
+            for one in each(&mut said, "items") {
+                without(&mut one["doc"], &["by"]);
             }
         }
         Method::DocsUpdate

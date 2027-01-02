@@ -2,6 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::calls::contract::{Described, Example, Text, Who};
+use crate::calls::things::{MadeBy, Maker};
 use crate::calls::{Answer, Refused};
 
 const DOC: &str = "4nnctnme-0354";
@@ -19,6 +20,10 @@ fn card() -> DocCard {
         language: Some("en".to_owned()),
         created_at: Some("2026-12-01T12:00:00Z".to_owned()),
         changed_at: Some("2026-12-21T18:08:00Z".to_owned()),
+        by: Some(MadeBy {
+            kind: Maker::Person,
+            name: None,
+        }),
         locked: false,
         archived: false,
         flagged: false,

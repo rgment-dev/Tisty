@@ -4299,6 +4299,18 @@
             "description": "Whether it is archived, by itself or by what holds it.",
             "type": "boolean"
           },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MadeBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person approved, whoever proposed it. Another plugin is told of without its name.",
+            "x-tisty-since": "1.1"
+          },
           "changedAt": {
             "description": "When it was last written, or null when that is not known.",
             "type": [
@@ -4375,6 +4387,7 @@
           "language",
           "createdAt",
           "changedAt",
+          "by",
           "locked",
           "archived",
           "flagged"
@@ -4516,6 +4529,18 @@
             "description": "Whether it is archived, by itself or by what holds it.",
             "type": "boolean"
           },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MadeBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person approved, whoever proposed it. Another plugin is told of without its name.",
+            "x-tisty-since": "1.1"
+          },
           "changedAt": {
             "description": "When it was last written, or null when that is not known.",
             "type": [
@@ -4599,6 +4624,7 @@
           "language",
           "createdAt",
           "changedAt",
+          "by",
           "locked",
           "archived",
           "flagged",
@@ -4625,6 +4651,18 @@
           "archived": {
             "description": "Whether it is archived, by itself or by what holds it.",
             "type": "boolean"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MadeBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person approved, whoever proposed it. Another plugin is told of without its name.",
+            "x-tisty-since": "1.1"
           },
           "changedAt": {
             "description": "When it was last written, or null when that is not known.",
@@ -4733,6 +4771,7 @@
           "language",
           "createdAt",
           "changedAt",
+          "by",
           "locked",
           "archived",
           "flagged",
@@ -4869,6 +4908,18 @@
             ],
             "description": "What the document says, in Markdown."
           },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MadeBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person approved, whoever proposed it. Another plugin is told of without its name.",
+            "x-tisty-since": "1.1"
+          },
           "changedAt": {
             "description": "When it was last written, or null when that is not known.",
             "type": [
@@ -4990,6 +5041,7 @@
           "language",
           "createdAt",
           "changedAt",
+          "by",
           "locked",
           "archived",
           "flagged",
@@ -14862,7 +14914,7 @@
                 "$ref": "#/components/schemas/MadeBy"
               }
             ],
-            "description": "Who it comes from."
+            "description": "Who it comes from. Another plugin is told of without its name."
           },
           "computer": {
             "anyOf": [
@@ -19726,7 +19778,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who wrote it, or null when Tisty does not know or something of it is covered. Always null for a file."
+            "description": "Who wrote it, or null when Tisty does not know or something of it is covered. Always null for a file.\nOf a proposal the person approved, whoever proposed it. Another plugin is told of without its name."
           },
           "bytes": {
             "description": "How many bytes it holds, with each password and key as short as its mark.",
@@ -24751,6 +24803,10 @@
                 {
                   "above": null,
                   "archived": false,
+                  "by": {
+                    "kind": "person",
+                    "name": null
+                  },
                   "changedAt": "2026-12-21T18:08:00Z",
                   "createdAt": "2026-12-01T12:00:00Z",
                   "fields": null,
@@ -24901,6 +24957,10 @@
               "body": {
                 "cut": false,
                 "text": "# Trip to Valdivia\n\nThe bus leaves at nine.\n"
+              },
+              "by": {
+                "kind": "person",
+                "name": null
               },
               "changedAt": "2026-12-21T18:08:00Z",
               "createdAt": "2026-12-01T12:00:00Z",
@@ -26832,6 +26892,10 @@
                 {
                   "above": null,
                   "archived": false,
+                  "by": {
+                    "kind": "person",
+                    "name": null
+                  },
                   "changedAt": "2026-12-21T18:08:00Z",
                   "createdAt": "2026-12-01T12:00:00Z",
                   "flagged": false,
@@ -26977,6 +27041,10 @@
                   "cut": false,
                   "doc": {
                     "archived": false,
+                    "by": {
+                      "kind": "person",
+                      "name": null
+                    },
                     "changedAt": "2026-12-21T18:08:00Z",
                     "createdAt": "2026-12-01T12:00:00Z",
                     "flagged": false,

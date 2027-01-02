@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::event::{DeviceId, Event, Op};
+use crate::event::{DeviceId, Event, Op, Worded};
 use crate::model::DocId;
 
 use super::{Version, Wrote, cuts, versions};
@@ -12,6 +12,7 @@ pub struct Logged {
     pub wrote: jiff::Timestamp,
     pub via: Option<String>,
     pub device: DeviceId,
+    pub worded: Option<Worded>,
     /// The name a body that came in shared was signed with, which is not the person's here.
     pub signed: Option<String>,
     pub bytes: Option<u64>,
@@ -61,6 +62,7 @@ pub fn logged(events: &[Event], id: DocId) -> Vec<Logged> {
             wrote: event.timestamp,
             via: event.via.clone(),
             device: event.device.clone(),
+            worded: event.worded(),
             signed: said.by.clone(),
             bytes: said.bytes,
             replaced: None,
@@ -161,6 +163,7 @@ pub struct Row {
     pub replaced: jiff::Timestamp,
     pub via: Option<String>,
     pub device: Option<DeviceId>,
+    pub worded: Option<Worded>,
     pub signed: Option<String>,
     pub bytes: u64,
     pub here: bool,
@@ -201,6 +204,7 @@ pub fn rows(
                 replaced: kept.replaced,
                 via: told.and_then(|one| one.via.clone()),
                 device: told.map(|one| one.device.clone()),
+                worded: told.and_then(|one| one.worded.clone()),
                 signed: told.and_then(|one| one.signed.clone()),
                 bytes: kept.bytes,
                 here: true,
@@ -229,6 +233,7 @@ pub fn rows(
                 replaced,
                 via: one.via.clone(),
                 device: Some(one.device.clone()),
+                worded: one.worded.clone(),
                 signed: one.signed.clone(),
                 bytes: one.bytes.unwrap_or_default(),
                 here: false,

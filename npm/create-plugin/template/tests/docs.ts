@@ -19,6 +19,7 @@ export function doc(title: string, more: Partial<DocListed> = {}): DocListed {
     wordsFields: null,
     createdAt: null,
     changedAt: null,
+    by: null,
     archived: false,
     locked: false,
     flagged: false,

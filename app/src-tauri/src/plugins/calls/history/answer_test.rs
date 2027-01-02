@@ -698,7 +698,7 @@ fn a_list_says_who_wrote_each_version() {
     assert_eq!(by(UNO)["kind"], "person", "{listed}");
     assert_eq!(
         by(TRES),
-        json!({ "kind": "plugin", "name": "painter" }),
+        json!({ "kind": "plugin", "name": null }),
         "{listed}"
     );
 }

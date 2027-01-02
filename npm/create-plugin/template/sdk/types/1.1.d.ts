@@ -2746,6 +2746,11 @@ export interface DocApart {
 export interface DocCard {
   /** Whether it is archived, by itself or by what holds it. */
   readonly archived: boolean;
+  /**
+   * Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person
+   * approved, whoever proposed it. Another plugin is told of without its name.
+   */
+  readonly by: MadeBy | null;
   /** When it was last written, or null when that is not known. */
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */
@@ -2843,6 +2848,11 @@ export interface DocFound {
   readonly above: DocAbove | null;
   /** Whether it is archived, by itself or by what holds it. */
   readonly archived: boolean;
+  /**
+   * Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person
+   * approved, whoever proposed it. Another plugin is told of without its name.
+   */
+  readonly by: MadeBy | null;
   /** When it was last written, or null when that is not known. */
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */
@@ -2884,6 +2894,11 @@ export interface DocListed {
   readonly above: DocAbove | null;
   /** Whether it is archived, by itself or by what holds it. */
   readonly archived: boolean;
+  /**
+   * Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person
+   * approved, whoever proposed it. Another plugin is told of without its name.
+   */
+  readonly by: MadeBy | null;
   /** When it was last written, or null when that is not known. */
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */
@@ -2976,6 +2991,11 @@ export interface DocRead {
   readonly archived: boolean;
   /** What the document says, in Markdown. */
   readonly body: Body;
+  /**
+   * Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person
+   * approved, whoever proposed it. Another plugin is told of without its name.
+   */
+  readonly by: MadeBy | null;
   /** When it was last written, or null when that is not known. */
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */
@@ -7340,25 +7360,6 @@ export interface ListOfVersionCard {
   readonly next: string | null;
 }
 
-/** Who did something. */
-export interface MadeBy {
-  /** Whose hand. */
-  readonly kind: Maker;
-  /** What the plugin or the agent is called, or null. */
-  readonly name: string | null;
-}
-
-/** Whose hand did something. */
-export type Maker =
-  /** The person's. */
-  | "person"
-  /** A plugin's. */
-  | "plugin"
-  /** An agent's. */
-  | "agent"
-  /** It came from outside Tisty. */
-  | "outside";
-
 /** How a remark sounds. */
 export type NoteTone =
   /** All is well. */
@@ -7419,7 +7420,7 @@ export interface ReviewCard {
    * not read it, or for anything else.
    */
   readonly before: Thing | null;
-  /** Who it comes from. */
+  /** Who it comes from. Another plugin is told of without its name. */
   readonly by: MadeBy;
   /**
    * Which computer it was written on, or null when Tisty does not know, as for the file of a clash.
@@ -7900,6 +7901,8 @@ export interface VersionCard {
   /**
    * Who wrote it, or null when Tisty does not know or something of it is covered. Always null for a
    * file.
+Of a proposal the person approved, whoever proposed it. Another plugin is told of without
+   * its name.
    */
   readonly by: MadeBy | null;
   /** How many bytes it holds, with each password and key as short as its mark. */
@@ -9932,6 +9935,25 @@ export type LiveKind =
   | "more"
   /** Nothing more: it can no longer be read. The plugin need not drop it. */
   | "over";
+
+/** Who did something. */
+export interface MadeBy {
+  /** Whose hand. */
+  readonly kind: Maker;
+  /** What the plugin or the agent is called, or null. */
+  readonly name: string | null;
+}
+
+/** Whose hand did something. */
+export type Maker =
+  /** The person's. */
+  | "person"
+  /** A plugin's. */
+  | "plugin"
+  /** An agent's. */
+  | "agent"
+  /** It came from outside Tisty. */
+  | "outside";
 
 /**
  * One of the permissions a manifest may ask for more than once, told apart by the one field it

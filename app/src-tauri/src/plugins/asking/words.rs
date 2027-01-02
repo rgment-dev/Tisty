@@ -154,7 +154,7 @@ impl<'a> Words<'a> {
         let title = docs::titled(&whole);
         let book = book_of(&now, file, &title);
         let hand = signing(&now.state);
-        let from = Whence::default().talking(self.pass.converses());
+        let from = Whence::default().outside().talking(self.pass.converses());
         now.words_from(from, |now| now.retell_written(file, &whole, hand));
         named_anew(&mut now, &root, book, file, &title);
         Ok(())

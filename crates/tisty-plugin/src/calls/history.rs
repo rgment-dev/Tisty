@@ -107,6 +107,7 @@ pub struct VersionCard {
     /// Whether it is the first one of a file, which stays however many come after. False for a document.
     pub first: bool,
     /// Who wrote it, or null when Tisty does not know or something of it is covered. Always null for a file.
+    /// Of a proposal the person approved, whoever proposed it. Another plugin is told of without its name.
     pub by: Option<MadeBy>,
 }
 

@@ -724,7 +724,7 @@
       "is": "A version.",
       "fields": {
         "at": "When it was kept, in UTC.",
-        "by": "Who made it, or `null` if Tisty does not know.",
+        "by": "Who made it, or `null` if Tisty does not know. If the person approved a proposal, it is whoever proposed it. Another plugin comes without its name: `name` is `null`.",
         "bytes": "Its size in bytes.",
         "name": "Name this plugin gave it, or `null`.",
         "of": "The item with that version, to use in other calls.",
@@ -785,7 +785,7 @@
       "is": "Something waiting for the person to decide.",
       "fields": {
         "at": "When it arrived, in UTC. For a clash, when the last of the two sides changed.",
-        "by": "Who it comes from.",
+        "by": "Who it comes from. Another plugin comes without its name: `name` is `null`.",
         "kind": "Type of item waiting.",
         "mine": "`true` if the plugin itself proposed it, so it can withdraw it.",
         "of": "What it is about, or `null` if it does not exist yet.",

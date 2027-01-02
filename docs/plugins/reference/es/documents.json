@@ -845,6 +845,10 @@
       "fields": {
         "archived": "Indica si el documento está archivado, por sí mismo o por el elemento que lo contiene.",
         "changedAt": "Fecha y hora del último cambio, como `2026-12-21T18:08:00Z`. Es `null` si no se conoce.",
+        "by": {
+          "since": "1.1.0",
+          "said": "Quién escribió el texto que tiene ahora. Es `null` si no se sabe. Si la persona aprobó una propuesta, es quien la propuso. Otro plugin aparece sin su nombre: `name` es `null`."
+        },
         "createdAt": "Fecha y hora de creación, como `2026-12-01T12:00:00Z`. Es `null` si no se conoce.",
         "flagged": "Indica si un agente dejó en el documento una marca que la persona todavía no ha revisado.",
         "folder": "Identificador de la carpeta que contiene el documento. Es `null` si no está en ninguna.",
@@ -878,6 +882,10 @@
         "archived": "Indica si el documento está archivado, por sí mismo o por el elemento que lo contiene.",
         "body": "Contenido del documento, en Markdown.",
         "changedAt": "Fecha y hora del último cambio, como `2026-12-21T18:08:00Z`. Es `null` si no se conoce.",
+        "by": {
+          "since": "1.1.0",
+          "said": "Quién escribió el texto que tiene ahora. Es `null` si no se sabe. Si la persona aprobó una propuesta, es quien la propuso. Otro plugin aparece sin su nombre: `name` es `null`."
+        },
         "createdAt": "Fecha y hora de creación, como `2026-12-01T12:00:00Z`. Es `null` si no se conoce.",
         "flagged": "Indica si un agente dejó en el documento una marca que la persona todavía no ha revisado.",
         "folder": "Identificador de la carpeta que contiene el documento. Es `null` si no está en ninguna.",
@@ -1143,6 +1151,10 @@
       "fields": {
         "archived": "Indica si el documento está archivado, por sí mismo o por el elemento que lo contiene.",
         "changedAt": "Fecha y hora del último cambio, como `2026-12-21T18:08:00Z`. Es `null` si no se conoce.",
+        "by": {
+          "since": "1.1.0",
+          "said": "Quién escribió el texto que tiene ahora. Es `null` si no se sabe. Si la persona aprobó una propuesta, es quien la propuso. Otro plugin aparece sin su nombre: `name` es `null`."
+        },
         "createdAt": "Fecha y hora de creación, como `2026-12-01T12:00:00Z`. Es `null` si no se conoce.",
         "flagged": "Indica si un agente dejó en el documento una marca que la persona todavía no ha revisado.",
         "folder": "Identificador de la carpeta que contiene el documento. Es `null` si no está en ninguna.",
@@ -1907,6 +1919,7 @@
         "language": "Idioma en que está escrito, o `null` si no lo indica.",
         "createdAt": "Fecha y hora de creación, o `null` si no se conoce.",
         "changedAt": "Fecha y hora del último cambio, o `null` si no se conoce.",
+        "by": "Quién escribió el texto que tiene ahora. Es `null` si no se sabe. Si la persona aprobó una propuesta, es quien la propuso. Otro plugin aparece sin su nombre: `name` es `null`.",
         "locked": "Indica si está bloqueado, por sí mismo o por el elemento que lo contiene.",
         "archived": "Indica si está archivado, por sí mismo o por el elemento que lo contiene.",
         "flagged": "Indica si un agente dejó una marca que la persona todavía no ha revisado.",

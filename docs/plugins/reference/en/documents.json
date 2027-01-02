@@ -845,6 +845,10 @@
       "fields": {
         "archived": "Whether the document is archived, by itself or through the item that contains it.",
         "changedAt": "Date and time of the last change, such as `2026-12-21T18:08:00Z`. It is `null` if unknown.",
+        "by": {
+          "since": "1.1.0",
+          "said": "Who wrote the text it has now. It is `null` if unknown. If the person approved a proposal, it is whoever proposed it. Another plugin comes without its name: `name` is `null`."
+        },
         "createdAt": "Date and time of creation, such as `2026-12-01T12:00:00Z`. It is `null` if unknown.",
         "flagged": "Whether an agent left a mark on the document that the person has not reviewed yet.",
         "folder": "Id of the folder that contains the document. It is `null` if it is not in any.",
@@ -878,6 +882,10 @@
         "archived": "Whether the document is archived, by itself or through the item that contains it.",
         "body": "Content of the document, in Markdown.",
         "changedAt": "Date and time of the last change, such as `2026-12-21T18:08:00Z`. It is `null` if unknown.",
+        "by": {
+          "since": "1.1.0",
+          "said": "Who wrote the text it has now. It is `null` if unknown. If the person approved a proposal, it is whoever proposed it. Another plugin comes without its name: `name` is `null`."
+        },
         "createdAt": "Date and time of creation, such as `2026-12-01T12:00:00Z`. It is `null` if unknown.",
         "flagged": "Whether an agent left a mark on the document that the person has not reviewed yet.",
         "folder": "Id of the folder that contains the document. It is `null` if it is not in any.",
@@ -1143,6 +1151,10 @@
       "fields": {
         "archived": "Whether the document is archived, by itself or through the item that contains it.",
         "changedAt": "Date and time of the last change, such as `2026-12-21T18:08:00Z`. It is `null` if unknown.",
+        "by": {
+          "since": "1.1.0",
+          "said": "Who wrote the text it has now. It is `null` if unknown. If the person approved a proposal, it is whoever proposed it. Another plugin comes without its name: `name` is `null`."
+        },
         "createdAt": "Date and time of creation, such as `2026-12-01T12:00:00Z`. It is `null` if unknown.",
         "flagged": "Whether an agent left a mark on the document that the person has not reviewed yet.",
         "folder": "Id of the folder that contains the document. It is `null` if it is not in any.",
@@ -1907,6 +1919,7 @@
         "language": "Language it is written in, or `null` if it does not say.",
         "createdAt": "When it was made, or `null` if not known.",
         "changedAt": "When it was last written, or `null` if not known.",
+        "by": "Who wrote the text it has now. It is `null` if unknown. If the person approved a proposal, it is whoever proposed it. Another plugin comes without its name: `name` is `null`.",
         "locked": "Whether it is locked, by itself or by what holds it.",
         "archived": "Whether it is archived, by itself or by what holds it.",
         "flagged": "Whether an assistant left a mark on it that waits for the person.",

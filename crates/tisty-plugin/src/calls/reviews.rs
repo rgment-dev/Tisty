@@ -113,7 +113,7 @@ pub struct ReviewCard {
     pub doc_kind: Option<String>,
     /// What it is about, or null when it is not there yet.
     pub of: Option<Thing>,
-    /// Who it comes from.
+    /// Who it comes from. Another plugin is told of without its name.
     pub by: MadeBy,
     /// Which computer it was written on, or null when Tisty does not know, as for the file of a clash.
     pub computer: Option<ReviewComputer>,

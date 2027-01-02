@@ -123,6 +123,10 @@ fn ledger(room: &Room) -> Ledger {
     Ledger::open(room.session.paths.data(), &here())
 }
 
+fn penned_by(one: &DeviceId) -> Option<tisty_core::event::Worded> {
+    Whence::by(Way::Approved).penned(one, None).worded
+}
+
 fn nothing_made(room: &Room, before: usize) {
     assert_eq!(room.session.state.docs.len(), before);
 }
@@ -137,6 +141,15 @@ fn approving_a_rule_for_claude_here_makes_one_agreed_document_in_this_computers_
     let before = room.session.state.docs.len();
     let made = rule(&room, "claude", "Spanish.\n");
     let (id, print) = proposed(&mut room, &made);
+    let agent = room
+        .session
+        .state
+        .drafts
+        .values()
+        .next()
+        .unwrap()
+        .by
+        .clone();
 
     let doc = approving(&mut room, &id, &print, &whom("claude")).unwrap();
 
@@ -154,6 +167,7 @@ fn approving_a_rule_for_claude_here_makes_one_agreed_document_in_this_computers_
     assert_eq!(computer.computer, Some(me(&room)));
     assert_eq!(kept.made_by, Some(me(&room)));
     assert_eq!(kept.by, None);
+    assert_eq!(kept.worded, penned_by(&agent));
     let body = bodies(&room.session)
         .into_iter()
         .find(|(file, _)| *file == doc.id)
@@ -516,9 +530,12 @@ fn approving_a_proposal_that_retimes_a_hook_leaves_it_unregistered_and_waiting_h
         .as_str()
         .unwrap()
         .to_string();
+    let (at, waiting) = room.session.state.proposals.iter().next().unwrap();
+    let (at, by) = (*at, waiting.by.clone());
 
     take(&mut room.session, &file, &print, &over).unwrap();
     room.session.reload().unwrap();
+    assert_eq!(room.session.state.docs[&at].worded, penned_by(&by));
 
     let kept = tisty_core::docs::read(&room.session.paths.docs(), &file).unwrap();
     assert!(kept.contains("hook-timeout: 45"), "{kept}");

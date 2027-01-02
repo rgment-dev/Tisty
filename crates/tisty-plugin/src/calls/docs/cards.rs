@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::calls::Answer;
-use crate::calls::things::FieldsRead;
+use crate::calls::things::{FieldsRead, MadeBy};
 
 #[cfg(feature = "contract")]
 use super::LONGEST_BODY;
@@ -62,6 +62,14 @@ pub struct DocCard {
         schemars(description = "When it was last written, or null when that is not known.")
     )]
     pub changed_at: Option<String>,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Who wrote the words it has now, or null when Tisty does not know. Of a proposal the person approved, whoever proposed it. Another plugin is told of without its name.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub by: Option<MadeBy>,
     #[cfg_attr(
         feature = "contract",
         schemars(description = "Whether it is locked, by itself or by what holds it.")
