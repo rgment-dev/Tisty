@@ -86,7 +86,7 @@ fn followed(
     let to = web(&led(args)?).ok_or(Refused::Missing)?;
     let approved = app.state::<Approved>();
     let gone = || left() || !pass.stands(&approved);
-    let answer = match shown_first(app, pass.whole(), (to, Stands::InItsText), &gone)? {
+    let answer = match shown_first(app, pass, (to, Stands::InItsText), &gone)? {
         true => Outcome::Done,
         false => Outcome::Declined,
     };

@@ -1,29 +1,18 @@
 use super::*;
-use std::collections::BTreeMap;
-use tisty_plugin::trust::Provenance;
 
-fn plugin(id: &str) -> Installed {
-    Installed {
+fn plugin(id: &str) -> Who {
+    Who {
         id: id.to_owned(),
         name: format!("The {id}"),
-        version: "1.0.0".to_owned(),
-        api: "1.0.0".to_owned(),
-        print: "abc".to_owned(),
-        provenance: Provenance::Reviewed,
-        declared: Vec::new(),
-        granted: Vec::new(),
-        guides: BTreeMap::new(),
-        linked: Vec::new(),
-        sealed_by: None,
-        stated: tisty_plugin::runs::Stated::default(),
+        provenance: "reviewed",
     }
 }
 
 #[test]
 fn each_run_is_told_with_its_plugin_and_script_under_a_name_of_its_own() {
     let runs = Runs::default();
-    let one = runs.begin(&plugin("alpha"), "a.sh", &|_| ());
-    let _two = runs.begin(&plugin("alpha"), "a.sh", &|_| ());
+    let one = runs.begin(plugin("alpha"), "a.sh", &|_| ());
+    let _two = runs.begin(plugin("alpha"), "a.sh", &|_| ());
 
     let now = runs.now();
     assert_eq!(now.len(), 2);
@@ -42,8 +31,8 @@ fn each_run_is_told_with_its_plugin_and_script_under_a_name_of_its_own() {
 #[test]
 fn stopping_one_leaves_the_others_running() {
     let runs = Runs::default();
-    let one = runs.begin(&plugin("alpha"), "a.sh", &|_| ());
-    let two = runs.begin(&plugin("beta"), "b.sh", &|_| ());
+    let one = runs.begin(plugin("alpha"), "a.sh", &|_| ());
+    let two = runs.begin(plugin("beta"), "b.sh", &|_| ());
 
     runs.stop(&two.run);
 
@@ -54,7 +43,7 @@ fn stopping_one_leaves_the_others_running() {
 #[test]
 fn only_the_name_of_a_run_stops_it_never_its_plugin_or_script() {
     let runs = Runs::default();
-    let one = runs.begin(&plugin("alpha"), "a.sh", &|_| ());
+    let one = runs.begin(plugin("alpha"), "a.sh", &|_| ());
 
     for word in [
         "",
@@ -74,7 +63,7 @@ fn a_stop_is_told_only_once_the_run_ends() {
     let told = Mutex::new(Vec::new());
     let tell = |going: Vec<Going>| told.lock().unwrap().push(going.len());
     let runs = Runs::default();
-    let one = runs.begin(&plugin("alpha"), "a.sh", &tell);
+    let one = runs.begin(plugin("alpha"), "a.sh", &tell);
 
     runs.stop(&one.run);
     assert_eq!(*told.lock().unwrap(), [1]);
@@ -94,7 +83,7 @@ fn the_last_list_told_is_always_the_one_that_stands() {
         for _ in 0..8 {
             scope.spawn(|| {
                 for _ in 0..50 {
-                    drop(runs.begin(&plugin("alpha"), "a.sh", &tell));
+                    drop(runs.begin(plugin("alpha"), "a.sh", &tell));
                 }
             });
         }

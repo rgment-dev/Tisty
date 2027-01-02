@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::plugins::asking::letting::CONFIRMED;
+use crate::plugins::door::pass::testing::{stands_without, talked};
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::event::{DeviceId, DocAdd, Event, Said};
@@ -433,4 +435,29 @@ fn a_document_may_hold_words_of_a_plugin_it_wrote_in_and_so_may_the_page_of_a_ta
         of_a_task(&mut page);
         assert_eq!(Stands::of(&page, "kanban-board"), Stands::ItMayHaveWritten);
     }
+}
+
+#[test]
+fn following_a_link_ends_with_what_it_leans_on_and_with_nothing_else() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let mut who = everything(&[READ, OPENS, CONFIRMED, "tasks.read"]);
+    who.id = "follows-in-a-document".to_owned();
+    let pass = reads(&who);
+    let asked = args(&file, at("[web]"));
+    assert!(aimed(&room.state, room.docs.path(), &pass, None, &asked).is_ok());
+    assert!(stands_without(&pass, CONFIRMED));
+
+    let kept = tempfile::tempdir().unwrap();
+    let session = talked(kept.path(), &who.id);
+    assert_eq!(pass.asks_first(&session), Ok(true));
+
+    for lost in [READ, OPENS, CONFIRMED] {
+        assert!(!stands_without(&pass, lost), "{lost}");
+    }
+    assert!(stands_without(&pass, "tasks.read"));
+
+    who.granted.retain(|one| one.id != CONFIRMED);
+    let shut = reads(&who);
+    assert_eq!(shut.asks_first(&session), Err(shut.lacks(CONFIRMED)));
 }

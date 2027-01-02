@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use tauri::Manager;
 use tisty_core::api::syncing::mirror::{Stood, Union};
+use tisty_core::event::Whose;
 use tisty_plugin::calls::Refused;
-use tisty_plugin::record::Installed;
 
 use super::Mirrored;
 use super::going_over::{Tries, busy};
@@ -142,11 +142,10 @@ pub fn noted(app: &tauri::AppHandle) {
 }
 
 /// A plugin changed what it keeps for itself, which only it knows when it stays on this computer.
-pub fn owned(app: &tauri::AppHandle, record: &Installed) {
-    let by = crate::plugins::kept::synced::whose(record);
+pub fn owned(app: &tauri::AppHandle, by: &Whose) {
     let state = held(&app.state::<Mutex<Session>>()).state.clone();
     let takes = |union: Union| !union.own.is_empty();
-    let mut its = state.mirrors().filter(|one| *one.whose == by);
+    let mut its = state.mirrors().filter(|one| *one.whose == *by);
     if its.any(|one| one.union.is_some_and(takes)) {
         wake(app, Wake::Look);
     }

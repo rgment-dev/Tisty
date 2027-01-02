@@ -12,6 +12,7 @@ use tisty_plugin::calls::json;
 use tisty_plugin::calls::own::SettingsGet;
 use tisty_plugin::calls::tasks::{TaskRead, TasksListLists};
 pub use tisty_plugin::calls::{Fault, Refused};
+#[cfg(any(test, tisty_flag = "plugin_talks"))]
 use tisty_plugin::record::Installed;
 
 use crate::plugins::Pass;
@@ -85,11 +86,6 @@ pub fn plan(
 ) -> Result<Planned, Refused> {
     let pass = pass::let_in(record.clone(), method)?;
     plan_until(state, Path::new(""), &pass, method, args, &|| false).map_err(|fault| fault.why)
-}
-
-// The one place a call's permission is asked, before any of it is done, so no method answers for its own.
-pub(crate) fn admitted(record: &Installed, method: Method) -> Result<(), Refused> {
-    lacks::person(record, method).map_or(Ok(()), |lacks| Err(Refused::Lacks(lacks)))
 }
 
 // Decided on a snapshot of the state, never under the session lock; a stopped call gives up between items.
@@ -181,7 +177,7 @@ fn planned(
             Ok(Planned::Settings(
                 pass.id().to_owned(),
                 pass.package(),
-                crate::plugins::door::settings::named(state, pass.whole()),
+                crate::plugins::door::settings::named_to(state, pass),
             ))
         }
         Method::PlatformListWsl => {
@@ -297,12 +293,11 @@ fn finished(
         Planned::Settings(id, package, named) => {
             let paths = brain.ok_or(Refused::Failed)?;
             let manifest = package.manifest(&paths.plugins()).ok_or(Refused::Failed)?;
-            json(&crate::plugins::kept::settings::held_for(
-                &paths.private(),
-                &id,
-                &manifest.contributes.settings,
-                &named,
-            ))
+            let settings = &manifest.contributes.settings;
+            let said =
+                crate::plugins::kept::settings::held_for(&paths.private(), &id, settings, &named);
+            let pass = words.ok_or(Refused::Failed)?.pass();
+            json(&crate::plugins::door::settings::told(pass, settings, said))
         }
         Planned::Sessions(asked) => {
             let paths = brain.ok_or(Refused::Failed)?;
@@ -312,8 +307,8 @@ fn finished(
         }
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
         Planned::Process(asked) => {
-            let record = words.ok_or(Refused::Failed)?.pass().whole();
-            json(&run_once::look_here(record, asked, brain)?)
+            let pass = words.ok_or(Refused::Failed)?.pass();
+            json(&run_once::look_here(pass, asked, brain)?)
         }
     };
     Ok(said?)
@@ -500,8 +495,7 @@ pub(crate) fn answered(
         };
         return crate::plugin_next::answered(&called).map_err(ended);
     }
-    let record = pass.whole();
-    let apart = letting::asked_apart(&session, record, method);
+    let apart = pass.asked_apart(&session);
     let apart = apart.map_err(|why| ended(why.into()))?;
     if method == Method::NetworkFetch {
         let said = crate::plugins::calls::network::fetch::call(app, label, pass, args, &stopped)
@@ -547,8 +541,8 @@ pub(crate) fn answered(
     }
     let said = called(&session, pass, method, args, &stopped).map_err(ended)?;
     if writes {
-        crate::plugins::kept::watches::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
-        crate::plugins::kept::mirrors::waking::owned(app, record);
+        crate::plugins::kept::watches::moved(app, tisty_plugin::watching::STORE, Some(pass.id()));
+        crate::plugins::kept::mirrors::waking::owned(app, &pass.whose());
     }
     Ok(letting::marked(said, apart))
 }

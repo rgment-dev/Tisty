@@ -10,16 +10,13 @@ use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::programs::scripts::{self, Distro, Manner, NotRun, Place, Runner, Wanted};
 use tisty_core::paths::Paths;
 use tisty_core::processes::{self, Held, Output};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::asks::{ProcessOutput, RUN_CARRIES, RunVars};
 use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::things::LONGEST_PLACE;
 use tisty_plugin::calls::{Cause, Fault, Maybe, Refused, Text};
-use tisty_plugin::record::Installed;
 
 use super::{self as process, Asked, Ran, without_the_last_word};
 use crate::platform::{Current, Tether};
-use crate::plugin_bridge::lacks;
 use crate::plugins::Pass;
 use crate::plugins::asking::scripts::given;
 use crate::plugins::asking::sends::Works;
@@ -160,41 +157,34 @@ fn seen_whole(said: &str) -> bool {
 }
 
 /// The same script, in the folder the person gave under the name it asks for.
-pub fn placed(mut asked: Asked, record: &Installed, private: &Path) -> Result<Asked, Fault> {
+pub fn placed(mut asked: Asked, pass: &Pass, private: &Path) -> Result<Asked, Fault> {
     let Some(field) = asked.more.asked_for() else {
         return Ok(asked);
     };
     // One made for 1.0 asks for what 1.0 has.
-    if !record.speaks_next() {
+    if !pass.speaks_next() {
         return Err(Fault::invalid(field));
     }
     let Some(id) = &asked.more.place else {
         return Ok(asked);
     };
-    let in_distro = || may_use_a_distro(record);
-    let found = on_this_computer(|here| given(private, &record.id, &in_distro, here, id));
+    let in_distro = || pass.needs(WSL);
+    let found = on_this_computer(|here| given(private, pass.id(), &in_distro, here, id));
     let (place, distro) = found.ok_or(Refused::Failed)??;
-    let wanted = wanted(record, &asked, Some((place, distro)))?;
+    let wanted = wanted(pass.id(), &asked, Some((place, distro)))?;
     let with = runs_with(&wanted)?;
     asked.more.at = Some(At { wanted, with });
     Ok(asked)
 }
 
-fn may_use_a_distro(record: &Installed) -> Result<(), Refused> {
-    match holds(record, WSL) {
-        true => Ok(()),
-        false => Err(lacks::of(record, WSL)),
-    }
-}
-
 fn wanted(
-    record: &Installed,
+    owner: &str,
     asked: &Asked,
     at: Option<(Place, Option<Distro>)>,
 ) -> Result<Wanted, Refused> {
     let (place, distro) = at.map_or((None, None), |(place, distro)| (Some(place), distro));
     Ok(Wanted {
-        owner: record.id.clone(),
+        owner: owner.to_owned(),
         name: asked.name.clone(),
         script: asked.script.clone(),
         place,
@@ -214,7 +204,7 @@ pub fn run(
     let asked_at = Instant::now();
     let wanted = match &asked.more.at {
         Some(at) => at.wanted.clone(),
-        None => wanted(pass.whole(), &asked, None)?,
+        None => wanted(pass.id(), &asked, None)?,
     };
     // The person may have taken the folder back, or the leave to work in a distribution, while they were asked.
     if wanted.distro.is_some() {
@@ -240,7 +230,7 @@ pub fn run(
     if stopped() {
         return Err(Refused::Cancelled);
     }
-    let going = shown.runs.begin(pass.whole(), &asked.name, shown.tell);
+    let going = shown.runs.begin(pass.who(), &asked.name, shown.tell);
     let held = Held {
         stopped: &|| stopped() || going.stopped(),
         tied: &|child| Current.tethered(child),

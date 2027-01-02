@@ -2,6 +2,8 @@ use serde_json::json;
 use tisty_plugin::calls::things::LONGEST_LOOSE;
 
 use super::*;
+use crate::plugins::asking::letting::CONFIRMED;
+use crate::plugins::door::pass::testing::{stands_without, talked};
 
 fn html(text: &str) -> String {
     let said = drawn(&json!({ "text": text })).unwrap();
@@ -122,4 +124,24 @@ fn only_an_address_of_the_web_or_of_mail_goes_to_the_browser() {
     ] {
         assert!(web(to).is_none(), "{to}");
     }
+}
+
+#[test]
+fn following_a_link_ends_with_what_it_leans_on_and_with_nothing_else() {
+    let room = tempfile::tempdir().unwrap();
+    let mut who = holding(&["ui.open", CONFIRMED, "docs.read"]);
+    who.id = "follows-in-a-text".to_owned();
+    let pass = opens(&who).unwrap();
+    assert!(stands_without(&pass, CONFIRMED));
+
+    let session = talked(room.path(), &who.id);
+    assert_eq!(pass.asks_first(&session), Ok(true));
+
+    assert!(!stands_without(&pass, CONFIRMED));
+    assert!(!stands_without(&pass, "ui.open"));
+    assert!(stands_without(&pass, "docs.read"));
+
+    who.granted.retain(|one| one.id != CONFIRMED);
+    let shut = opens(&who).unwrap();
+    assert_eq!(shut.asks_first(&session), Err(shut.lacks(CONFIRMED)));
 }

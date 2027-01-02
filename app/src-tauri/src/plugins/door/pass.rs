@@ -29,6 +29,7 @@ use super::folders::folder_reached;
 use super::hidden::hidden;
 use super::lacks;
 use super::reach::{Place, put_away};
+use super::settings::works_in;
 use super::sight::{sight, sight_of};
 use crate::Session;
 use crate::plugin_sheets::Sheets;
@@ -68,6 +69,8 @@ pub(super) enum Question {
     Program(String),
     /// The tasks of a list, or those in none.
     Tasks(String, Option<String>),
+    /// The tasks of a list, whether it reads or writes them.
+    List(String),
     Site(String),
     Linked(String),
     Sheet(String),
@@ -88,6 +91,7 @@ impl Question {
                 let list = list.as_deref();
                 reaches(record, permission, Target::Task { list })
             }
+            Self::List(list) => works_in(record, list),
             Self::Sheet(kind) => may_show(record, kind),
             Self::Linked(pattern) => record.linked.contains(pattern),
             Self::Sight(all) => all.iter().all(|one| seeing(record).any(|now| now == one)),
@@ -330,10 +334,27 @@ impl Pass {
     /// Whether what it does may go out now, or why not.
     pub(crate) fn may_go(&self, session: &Mutex<Session>, exit: Exit) -> Result<(), Fault> {
         letting::next_allowed(session, &self.record, exit)?;
-        if exit.goes_beyond() && letting::allowed_now(session, &self.record)? {
-            self.holds(CONFIRMED);
+        if exit.goes_beyond() {
+            self.asks_first(session)?;
         }
         Ok(())
+    }
+
+    /// Whether the person is asked before anything of it leaves, or why nothing may.
+    pub(crate) fn asks_first(&self, session: &Mutex<Session>) -> Result<bool, Refused> {
+        let asks = letting::allowed_now(session, &self.record)?;
+        if asks {
+            self.holds(CONFIRMED);
+        }
+        Ok(asks)
+    }
+
+    /// Whether the person is asked of what it does once more, in place of the question of the window that calls it.
+    pub(crate) fn asked_apart(&self, session: &Mutex<Session>) -> Result<bool, Refused> {
+        if self.method.exit().goes_beyond() {
+            self.asks_first(session)?;
+        }
+        letting::asked_apart(session, &self.record, self.method)
     }
 
     /// The same call let in and out as its plugin is now, for a yes the person gives once it ended.
@@ -395,6 +416,11 @@ impl Pass {
     pub(crate) fn reaches_tasks(&self, permission: &str, list: Option<ListId>) -> bool {
         let list = list.map(|one| one.to_string());
         self.asks(Question::Tasks(permission.to_owned(), list))
+    }
+
+    /// Whether it reads or writes the tasks of that list.
+    pub(crate) fn works_in(&self, list: &str) -> bool {
+        self.asks(Question::List(list.to_owned()))
     }
 
     /// The same plugin let in to another call, that ends by itself.
@@ -491,6 +517,7 @@ impl Pass {
     }
 
     /// All that was granted, for who does not ask the pass yet: taking any of it back ends the call.
+    #[cfg(any(test, tisty_flag = "plugin_talks"))]
     pub(crate) fn whole(&self) -> &Installed {
         self.whole.store(true, Ordering::SeqCst);
         &self.record

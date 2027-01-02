@@ -164,9 +164,7 @@ pub fn run(
     if stopped() {
         return Err(Refused::Cancelled);
     }
-    let place = shown
-        .runs
-        .begin(pass.whole(), &asked.shown.name, shown.tell);
+    let place = shown.runs.begin(pass.who(), &asked.shown.name, shown.tell);
     let held = Held {
         stopped: &|| stopped() || place.stopped(),
         tied: &|child| Current.tethered(child),

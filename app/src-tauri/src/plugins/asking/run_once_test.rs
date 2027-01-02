@@ -1,10 +1,12 @@
 use super::*;
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::stands_without;
 use crate::plugins::kept::plain::read_as_other_words;
 use crate::plugins::kept::run_rooms::live;
 use crate::plugins::kept::runs::Going;
 use serde_json::json;
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 
 const SECRET: &str = "echo ghp_1234567890abcdefghijklmnopqrstuvwx\n";
@@ -52,7 +54,12 @@ fn run(
         runs: unseen(),
         tell: &|_| (),
     };
-    super::run(who, agreed(who, ticket)?, scratch, shown, stopped)
+    let pass = let_in(who.clone(), Method::ProcessesRun)?;
+    super::run(&pass, agreed(&pass, ticket)?, scratch, shown, stopped)
+}
+
+fn look(who: &Installed, asked: Asked) -> Result<Looked, Refused> {
+    super::look(&who.id, asked)
 }
 
 // What this computer can run, as the neighbours' hook tests do: PowerShell and a POSIX shell, wherever found.
@@ -592,7 +599,9 @@ fn a_stop_gives_cancelled_and_ends_the_script_soon() {
 #[test]
 fn taking_the_permission_back_ends_the_script_it_let_run() {
     for (name, body) in shells("sleep 30\n", "Start-Sleep -Seconds 30\n") {
-        let who = plugin(&format!("p-run-back-{name}"));
+        let mut who = plugin(&format!("p-run-back-{name}"));
+        who.granted.push(also("docs.read"));
+        let pass = let_in(who.clone(), Method::ProcessesRun).unwrap();
         let approved = Approved::default();
         assert!(approved.open(who.clone()));
         let scratch = tempfile::tempdir().unwrap();
@@ -600,16 +609,40 @@ fn taking_the_permission_back_ends_the_script_it_let_run() {
         let stopped = || {
             if began.elapsed() > Duration::from_millis(500) {
                 let mut off = who.clone();
-                off.granted.clear();
+                off.granted.retain(|one| one.id == "docs.read");
                 approved.renew(off);
             }
-            !approved.stands(&who, Method::ProcessesRun)
+            !pass.stands(&approved)
         };
 
         let ran = go(&who, name, body, 600, scratch.path(), &stopped);
 
         assert_eq!(ran, Err(Refused::Cancelled), "{name}");
         assert!(began.elapsed() < Duration::from_secs(15), "{name}");
+    }
+}
+
+#[test]
+fn taking_back_what_a_script_does_not_lean_on_lets_it_end() {
+    for (name, body) in shells("sleep 1\nexit 3\n", "Start-Sleep -Seconds 1\nexit 3\n") {
+        let mut who = plugin(&format!("p-run-on-{name}"));
+        who.granted.push(also("docs.read"));
+        let pass = let_in(who.clone(), Method::ProcessesRun).unwrap();
+        let scratch = tempfile::tempdir().unwrap();
+        let stopped = || !stands_without(&pass, "docs.read");
+
+        let ran = go(&who, name, body, 60, scratch.path(), &stopped);
+
+        assert_eq!(ran.unwrap().code, Some(3), "{name}");
+    }
+}
+
+fn also(id: &str) -> Grant {
+    Grant {
+        id: id.to_owned(),
+        required: false,
+        reach: Reach::Everything,
+        within: None,
     }
 }
 
@@ -801,7 +834,9 @@ fn told_of(
     let lists = Mutex::new(Vec::new());
     let tell = |going: Vec<Going>| lists.lock().unwrap().push(going);
     let shown = Shown { runs, tell: &tell };
-    let ran = agreed(who, &ticket).and_then(|one| super::run(who, one, scratch, shown, stopped));
+    let pass = let_in(who.clone(), Method::ProcessesRun).unwrap();
+    let ran =
+        agreed(&pass, &ticket).and_then(|one| super::run(&pass, one, scratch, shown, stopped));
     (ran, lists.into_inner().unwrap())
 }
 

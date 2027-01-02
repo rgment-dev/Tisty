@@ -5,12 +5,10 @@ use serde_json::Value;
 use tisty_core::model::{Hand, Kept};
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::fault::Fault;
-use tisty_plugin::record::Installed;
 use url::Url;
 
 use crate::plugin_bridge::calls::{Calls, until_free};
 use crate::plugins::Pass;
-use crate::plugins::asking::letting;
 use crate::plugins::asking::sends::{self, Answered, Door, Heard, Leaves, Leaving, Link, To};
 use crate::plugins::kept::{sites, why};
 use crate::{Session, held};
@@ -89,28 +87,27 @@ fn to_show(private: &Path, id: &str, (to, stands): (&Url, Stands), talks: bool) 
 /// One that talked with an agent has each one shown, and so has one in words of the plugin, whatever they let through before.
 pub fn shown_first(
     app: &tauri::AppHandle,
-    record: &Installed,
+    pass: &Pass,
     (to, stands): (Url, Stands),
     stopped: &dyn Fn() -> bool,
 ) -> Result<bool, Fault> {
     use tauri::Manager;
     let session = app.state::<Mutex<Session>>();
     let private = held(&session).paths.private();
-    let talks = letting::allowed_now(&session, record)?;
-    if let Some(opening) = to_show(&private, &record.id, (&to, stands), talks) {
-        let who = crate::plugins::kept::who::who(record);
+    let talks = pass.asks_first(&session)?;
+    if let Some(opening) = to_show(&private, pass.id(), (&to, stands), talks) {
         let heard = Heard {
             tell: &|| sends::tell(app),
-            stopped: &|| stopped() || letting::allowed_now(&session, record).is_err(),
+            stopped: &|| stopped() || pass.asks_first(&session).is_err(),
         };
         let door = app.state::<Door>();
-        let Answered::Let(pass) = door.out(who, true, opening, heard)? else {
+        let Answered::Let(yes) = door.out(pass.who(), true, opening, heard)? else {
             return Ok(false);
         };
-        let always = pass.always();
-        let Opening { to, .. } = pass.spent();
+        let always = yes.always();
+        let Opening { to, .. } = yes.spent();
         if let Some(site) = sites::plain(&to).filter(|_| always)
-            && let Err(why) = sites::keep(&private, &record.id, &site)
+            && let Err(why) = sites::keep(&private, pass.id(), &site)
         {
             log::warn!("a site a plugin may always open could not be kept: {why}");
         }
