@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use reqwest::header::{CONTENT_ENCODING, CONTENT_LANGUAGE, CONTENT_LOCATION, CONTENT_TYPE};
 
 use super::*;
@@ -240,16 +242,19 @@ fn reached(
     if key.is_none() {
         return fetched(asked, key, follows, stopped);
     }
-    // Looked at once before it goes: it may have been taken back since its key was read.
-    let turn = std::cell::Cell::new(None);
-    let (private, sent) = (paths.private(), asked.clone());
-    let gone = std::cell::Cell::new(false);
-    let stopped = || {
-        let now = Some(crate::plugins::kept::secrets::turn());
-        gone.set(gone.get() || (turn.replace(now) != now && stands(&sent, &private).is_err()));
-        gone.get() || stopped()
-    };
+    let stopped = taken_back(asked.clone(), paths.private(), stopped);
     fetched(asked, key, follows, &stopped)
+}
+
+// Looked at once before it goes: it may have been taken back since its key was read.
+fn taken_back(asked: Asked, private: PathBuf, stopped: &dyn Fn() -> bool) -> impl Fn() -> bool {
+    let turn = std::cell::Cell::new(None);
+    let gone = std::cell::Cell::new(false);
+    move || {
+        let now = Some(crate::plugins::kept::secrets::turn());
+        gone.set(gone.get() || (turn.replace(now) != now && stands(&asked, &private).is_err()));
+        gone.get() || stopped()
+    }
 }
 
 fn named(paths: &Paths, sends: &Sends) -> Result<String, Refused> {
