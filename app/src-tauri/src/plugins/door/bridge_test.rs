@@ -2424,10 +2424,10 @@ fn wsl_list_with_the_grant_plans_the_distros() {
     );
 }
 
-#[path = "plugin_cancel_test.rs"]
+#[path = "bridge_cancel_test.rs"]
 mod cancelling;
 
-#[path = "plugin_bridge_twins_test.rs"]
+#[path = "bridge_twins_test.rs"]
 mod twins;
 
 #[test]
@@ -3268,7 +3268,7 @@ fn a_list_goes_on_from_an_id_that_is_gone_and_refuses_what_is_no_id() {
 
 fn declared_examples(method: &str) -> Vec<(Value, Value)> {
     let document: Value = serde_json::from_str(include_str!(
-        "../../../packages/tisty-api/contract/openrpc.json"
+        "../../../../../packages/tisty-api/contract/openrpc.json"
     ))
     .unwrap();
     let declared = document["methods"]

@@ -506,7 +506,7 @@ fn what_one_made_for_the_first_api_is_told_never_changes() {
     let who = scribe();
     let doc = room.doc("---\nview: notes\n---\n\n# Ideas\n\n> [!IDEA] Groceries\n> milk\n\n> [!IDEA] 2026-12-20 09:30 · teal\n> Bread\n");
     let asks = |method: Method, args: Value| {
-        crate::plugin_bridge::call_until(&room.session, &who, method, &args, &|| false)
+        crate::plugins::door::bridge::call_until(&room.session, &who, method, &args, &|| false)
             .unwrap()
             .to_string()
     };

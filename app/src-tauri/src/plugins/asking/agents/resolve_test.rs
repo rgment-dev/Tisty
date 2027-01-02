@@ -319,7 +319,7 @@ fn without_agents_resolve_the_three_are_denied_before_anything_is_looked_at() {
         Method::AgentsGetCopy,
         Method::AgentsKeep,
     ] {
-        let said = crate::plugin_bridge::call_until(
+        let said = crate::plugins::door::bridge::call_until(
             &desk.lent.session,
             &reads,
             method,

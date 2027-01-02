@@ -1,8 +1,11 @@
 use serde_json::json;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::things::LONGEST_LOOSE;
+use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::plugins::asking::letting::CONFIRMED;
+use crate::plugins::door::pass::again;
 use crate::plugins::door::pass::testing::{stands_without, talked};
 
 fn html(text: &str) -> String {
@@ -20,6 +23,10 @@ fn holding(granted: &[&str]) -> Installed {
         "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
     });
     Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+fn opens(who: &Installed) -> Result<Pass, Refused> {
+    again(who)(Method::named(TextsOpenLink::NAME).unwrap())
 }
 
 fn asked(who: &Installed, args: &Value) -> Result<String, Fault> {

@@ -277,7 +277,7 @@ fn without_the_permission_to_run_it_is_denied() {
     let state = tisty_core::State::default();
     let args = script("a.sh", "exit 0\n");
 
-    let planned = crate::plugin_bridge::plan(&state, &who, Method::ProcessesRun, &args);
+    let planned = crate::plugins::door::bridge::plan(&state, &who, Method::ProcessesRun, &args);
     assert_eq!(
         planned.err(),
         Some(lacking("processes.run", tisty_plugin::calls::Ask::Settings))

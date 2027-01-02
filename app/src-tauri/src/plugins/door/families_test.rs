@@ -19,7 +19,7 @@ const IN_THE_WINDOW: &[&str] = &["live"];
 #[test]
 fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
     let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let table = std::fs::read_to_string(here.join("plugin_next.rs")).unwrap();
+    let table = std::fs::read_to_string(here.join("plugins/door/families.rs")).unwrap();
     // Each arm says what it takes and ends in the file that answers it.
     let arms: Vec<(&str, &str)> = table
         .split("::answer")
@@ -46,7 +46,7 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
         let at = own
             .into_iter()
             .find(|one| one.exists())
-            .unwrap_or_else(|| here.join(format!("plugin_next/{file}.rs")));
+            .unwrap_or_else(|| panic!("{} goes to {file}, which is no file", door.name));
         let said = std::fs::read_to_string(at).unwrap();
         let empty = said.contains("fn answer(_: &");
         assert!(
@@ -73,7 +73,7 @@ const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
     ("files.forgetAside", "plugins/asking/aside"),
     ("files.putBack", "plugins/asking/aside"),
     ("files.setAside", "plugins/asking/aside"),
-    ("history.restore", "plugins/calls/history/returned"),
+    ("history.restore", "plugins/door/returning"),
     ("mirror.drop", "plugins/asking/mirrors/undoing"),
     ("mirror.set", "plugins/asking/mirrors/setting"),
     ("network.askSite", "plugins/asking/site"),

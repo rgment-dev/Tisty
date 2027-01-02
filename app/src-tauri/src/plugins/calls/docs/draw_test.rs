@@ -12,7 +12,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::Session;
-use crate::plugin_bridge::call_until;
+use crate::plugins::door::bridge::call_until;
 
 const PHOTO: &str = "attachments/lake-1a2b3c4d.jpg";
 

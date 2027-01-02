@@ -32,6 +32,7 @@ use super::settings::works_in;
 use super::sight::{sight, sight_of};
 use crate::Session;
 use crate::plugin_sheets::Sheets;
+use crate::plugins::asking::LetsIn;
 use crate::plugins::asking::letting;
 use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
@@ -109,6 +110,13 @@ pub(crate) fn let_in(record: Installed, method: Method) -> Result<Pass, Refused>
         }),
     }
 }
+
+/// Lets it in to a call once more, as the record it was let in with stands.
+pub(crate) fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
+    |method| let_in(record.clone(), method)
+}
+
+pub(crate) const LETS_IN: LetsIn = |record, method| let_in(record.clone(), method);
 
 /// What it reaches of the person's documents.
 impl Pass {

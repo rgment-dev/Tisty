@@ -217,7 +217,13 @@ fn without_the_grant_every_agents_method_is_denied() {
     for record in [&nothing, &docs_only] {
         for method in SIX {
             assert_eq!(
-                crate::plugin_bridge::call_until(&lent.session, record, method, &args, &|| false),
+                crate::plugins::door::bridge::call_until(
+                    &lent.session,
+                    record,
+                    method,
+                    &args,
+                    &|| false
+                ),
                 Err(lacking(method.permission(), tisty_plugin::calls::Ask::Never).into()),
                 "{method:?}"
             );
@@ -978,7 +984,7 @@ fn a_card_without_agents_read_is_denied_before_anything_is_looked_at() {
     let docs_only = holding(vec![grant("docs.read", Reach::Root(Root::Agents))]);
     for record in [holding(Vec::new()), docs_only] {
         assert_eq!(
-            crate::plugin_bridge::call_until(
+            crate::plugins::door::bridge::call_until(
                 &lent.session,
                 &record,
                 Method::AgentsGet,

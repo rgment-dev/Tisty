@@ -9,24 +9,18 @@ use tisty_core::api::documents::docs;
 use tisty_core::model::DocId;
 use tisty_core::witness::channel;
 use tisty_plugin::bridge::Method;
-use tisty_plugin::calls::things::{Outcome, Settled};
-use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
-use super::called::{Taking, leave, method_of, reads, taking};
+use super::called::{Taking, method_of, reads, taking};
 use super::deciding::{named_here, refusal};
 use super::{PROPOSE, judging};
-use crate::answers::agents_sync;
-use crate::plugin_bridge::agents::again;
 use crate::plugins::Pass;
+use crate::plugins::asking::LetsIn;
 use crate::plugins::asking::agents::write::{self, Written};
-use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
-use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::synced::whose;
-use crate::plugins::kept::waiting::laid;
 use crate::plugins::kept::who::provenance_name;
 use crate::plugins::kept::why;
 use crate::wiring::agents::Homes;
@@ -56,7 +50,7 @@ fn gone() -> Refusal {
     Refusal::of("reviewGone")
 }
 
-fn id_of(review: &str) -> Answer<Ulid> {
+pub(crate) fn id_of(review: &str) -> Answer<Ulid> {
     match review.parse() {
         Ok(Name::Called(id)) => Ok(id),
         _ => Err(gone()),
@@ -93,7 +87,7 @@ fn provenance_of(record: Option<&Installed>, call: &Called) -> &'static str {
 }
 
 /// What may answer for it now: whoever left it, still here and on, with what the call needs.
-fn answers(caller: Caller<'_>, call: &Called) -> Answer<(Pass, Method)> {
+fn answers(lets_in: LetsIn, caller: Caller<'_>, call: &Called) -> Answer<(Pass, Method)> {
     let same = caller.record().filter(|record| whose(record) == call.by);
     let record = same.ok_or_else(|| Refusal::of("reviewByNobody"))?;
     if matches!(caller, Caller::Off(_)) {
@@ -101,7 +95,7 @@ fn answers(caller: Caller<'_>, call: &Called) -> Answer<(Pass, Method)> {
     }
     let method = method_of(call).ok_or_else(|| Refusal::of("reviewUnfit"))?;
     let unreached = || Refusal::of("reviewOutOfReach");
-    let pass = again(record)(method).map_err(|_| unreached())?;
+    let pass = lets_in(record, method).map_err(|_| unreached())?;
     if !pass.holds(PROPOSE) {
         return Err(unreached());
     }
@@ -110,7 +104,7 @@ fn answers(caller: Caller<'_>, call: &Called) -> Answer<(Pass, Method)> {
 
 pub(crate) fn asked(
     session: &Mutex<Session>,
-    caller: Caller<'_>,
+    (lets_in, caller): (LetsIn, Caller<'_>),
     (homes, here): (&Homes, &str),
     id: Ulid,
 ) -> Answer<Option<CallShown>> {
@@ -133,11 +127,11 @@ pub(crate) fn asked(
             says.is_none_or(|says| docs::print_of_text(&says) != *print)
         };
         let stale = call.docs.iter().any(moved);
-        let reads =
-            (caller.record().and_then(judging)).is_some_and(|pass| reads(&now, &pass, &call));
+        let reads = (caller.record().and_then(|record| judging(lets_in, record)))
+            .is_some_and(|pass| reads(&now, &pass, &call));
         (shelf, call, stale, reads)
     };
-    let judged = answers(caller, &call).and_then(|(pass, method)| {
+    let judged = answers(lets_in, caller, &call).and_then(|(pass, method)| {
         let args = args_of(&shelf, &call)?;
         write::answered(session, &pass, homes, here, method, &args)
             .map_err(|fault| refusal(why::told_out(fault)))
@@ -189,7 +183,7 @@ fn done(shelf: &Shelf, id: Ulid, made: Option<DocId>) -> Answer<()> {
 /// The yes to the question that ticket showed, which has to be of this very call.
 pub(crate) fn taken(
     session: &Mutex<Session>,
-    caller: Caller<'_>,
+    (lets_in, caller): (LetsIn, Caller<'_>),
     (homes, here): (&Homes, &str),
     id: Ulid,
     ticket: &str,
@@ -197,7 +191,7 @@ pub(crate) fn taken(
     let _taking = Taking::begins(id).ok_or_else(gone)?;
     let shelf = Shelf::of(&held(session).paths);
     let call = shelf.call(id).ok_or_else(gone)?;
-    let (pass, method) = answers(caller, &call)?;
+    let (pass, method) = answers(lets_in, caller, &call)?;
     let args = args_of(&shelf, &call)?;
     let leaves = write::agreed_in(pass.id(), ticket, method, &args)
         .ok_or_else(|| Refusal::of("reviewChanged"))?;
@@ -230,92 +224,4 @@ pub(crate) fn left(now: &Session, id: Ulid, print: &str) -> Answer<()> {
         true => Ok(()),
         false => Err(gone()),
     }
-}
-
-/// Whoever left it, and whether it is on.
-fn caller_of(session: &Mutex<Session>, approved: &Approved, id: Ulid) -> Option<(Installed, bool)> {
-    let now = held(session);
-    let plugin = Shelf::of(&now.paths).call(id)?.by.plugin;
-    let on = approved.record(&plugin).map(|record| (record, true));
-    let there = || tisty_plugin::approved::record(&now.paths.plugins(), &plugin);
-    on.or_else(|| there().map(|record| (record, false)))
-}
-
-fn as_caller(found: Option<&(Installed, bool)>) -> Caller<'_> {
-    match found {
-        Some((record, true)) => Caller::On(record),
-        Some((record, false)) => Caller::Off(record),
-        None => Caller::Gone,
-    }
-}
-
-/// The window sends here what it has no hand of the person for: Tisty, not the window, says whether it may wait.
-#[tauri::command(async)]
-pub fn plugin_call_left(
-    app: tauri::AppHandle,
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    method: String,
-    args: Value,
-) -> Result<Settled, Fault> {
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let method = Method::named(&method)
-        .filter(|one| write::waits(*one))
-        .ok_or(Refused::Unknown)?;
-    let pass = again(&record)(method)?;
-    let done = leave(&session, &pass, method, &args).map_err(why::told_out)?;
-    if done.answer == Outcome::Waiting {
-        laid(&app);
-    }
-    Ok(done)
-}
-
-#[tauri::command(async)]
-pub fn call_shown(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, Approved>,
-    review: String,
-) -> Answer<Option<CallShown>> {
-    use tauri::Manager;
-    only(&window, "main")?;
-    let id = id_of(&review)?;
-    let found = caller_of(&session, &approved, id);
-    let (homes, here) = (agents_sync::homes()?, agents_sync::here());
-    let shown = asked(&session, as_caller(found.as_ref()), (&homes, &here), id)?;
-    if shown.is_none() {
-        laid(window.app_handle());
-    }
-    Ok(shown)
-}
-
-#[tauri::command(async)]
-pub fn call_take(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, Approved>,
-    review: String,
-    ticket: String,
-) -> Answer<Written> {
-    use tauri::Manager;
-    only(&window, "main")?;
-    let id = id_of(&review)?;
-    let found = caller_of(&session, &approved, id);
-    let _asked = crate::UNFINISHED.after();
-    if let Some((record, true)) = &found {
-        crate::plugins::asking::letting::allowed_now(&session, record)
-            .map_err(|why| Refusal::of(crate::plugins::kept::why::undone(why)))?;
-    }
-    let (homes, here) = (agents_sync::homes()?, agents_sync::here());
-    let written = taken(
-        &session,
-        as_caller(found.as_ref()),
-        (&homes, &here),
-        id,
-        &ticket,
-    )?;
-    crate::to_window::wrote_beyond(window.app_handle());
-    laid(window.app_handle());
-    Ok(written)
 }

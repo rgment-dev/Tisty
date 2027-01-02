@@ -18,12 +18,7 @@ const MOST_TRIES: usize = 3;
 type One<'a> = &'a dyn Fn(Method, &Value) -> Result<Value, Fault>;
 type Now<'a> = &'a dyn Fn() -> Arc<State>;
 
-pub(super) fn whole(
-    method: Method,
-    args: &Value,
-    one: One<'_>,
-    now: Now<'_>,
-) -> Result<Value, Fault> {
+pub fn whole(method: Method, args: &Value, one: One<'_>, now: Now<'_>) -> Result<Value, Fault> {
     for _ in 0..MOST_TRIES {
         match gathered(method, args, one, now) {
             Err(fault) if fault.why == Refused::Changed => {}

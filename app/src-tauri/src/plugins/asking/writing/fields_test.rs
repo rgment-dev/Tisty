@@ -250,8 +250,14 @@ fn the_print_comes_only_with_the_whole_document_and_never_with_a_part_of_it() {
             args["after"] = after.clone();
         }
         let never = || false;
-        crate::plugin_bridge::call_until(&room.session, &who, Method::DocsGet, &args, &never)
-            .unwrap()
+        crate::plugins::door::bridge::call_until(
+            &room.session,
+            &who,
+            Method::DocsGet,
+            &args,
+            &never,
+        )
+        .unwrap()
     };
 
     let whole = read(&short, None);
@@ -405,7 +411,8 @@ fn a_list_that_goes_on_from_what_it_never_said_and_folders_asked_with_more_are_i
     let room = room();
     let who = scribe();
     let ask = |method: Method, args: Value| {
-        crate::plugin_bridge::call_until(&room.session, &who, method, &args, &|| false).unwrap_err()
+        crate::plugins::door::bridge::call_until(&room.session, &who, method, &args, &|| false)
+            .unwrap_err()
     };
 
     let after = ask(Method::DocsList, json!({"after": "work"}));

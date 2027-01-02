@@ -46,10 +46,8 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
-mod plugin_bridge;
 mod plugin_events;
 mod plugin_lending;
-mod plugin_next;
 mod plugin_passing;
 #[cfg(test)]
 #[path = "plugin_samples_test.rs"]
@@ -839,7 +837,7 @@ pub(crate) fn opened(
     app.manage(plugins::kept::drafts::Drafts::of(
         app.clone(),
         &session.paths,
-        plugins::calls::drafts::pages::SAVES_ALONE,
+        plugins::door::pages::SAVES_ALONE,
     ));
     {
         let home = session.paths.plugins();
@@ -943,7 +941,10 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<plugins::kept::watches::Watches>()
             .forget(window.label());
-        plugins::calls::drafts::pages::window_gone(window.app_handle(), window.label());
+        // A window may close while Tisty still starts, with no drafts yet.
+        if let Some(drafts) = window.try_state::<plugins::kept::drafts::Drafts>() {
+            drafts.window_gone(window.label());
+        }
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {
@@ -1008,6 +1009,8 @@ pub fn run() {
         .setup(|app| {
             #[cfg(tisty_flag = "plugin_talks")]
             app.manage(plugins::calls::talks::Talks::default());
+            #[cfg(tisty_flag = "plugin_talks")]
+            app.manage(plugins::calls::talks::Reads(plugins::door::bridge::called));
             #[cfg(tisty_flag = "plugin_talks")]
             app.manage(plugins::calls::talks::settling::Tries::default());
             app.manage(plugins::calls::device::programs::Looking::default());

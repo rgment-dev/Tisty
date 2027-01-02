@@ -26,9 +26,13 @@ fn holds(granted: &[(&str, Reach)]) -> Installed {
 
 fn listed(room: &Room, who: &Installed, doc: &Doc) -> Value {
     let args = json!({"id": doc.file});
-    crate::plugin_bridge::call_until(&room.session, who, Method::DocsListEntries, &args, &|| {
-        false
-    })
+    crate::plugins::door::bridge::call_until(
+        &room.session,
+        who,
+        Method::DocsListEntries,
+        &args,
+        &|| false,
+    )
     .unwrap()
 }
 

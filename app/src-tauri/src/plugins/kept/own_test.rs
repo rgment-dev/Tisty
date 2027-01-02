@@ -9,7 +9,7 @@ use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 
 use super::*;
-use crate::plugin_bridge::answer_in;
+use crate::plugins::door::bridge::answer_in;
 
 fn holding(id: &str, permissions: &[&str]) -> Installed {
     let granted: Vec<Grant> = permissions

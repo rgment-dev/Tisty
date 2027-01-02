@@ -137,7 +137,7 @@ fn without_either_permission_the_task_is_denied() {
 
     for record in [only_read, only_sessions, holding(Vec::new())] {
         let method = tisty_plugin::bridge::Method::AgentsListSessions;
-        let planned = crate::plugin_bridge::plan(&state, &record, method, &args(mine));
+        let planned = crate::plugins::door::bridge::plan(&state, &record, method, &args(mine));
         let lacks = match record.granted.first() {
             Some(one) if one.id == "agents.sessions" => "tasks.read",
             _ => "agents.sessions",
@@ -481,8 +481,8 @@ fn the_bridge_finishes_the_call_with_the_lead_of_this_computer() {
     leading(paths.cache(), mine, &seat, Timestamp::now());
     let asked = asked(&state, &passing(&reader()), &args(mine)).unwrap();
 
-    let said = crate::plugin_bridge::finish_until(
-        crate::plugin_bridge::Planned::Sessions(asked),
+    let said = crate::plugins::door::bridge::finish_until(
+        crate::plugins::door::bridge::Planned::Sessions(asked),
         &paths,
         None,
         &|| false,

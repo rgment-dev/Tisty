@@ -505,7 +505,7 @@ fn without_agents_write_every_call_is_denied_at_the_bridge() {
 
     for (method, args) in calls {
         assert_eq!(
-            crate::plugin_bridge::call_until(
+            crate::plugins::door::bridge::call_until(
                 &lab.lent.session,
                 &lab.record,
                 method,

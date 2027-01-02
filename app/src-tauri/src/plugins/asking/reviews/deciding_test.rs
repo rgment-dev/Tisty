@@ -1,4 +1,4 @@
-use super::super::became;
+use super::super::{became, made};
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::api::documents::awaiting::Became;
@@ -14,6 +14,7 @@ use crate::plugins::calls::reviews::tests::{
     DOS, OTHER_RULE, Page, RULE, Room, TOKEN, TRES, UNO, WHO, all_of_it, blind_among_assistants,
     granted, id_of, let_into_assistants, over, record, room,
 };
+use crate::plugins::door::pass::LETS_IN;
 use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::synced::whose;
 
@@ -24,7 +25,7 @@ const BOTH: &str = "# Acta\n\nALFA\n\nbeta\n\nGAMA\n";
 const MINE_ABOVE: &str = "# Acta\n\nalpha\n\nbeta\n\ngama\n";
 
 fn look(room: &Room, who: Option<&Installed>, id: Ulid) -> ReviewShown {
-    shown(&crate::held(&room.session), who, id, &[], false).unwrap()
+    shown(&crate::held(&room.session), (LETS_IN, who), id, &[], false).unwrap()
 }
 
 fn saw(shown: &ReviewShown) -> Seen {
@@ -42,9 +43,15 @@ fn take(
     picks: &[Pick],
     seen: &Seen,
 ) -> Result<bool, String> {
-    taken(&mut crate::held(&room.session), who, id, picks, seen)
-        .map(|stirred| stirred.is_some())
-        .map_err(|refusal| refusal.code.to_string())
+    taken(
+        &mut crate::held(&room.session),
+        (LETS_IN, who),
+        id,
+        picks,
+        seen,
+    )
+    .map(|stirred| stirred.is_some())
+    .map_err(|refusal| refusal.code.to_string())
 }
 
 fn waits(room: &Room, id: Ulid) -> bool {
@@ -108,7 +115,14 @@ fn torn_lines_write_what_the_person_picked_for_them() {
         assert_eq!(unpicked.torn.len(), 1);
         assert_eq!(unpicked.leaves, None);
         let picks = [picked];
-        let shown = shown(&crate::held(&room.session), Some(&who), id, &picks, false).unwrap();
+        let shown = shown(
+            &crate::held(&room.session),
+            (LETS_IN, Some(&who)),
+            id,
+            &picks,
+            false,
+        )
+        .unwrap();
         let seen = saw(&shown);
         assert_eq!(seen.text, print_of_text(expected));
         let none = take(&room, Some(&who), id, &[], &seen);
@@ -293,7 +307,7 @@ fn a_plugin_turned_off_is_told_from_one_that_is_gone() {
     let who = (all_of_it(), false);
     let session = crate::held(&room.session);
 
-    let shown = shown(&session, Some(&who), id, &[], false).unwrap();
+    let shown = shown(&session, (LETS_IN, Some(&who)), id, &[], false).unwrap();
 
     assert_eq!(shown.shut.unwrap().code, "reviewByOff");
     assert_eq!(shown.by, who.0.name);
@@ -459,7 +473,16 @@ fn a_secret_comes_covered_until_the_person_bares_it() {
     let will = format!("# Acta\n\ntoken: {TOKEN}\n");
     let (_page, id) = changing(&room, UNO, &will);
     let who = all_of_it();
-    let look_at = |bared| shown(&crate::held(&room.session), Some(&who), id, &[], bared).unwrap();
+    let look_at = |bared| {
+        shown(
+            &crate::held(&room.session),
+            (LETS_IN, Some(&who)),
+            id,
+            &[],
+            bared,
+        )
+        .unwrap()
+    };
 
     let covered = look_at(false);
     let bared = look_at(true);
@@ -555,7 +578,16 @@ fn a_secret_is_covered_among_what_is_too_long_to_compare() {
     let was = numbered(5_000);
     let (_, id) = changing(&room, &was, &format!("token {TOKEN}\n"));
     let who = all_of_it();
-    let seen = |bared| shown(&crate::held(&room.session), Some(&who), id, &[], bared).unwrap();
+    let seen = |bared| {
+        shown(
+            &crate::held(&room.session),
+            (LETS_IN, Some(&who)),
+            id,
+            &[],
+            bared,
+        )
+        .unwrap()
+    };
 
     let (covered, bared) = (seen(false), seen(true));
 
@@ -627,7 +659,9 @@ fn a_proposal_is_named_after_who_made_it_and_never_after_another_under_its_id() 
         let told = told(&session, |_| Some(here.clone()), Some(&page.file), None);
         assert_eq!(told.ok().unwrap()[0].by, name);
         assert_eq!(
-            shown(&session, Some(here), id, &[], false).unwrap().by,
+            shown(&session, (LETS_IN, Some(here)), id, &[], false)
+                .unwrap()
+                .by,
             name
         );
     }

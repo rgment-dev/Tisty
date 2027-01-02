@@ -140,7 +140,7 @@ fn a_document_goes_by_the_print_docs_get_gives_wherever_it_answers() {
         for doc in [&loose, &inside, &day] {
             let now = crate::held(&room.session);
             let args = json!({"id": doc.file});
-            let got = crate::plugin_bridge::answer(
+            let got = crate::plugins::door::bridge::answer(
                 &now.state,
                 &now.paths.docs(),
                 who,

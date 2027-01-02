@@ -37,6 +37,7 @@ pub mod settling;
 mod told;
 
 use along::Along;
+pub use along::Reads;
 pub use held::Talks;
 use held::{Field, Judge, May, Places, Rights, SEND, Talking};
 
@@ -61,7 +62,8 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         "talks.fill" => fill(&talks, own, read(args)?),
         "talks.send" => {
             let (session, approved) = (asked.app.state(), asked.app.state());
-            let along = Along::of(asked.pass, &session, &approved, asked.stopped);
+            let reads = asked.app.state::<Reads>();
+            let along = Along::of(asked.pass, (&session, *reads), &approved, asked.stopped);
             let with = Sending {
                 private: &private,
                 brought: &|thing| along.brings(thing),

@@ -258,7 +258,7 @@ fn without_either_permission_both_methods_are_denied() {
                     Fault::from(crate::plugins::door::lacks::of(record, lacks))
                 );
             }
-            let planned = crate::plugin_bridge::plan(&state, record, method, &args);
+            let planned = crate::plugins::door::bridge::plan(&state, record, method, &args);
             assert_eq!(
                 planned.err(),
                 Some(crate::plugins::door::lacks::of(record, lacks)),

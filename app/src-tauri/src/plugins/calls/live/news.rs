@@ -56,7 +56,7 @@ impl Watch {
         self.heard.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn news(&self, mut value: Value, afresh: bool) -> Option<Told> {
+    pub fn news(&self, mut value: Value, afresh: bool) -> Option<Told> {
         let items = value["items"].as_array().filter(|_| self.grows);
         let now = Heard {
             whole: print_of(&value),

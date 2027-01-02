@@ -5,21 +5,16 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
 use crate::Session;
-use crate::plugins::Pass;
 use crate::plugins::asking::agents::trying::{self, Ended};
 use crate::plugins::asking::letting;
 use crate::plugins::asking::linked;
-use crate::plugins::asking::run_once::{Run, held_run};
+use crate::plugins::asking::run_once::{self, Run, held_run};
 use crate::plugins::asking::words::Words;
 use crate::plugins::asking::writing;
-use crate::plugins::door::pass;
+use crate::plugins::door::pass::{self, again};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::calls::Calls;
 use crate::plugins::kept::why::undone;
-
-pub(crate) fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
-    |method| pass::let_in(record.clone(), method)
-}
 
 /// The person said yes to the proposal that ticket showed them.
 #[tauri::command]
@@ -166,6 +161,26 @@ pub async fn plugin_agents_try(
             ..
         } = run;
         Ok(trying::run(session, pass, &ticket, shown, stopped)?)
+    })
+    .await
+}
+
+/// The person said yes to the script that ticket showed them: it runs now, and the window may stop it.
+#[tauri::command]
+pub async fn plugin_process_yes(
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    calls: tauri::State<'_, Calls>,
+    id: String,
+    ticket: String,
+    call: String,
+    apart: bool,
+) -> Result<run_once::Ran, Fault> {
+    let record = approved.record(&id).ok_or(Refused::Stopped)?;
+    let place = calls.begin(&id, &call)?;
+    let pass = again(&record)(Method::ProcessesRun)?;
+    held_run(app, pass, place, move |run| {
+        run_once::said_yes(run, &ticket, apart)
     })
     .await
 }

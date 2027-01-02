@@ -12,12 +12,13 @@ use ulid::Ulid;
 
 use super::super::{PROPOSE, Place, fits_a_change, fits_something_new, judging, within};
 use crate::plugins::Pass;
+use crate::plugins::asking::LetsIn;
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session, blamed};
 
 /// Who is here under the id of whoever proposed it.
 #[derive(Debug, Clone, Copy)]
-pub(super) enum Proposer<'a> {
+pub(crate) enum Proposer<'a> {
     On(&'a Installed),
     Off(&'a Installed),
     Gone,
@@ -104,7 +105,7 @@ pub(super) fn made_already(now: &Session, id: Ulid) -> bool {
 /// Whether it may still be taken: whoever proposed it is still here, with the same reach, and it leaves what it should.
 pub(super) fn may_land(
     now: &Session,
-    by: Proposer<'_>,
+    (lets_in, by): (LetsIn, Proposer<'_>),
     proposal: &Proposal,
     site: &Site<'_>,
     will: &str,
@@ -129,14 +130,14 @@ pub(super) fn may_land(
         if folder.is_some_and(|at| !now.state.folders.contains_key(&at)) {
             return Err(Refusal::of("noSuchFolder"));
         }
-        let pass = judging(record).ok_or_else(unreached)?;
+        let pass = judging(lets_in, record).ok_or_else(unreached)?;
         return fits(
             &pass,
             Place::Into(folder),
             fits_something_new(now, pass.id(), folder, will),
         );
     };
-    let pass = judging(record).ok_or_else(unreached)?;
+    let pass = judging(lets_in, record).ok_or_else(unreached)?;
     fits(
         &pass,
         Place::In(kept),
@@ -162,7 +163,7 @@ pub(super) fn not_landed(why: NotLanded) -> Refusal {
     })
 }
 
-pub(super) fn gone() -> Refusal {
+pub(crate) fn gone() -> Refusal {
     Refusal::of("reviewGone")
 }
 

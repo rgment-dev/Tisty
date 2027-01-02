@@ -641,7 +641,7 @@ fn a_call_without_the_permission_is_denied() {
         (&docs_only, Method::TasksSearch),
         (&tasks_only, Method::DocsSearch),
     ] {
-        let said = crate::plugin_bridge::plan(&state, record, method, &args);
+        let said = crate::plugins::door::bridge::plan(&state, record, method, &args);
         assert_eq!(
             said.err(),
             Some(lacking(

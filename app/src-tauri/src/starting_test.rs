@@ -97,3 +97,24 @@ fn a_start_out_of_sight_remembers_that_the_person_asked_for_the_window() {
     starting.call();
     assert!(starting.called());
 }
+
+#[test]
+fn a_window_that_closes_while_it_starts_asks_only_for_what_is_there_from_the_beginning() {
+    let (before, after) = include_str!("lib.rs")
+        .split_once("\npub fn run() {")
+        .unwrap();
+    let hears = before.split("WindowEvent::Destroyed = event {").nth(1);
+    let gone = hears.and_then(|rest| rest.split("\n    }\n").next());
+    let asked: Vec<&str> = gone
+        .unwrap()
+        .split(".state::<")
+        .skip(1)
+        .filter_map(|rest| rest.split(">()").next())
+        .collect();
+    let begins = [after, include_str!("plugins/running/frame.rs")];
+    assert!(!asked.is_empty());
+    for one in asked {
+        let there = format!("{one}::default())");
+        assert!(begins.iter().any(|all| all.contains(&there)), "{one}");
+    }
+}

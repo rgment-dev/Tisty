@@ -165,8 +165,14 @@ impl Room {
     fn read(&self, who: &Installed, doc: &Doc) -> Value {
         let now = crate::held(&self.session);
         let args = json!({"id": doc.file});
-        crate::plugin_bridge::answer(&now.state, &now.paths.docs(), who, Method::DocsGet, &args)
-            .unwrap()
+        crate::plugins::door::bridge::answer(
+            &now.state,
+            &now.paths.docs(),
+            who,
+            Method::DocsGet,
+            &args,
+        )
+        .unwrap()
     }
 
     fn print(&self, who: &Installed, doc: &Doc) -> String {
@@ -1022,7 +1028,8 @@ fn a_later_page_gives_no_print_and_still_tells_the_marked_ideas() {
     let second = {
         let now = crate::held(&room.session);
         let docs = now.paths.docs();
-        crate::plugin_bridge::answer(&now.state, &docs, &who, Method::DocsGet, &args).unwrap()
+        crate::plugins::door::bridge::answer(&now.state, &docs, &who, Method::DocsGet, &args)
+            .unwrap()
     };
 
     assert_eq!(first["print"], Value::Null);
@@ -1299,7 +1306,7 @@ fn a_plugin_granted_docs_write_on_the_diary_writes_in_it_and_reads_nothing_of_it
     let said = room.diary(&who, "dear diary").unwrap().said;
 
     assert!(room.text_of(&said).contains("dear diary"));
-    let read = crate::plugin_bridge::call_until(
+    let read = crate::plugins::door::bridge::call_until(
         &room.session,
         &who,
         Method::DocsGet,
@@ -1563,7 +1570,8 @@ fn a_page_names_the_document_it_hangs_from_in_a_list_and_on_its_own() {
     let page = room.diary(&who, "A thing").unwrap().said["id"].clone();
     let never = || false;
     let ask = |method, args: Value| {
-        crate::plugin_bridge::call_until(&room.session, &who, method, &args, &never).unwrap()
+        crate::plugins::door::bridge::call_until(&room.session, &who, method, &args, &never)
+            .unwrap()
     };
 
     let all = ask(Method::DocsList, json!({}));

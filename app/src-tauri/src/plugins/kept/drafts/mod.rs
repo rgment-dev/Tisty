@@ -41,6 +41,8 @@ pub struct SavesAlone {
     pub left: fn(&AppHandle, &Installed),
     /// What every page that is open holds, for as long as that while.
     pub open: fn(&AppHandle, Duration),
+    /// What a window that went held in its pages.
+    pub window: fn(&AppHandle, &str),
 }
 
 impl Drafts {
@@ -58,6 +60,10 @@ impl Drafts {
     /// Tisty is about to close, and its pages with it. What does not fit in that while is saved at the next start.
     pub fn all_gone(&self, within: Duration) {
         (self.saves_alone.open)(&self.app, within);
+    }
+
+    pub fn window_gone(&self, label: &str) {
+        (self.saves_alone.window)(&self.app, label);
     }
 
     /// Once in each run, and nobody else asks for what that plugin holds until it is done.
