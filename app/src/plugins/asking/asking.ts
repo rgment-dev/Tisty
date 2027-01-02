@@ -171,6 +171,11 @@ export interface Untouched {
   readonly why: LeftFor;
 }
 
+export interface Goes {
+  readonly title: string;
+  readonly to: string | null;
+}
+
 export interface AgentsAsked {
   readonly kind: "agents";
   readonly plugin: string;
@@ -191,6 +196,7 @@ export interface AgentsAsked {
     | "goesHere"
     | "goesAll"
     | "goesOut"
+    | "sorts"
     | "founds"
     | "foundsHook"
     | "adds";
@@ -208,6 +214,8 @@ export interface AgentsAsked {
   readonly rule: Omit<WriteAsked, "kind" | "plugin"> | null;
   // The headers of each document a call would change, as they are and as they would be.
   readonly docs?: readonly Omit<WriteAsked, "kind" | "plugin">[];
+  // Those that change folder as well, and the folder each goes to; null for none.
+  readonly goes?: readonly Goes[];
   // Whether none of those documents applies on this computer.
   readonly elsewhere?: boolean;
   // Whether Tisty writes no file of an agent after it.

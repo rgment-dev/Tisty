@@ -15,6 +15,7 @@ use tisty_plugin::calls::things::FieldValue;
 use tisty_plugin::calls::{Call, Cause, Change as Filing, Fault, read};
 
 use super::super::header::{Header, heads_a_skill};
+use super::sorting::Sorts;
 use super::{
     Aside, Change, Desk, Expected, Left, Wish, Written, assistant_of, founded, is_hook, own,
     shelved, stands_here,
@@ -72,6 +73,8 @@ pub(super) enum Beyond {
     },
     /// More words at the end of the one it writes.
     Adds,
+    /// The folder each goes to along with what its header says.
+    Sorts(Sorts),
 }
 
 impl Beyond {
@@ -81,6 +84,8 @@ impl Beyond {
             Self::Founds { text, .. } if is_hook(text) => "foundsHook",
             Self::Founds { .. } => "founds",
             Self::Adds => "adds",
+            Self::Sorts(one) if one.alone => "sorts",
+            Self::Sorts(_) => "words",
         }
     }
 }
@@ -219,7 +224,7 @@ pub(super) fn looks(ticket: &str, change: &Change) -> Vec<Looked> {
 }
 
 /// The card of each document of assistants of the change, before and after it.
-type Cards<'a> = BTreeMap<&'a str, (Card, Card)>;
+pub(super) type Cards<'a> = BTreeMap<&'a str, (Card, Card)>;
 
 pub(super) fn same_skill(one: &Card, other: &Card) -> bool {
     [one, other].iter().all(|card| card.kind == Kind::Skill)
@@ -255,9 +260,6 @@ impl Desk<'_> {
         if items.is_empty() {
             return Err(Fault::invalid("items"));
         }
-        if items.iter().any(|one| one.folder != Filing::Keep) {
-            return Err(Refused::Unfit.into());
-        }
         let telling =
             |text: &str, which: Which, tells: &[Tells<'_>]| self.telling(text, which, tells);
         let wanted: Vec<Wanted<'_>> = items
@@ -270,7 +272,8 @@ impl Desk<'_> {
             })
             .collect();
         let all = many::to_show(self.session, self.pass, OPENS, &wanted)?;
-        if !all.iter().any(Rewritten::changed) {
+        let changed = all.iter().any(Rewritten::changed);
+        if !changed && items.iter().all(|one| one.folder == Filing::Keep) {
             return Ok(None);
         }
         let mut cards = Cards::new();
@@ -294,6 +297,11 @@ impl Desk<'_> {
             agents::rendered(&one.whole).map_err(|_| Refused::Unfit)?;
             drafts = drafts.rewritten(&one.file, &one.whole);
         }
+        let sorts = self.sorts(&items, &all, &cards)?;
+        if !changed && sorts.goes.is_empty() {
+            return Ok(None);
+        }
+        drafts = drafts.told(sorts.ops.iter().cloned());
         if !asked.tries {
             self.goes_whole(&cards)?;
         }
@@ -331,6 +339,7 @@ impl Desk<'_> {
         change.everywhere = those.any(|(_, (was, _))| was.computer.is_none());
         change.elsewhere = here.is_empty() && !cards.is_empty() && change.touched.is_empty();
         change.docs = all;
+        change.beyond = (!sorts.goes.is_empty()).then_some(Beyond::Sorts(sorts));
         Ok(Some(change))
     }
 
@@ -344,7 +353,7 @@ impl Desk<'_> {
     }
 
     /// Whether its header names a computer that is not the one of its folder: approved, it applies on none.
-    fn stands_apart(&self, file: &str) -> bool {
+    pub(super) fn stands_apart(&self, file: &str) -> bool {
         self.gate.seen(file) == Some(Seen::Apart)
     }
 
@@ -523,7 +532,11 @@ pub(super) fn written(
         Some(Beyond::Goes { ops, .. }) => Some(ops),
         _ => None,
     };
-    if let Some(ops) = goes {
+    let sorts = match &shown.beyond {
+        Some(Beyond::Sorts(one)) => Some(&one.ops),
+        _ => None,
+    };
+    if let Some(ops) = goes.or(sorts) {
         shelved::gone(session, ops, &done)?;
     }
     let left = match shown.saves_only {

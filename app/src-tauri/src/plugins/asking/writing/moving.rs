@@ -81,11 +81,11 @@ fn movable<'a>(now: &'a Session, pass: &Pass, id: &str, shown: bool) -> Result<&
 /// Whether they go into a folder of assistants: only what is theirs already does, and not to the computer of another.
 fn goes_in(
     now: &Session,
+    state: &State,
     pass: &Pass,
     docs: &[&Kept],
     into: Option<FolderId>,
 ) -> Result<(), Fault> {
-    let state = &now.state;
     let Some(at) = into.filter(|at| agents::holds_folder(state, *at)) else {
         return takes(now, pass, into);
     };
@@ -122,7 +122,7 @@ pub(crate) fn routed(
     }
     let into = folder_told(asked.folder);
     if let Some(into) = into {
-        goes_in(now, pass, &docs, into)?;
+        goes_in(now, &now.state, pass, &docs, into)?;
     }
     let before = asked.before.0.as_ref();
     let before = before
@@ -149,7 +149,7 @@ pub(crate) fn routed(
         before.map(|at| at.id),
         asked.archived.0,
     );
-    let all = carried(now, pass, &docs, &ops, shown, |kept| Kept {
+    let all = carried(now, &now.state, pass, &docs, &ops, shown, |kept| Kept {
         folder: into.unwrap_or(kept.folder),
         archived: asked.archived.0.unwrap_or(kept.archived),
         ..kept.clone()
@@ -170,6 +170,7 @@ pub(crate) fn routed(
 /// Every one that goes, as it would stand. Its other languages go with it, so they have to be in reach as well.
 fn carried(
     now: &Session,
+    state: &State,
     pass: &Pass,
     docs: &[&Kept],
     ops: &[Op],
@@ -187,7 +188,7 @@ fn carried(
         if all.insert(id) {
             movable(now, pass, &kept.file, shown)?;
         }
-        if pass.gains(&now.state, kept, &then(kept)) {
+        if pass.gains(state, kept, &then(kept)) {
             return Err(Refused::Unfit.into());
         }
     }
@@ -195,26 +196,29 @@ fn carried(
     Ok(all)
 }
 
-/// What puts each of them in its own folder, all or none.
+/// What puts each of them in its own folder, all or none, once `made` has made those that are not there yet. With
+/// `shown`, those of assistants go too: the person is to read what it does before it is done.
 pub(crate) fn sorted(
     now: &Session,
     pass: &Pass,
     goes: &[(&str, Option<FolderId>)],
+    made: Vec<Op>,
+    shown: bool,
 ) -> Result<Vec<Op>, Fault> {
     if goes.is_empty() {
         return Ok(Vec::new());
     }
     let mut groups: BTreeMap<Option<FolderId>, Vec<&Kept>> = BTreeMap::new();
     for (id, into) in goes {
-        let kept = movable(now, pass, id, false)?;
+        let kept = movable(now, pass, id, shown)?;
         crate::answers::placing::may_land(now, kept.id, *into).map_err(|_| Refused::Unfit)?;
         groups.entry(*into).or_default().push(kept);
     }
     // One folder after another, each as the ones before it leave them.
-    let mut drafts = Drafts::over(now);
-    let mut ops = Vec::new();
+    let mut drafts = Drafts::over(now).told(made.clone());
+    let mut ops = made;
     for (into, docs) in &groups {
-        goes_in(now, pass, docs, *into)?;
+        goes_in(now, drafts.state(), pass, docs, *into)?;
         let put = planned(drafts.state(), docs, Some(*into), None, None);
         drafts = drafts.told(put.clone());
         ops.extend(put);
@@ -226,7 +230,7 @@ pub(crate) fn sorted(
         return Err(Refused::Unfit.into());
     }
     let docs: Vec<&Kept> = groups.into_values().flatten().collect();
-    carried(now, pass, &docs, &ops, false, |kept| Kept {
+    carried(now, drafts.state(), pass, &docs, &ops, shown, |kept| Kept {
         folder: lands(kept.id),
         ..kept.clone()
     })?;

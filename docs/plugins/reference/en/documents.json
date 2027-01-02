@@ -716,8 +716,9 @@
       "notes": [
         "All of them change, or none. The person gets one notice and can undo it.",
         "You can't change the fields that say what a document is, such as `kind`. Tags are changed with `addTags` and `removeTags`.",
-        "Changing the header of a document written for an assistant requires your plugin to be allowed into the Agents folder. The person sees the change and every file it reaches first: nothing is written until they accept, and it can't be undone.",
-        "If there was no click or key press just before and you have `reviews.propose`, a change to such a document waits for the person: the response brings `review`.",
+        "Changing the header or the folder of a document written for an assistant requires your plugin to be allowed into the Agents folder. The person sees the change, the folder and every file it reaches first: nothing is written until they accept, and it can't be undone.",
+        "If a document is in the folder of its assistant on this computer and its header now names another assistant, it goes to the folder of that one, which is created if there is none. If the person put it somewhere else, it stays there. It also stays if another document for an assistant would go along, such as its version in another language, and the call does not name it.",
+        "If there was no click or key press just before and you have `reviews.propose`, a change to such a document waits for the person: the response brings `review`. A call that waits can name only one folder.",
         "With `try`, you only learn whether it can be done. It doesn't tell you that a place is already taken: only the real call does."
       ],
       "params": {
@@ -731,7 +732,7 @@
         "missing": "The document doesn't exist or is out of the plugin's reach.",
         "locked": "A document is locked or archived.",
         "changed": "A document says something different from what its `print` names. Nothing changed.",
-        "unfit": "A plugin can't change the header of one of the documents, one can't go in that folder, or a file it would reach already says something else and you did not send `leaveTaken`.",
+        "unfit": "A plugin can't change the header of one of the documents, one can't go in that folder, a call that would wait for the person names more than one folder, or a file it would reach already says something else and you did not send `leaveTaken`.",
         "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
         "busy": "Someone else was writing there, and still was after Tisty waited.",
         "too-big": "A document would pass 500 KB.",
@@ -1737,7 +1738,7 @@
         "fields": "What each field says from now on, by name. `null` removes it. The fields you leave out stay.",
         "addTags": "Tags to add, without `#`.",
         "removeTags": "Tags to remove, without `#`. One written in the text of the document can't be removed.",
-        "folder": "Id of the folder it goes in, or `null` for none. If you leave it out, it stays where it is."
+        "folder": "Id of the folder it goes in, or `null` for none. If you leave it out, it stays where it is, unless it is in the folder of its assistant on this computer and its header now names another one. A document for an assistant only goes in a folder inside Agents, of the computer its header names or the one for all of them."
       }
     },
     "Header": {

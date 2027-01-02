@@ -81,7 +81,7 @@ pub fn rewritten(
         .iter()
         .filter_map(|one| Some((one.id, one.into?)))
         .collect();
-    let goes = moving::sorted(&now, pass, &goes)?;
+    let goes = moving::sorted(&now, pass, &goes, Vec::new(), false)?;
     let mut done = foretold(&now, &changes);
     if only_try {
         return Ok((done, Moved::default()));

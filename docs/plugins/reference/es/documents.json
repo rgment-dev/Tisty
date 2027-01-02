@@ -716,8 +716,9 @@
       "notes": [
         "Cambian todos o ninguno. La persona recibe un solo aviso y puede deshacerlo.",
         "No puedes cambiar los campos que dicen qué es un documento, como `kind`. Las etiquetas se cambian con `addTags` y `removeTags`.",
-        "Para cambiar el encabezado de un documento escrito para un asistente, tu plugin necesita que lo hayan dejado entrar en la carpeta Agentes. La persona ve antes el cambio y cada archivo al que llega: no se escribe nada hasta que acepte, y no se puede deshacer.",
-        "Si no hubo un clic o una tecla justo antes y tienes `reviews.propose`, el cambio a un documento así queda a la espera de la persona: la respuesta trae `review`.",
+        "Para cambiar el encabezado o la carpeta de un documento escrito para un asistente, tu plugin necesita que lo hayan dejado entrar en la carpeta Agentes. La persona ve antes el cambio, la carpeta y cada archivo al que llega: no se escribe nada hasta que acepte, y no se puede deshacer.",
+        "Si un documento está en la carpeta de su asistente en este equipo y su encabezado pasa a nombrar a otro, va a la carpeta de ese otro, que se crea si no existe. Si la persona lo puso en otro lugar, se queda ahí. También se queda si con él iría otro documento para un asistente, como su versión en otro idioma, y la llamada no lo nombra.",
+        "Si no hubo un clic o una tecla justo antes y tienes `reviews.propose`, el cambio a un documento así queda a la espera de la persona: la respuesta trae `review`. Una llamada que espera solo puede nombrar una carpeta.",
         "Con `try` solo sabes si se puede hacer. No avisa de un lugar ya ocupado: eso solo lo dice la llamada de verdad."
       ],
       "params": {
@@ -731,7 +732,7 @@
         "missing": "El documento no existe o está fuera del alcance del plugin.",
         "locked": "Un documento está bloqueado o archivado.",
         "changed": "Un documento dice algo distinto de lo que nombra su `print`. No cambió nada.",
-        "unfit": "Un plugin no puede cambiar el encabezado de alguno de los documentos, uno no puede ir a esa carpeta, o un archivo al que llegaría ya dice otra cosa y no enviaste `leaveTaken`.",
+        "unfit": "Un plugin no puede cambiar el encabezado de alguno de los documentos, uno no puede ir a esa carpeta, una llamada que esperaría a la persona nombra más de una carpeta, o un archivo al que llegaría ya dice otra cosa y no enviaste `leaveTaken`.",
         "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
         "busy": "Alguien más escribía ahí, y seguía haciéndolo después de que Tisty esperó.",
         "too-big": "Un documento pasaría de 500 KB.",
@@ -1737,7 +1738,7 @@
         "fields": "Lo que dice cada campo desde ahora, por su nombre. `null` lo quita. Los campos que omites se mantienen.",
         "addTags": "Etiquetas que se agregan, sin `#`.",
         "removeTags": "Etiquetas que se quitan, sin `#`. Una escrita en el texto del documento no se puede quitar.",
-        "folder": "Identificador de la carpeta a la que va, o `null` para ninguna. Si lo omites, se queda donde está."
+        "folder": "Identificador de la carpeta a la que va, o `null` para ninguna. Si lo omites, se queda donde está, salvo que esté en la carpeta de su asistente en este equipo y su encabezado pase a nombrar a otro. Un documento para un asistente solo va a una carpeta dentro de Agentes, del equipo que dice su encabezado o la que es para todos."
       }
     },
     "Header": {

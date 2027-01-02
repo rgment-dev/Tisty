@@ -332,3 +332,6 @@ fn a_skill_is_never_brought_under_a_name_of_tistys() {
     let said = lab.asks(Method::DocsCreate, creates(&text));
     assert_eq!(said, Err(Refused::Unfit));
 }
+
+#[path = "sorting_test.rs"]
+mod sorting_tests;
