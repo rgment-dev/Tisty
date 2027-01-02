@@ -24,7 +24,8 @@ use crate::answers::agents_sync::agents_write;
 use crate::answers::{agents_leads, agents_rest};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_sheets::{lets_mirrors_out, mirrors_agents};
-use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::door::mirrors::as_it_stands;
+use crate::plugins::kept::mirrors::going_over::{Led, TRIES, Tries};
 use crate::plugins::kept::placed::carried::keep_used;
 use crate::plugins::kept::placed::led::Called;
 use crate::plugins::kept::placed::standing::Here as Computer;
@@ -34,18 +35,6 @@ use crate::surviving::survived;
 use crate::wiring::agents::{self as places, Homes, whose};
 use crate::wiring::skill_readers::detected_dedicated;
 use crate::{Session, held};
-
-/// How many times in a row it is tried before the person is told. It is tried again after that too, only not so soon.
-const TRIES: u8 = 3;
-
-/// What is counted from one look to the next.
-#[derive(Default)]
-pub(super) struct Tries {
-    /// How many times in a row it could not go.
-    failed: AtomicU8,
-    /// How many looks in a row found the old book damaged. One that is locked or away is no such look.
-    damaged: AtomicU8,
-}
 
 /// How it stands with what has to go over on this computer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -60,44 +49,6 @@ pub(super) enum Crossed {
     Denied,
     /// Nobody could tell what the old book said, so it was put aside and the person is asked again.
     Anew,
-}
-
-/// What the old book of this computer says about it.
-enum Led {
-    /// The old round never wrote here, so there is nothing to wait for.
-    Nothing,
-    /// One is kept and nobody can tell what it says now.
-    Unread,
-    /// The same, and no wait mends it.
-    Damaged,
-    Before(Ledger),
-    Over(Ledger),
-}
-
-impl Led {
-    #[allow(clippy::disallowed_methods)]
-    fn of(data: &Path, machine: &str) -> Self {
-        match Ledger::whole(data, machine) {
-            Some(one) if !one.consented() => Self::Nothing,
-            Some(one) if agents::not_yet(&one) => Self::Before(one),
-            Some(one) => Self::Over(one),
-            None if !Ledger::is_kept(data) => Self::Nothing,
-            None if Ledger::is_damaged(data) => Self::Damaged,
-            None if Ledger::mine(data, machine).is_none() => Self::Nothing,
-            None => Self::Unread,
-        }
-    }
-}
-
-/// Whether what it asks of its mirrors has to wait, as the old round is still the one that writes. Once it was told that
-/// it cannot go over, nothing is waited for.
-pub(super) fn busy(tries: &Tries, (data, machine): (&Path, &str), plugin: &dyn Mirrored) -> bool {
-    (plugin.speaks_next() && plugin.whose() == whose())
-        && ["mirror.out", "mirror.obeyed"]
-            .iter()
-            .all(|one| plugin.holds(one))
-        && tries.failed.load(Ordering::Relaxed) < TRIES
-        && !matches!(Led::of(data, machine), Led::Nothing | Led::Over(_))
 }
 
 pub(super) struct Crossing<'a> {
@@ -123,7 +74,12 @@ struct Ground<'a> {
 
 impl Ground<'_> {
     fn laid(&self, book: &Book) -> Laid {
-        let judge = Judge::of(self.here, self.paths, self.records, named(self.state));
+        let judge = Judge::of(
+            self.here,
+            self.paths,
+            (as_it_stands, self.records),
+            named(self.state),
+        );
         judge.laid(self.state, self.device, book)
     }
 }
@@ -306,7 +262,12 @@ impl Crossing<'_> {
         };
         let left = self.looks(|here| {
             let ground = self.ground(here, &record, seen);
-            let judge = Judge::of(here, ground.paths, ground.records, named(ground.state));
+            let judge = Judge::of(
+                here,
+                ground.paths,
+                (as_it_stands, ground.records),
+                named(ground.state),
+            );
             let named = agents::links().places.into_keys();
             let opened = named.filter(|one| judge.root(&whose(), one).is_some());
             let opened: BTreeSet<String> = opened.collect();
@@ -387,7 +348,12 @@ impl Crossing<'_> {
         self.looks(|here| {
             let ground = self.ground(here, &record, &seen);
             let laid = ground.laid(&Book::open(&home, self.machine).ok()?);
-            let judge = Judge::of(here, ground.paths, ground.records, named(ground.state));
+            let judge = Judge::of(
+                here,
+                ground.paths,
+                (as_it_stands, ground.records),
+                named(ground.state),
+            );
             // Its switches keep this book and that one with the session held.
             let session = held(self.session);
             let book = Book::open(&home, self.machine).ok()?;

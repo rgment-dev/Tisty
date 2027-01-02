@@ -9,6 +9,7 @@ use crate::plugins::asking::writing::HandAt;
 use crate::plugins::calls::{
     self, activity, clock, device, files, history, network, scripts, settings, store, tasks, texts,
 };
+use crate::plugins::kept::mirrors::waking;
 pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
@@ -21,7 +22,6 @@ pub mod talks;
 
 /// What the mirrors name of it while they have no folder.
 pub(crate) mod reviews {
-    pub(crate) use crate::plugins::asking::reviews::looked as deciding;
     #[cfg(test)]
     pub(crate) use crate::plugins::calls::reviews::told_to;
 }
@@ -83,7 +83,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
         live::moved(called.app, area, only);
         if area == PROCESSES {
             // A mirror may name one, and a hook that went over leaves with its script.
-            crate::plugin_mirroring::wake(called.app, crate::plugin_mirroring::Wake::Look);
+            waking::wake(called.app, waking::Wake::Look);
         }
     }
     said

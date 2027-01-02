@@ -10,13 +10,12 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_core::model::DocId;
 use tisty_plugin::calls::Refused;
-use tisty_plugin::record::Installed;
 
 use super::here::{Ground, named};
 use super::list::Looked;
 use super::undoing::{self, GOES, Looks};
 use crate::answers::agents_chosen::as_led;
-use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::{Answer, Refusal};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -86,14 +85,14 @@ impl Leaving {
 
 pub fn foreseen(
     looked: &Looked,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     docs: &BTreeSet<DocId>,
     looks: Looks<'_>,
 ) -> Result<Leaving, Refused> {
-    let (state, by, book) = (&looked.state, whose(record), looked.book()?);
-    let records = looked.records(record);
+    let (state, by, book) = (&looked.state, plugin.whose(), looked.book()?);
+    let others = looked.others(plugin.id());
     undoing::over(looks, |on| {
-        let ground = Ground::of(on, &looked.paths, &records, named(state));
+        let ground = Ground::asked_by(on, &looked.paths, (plugin, &others), named(state));
         let laid = ground.laid(state, &looked.here, &book);
         let mut told = Leaving::default();
         for set in state.mirrors().filter(|one| *one.whose == by) {
@@ -151,14 +150,14 @@ pub fn foreseen(
 /// Takes away those of them the person was shown, and stops each document where it still goes. Gives back what stayed.
 pub fn gone(
     looked: &Looked,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     leaving: &Leaving,
     shown: &dyn Fn(&Stood) -> bool,
     looks: Looks<'_>,
 ) -> Answer<Vec<Stood>> {
     let unwritable = || Refusal::of("unwritable");
     let machine = looked.machine().ok_or_else(unwritable)?;
-    let (home, by, records) = (looked.home(), whose(record), looked.records(record));
+    let (home, by, others) = (looked.home(), plugin.whose(), looked.others(plugin.id()));
     let goes: BTreeSet<_> = leaving
         .goes()
         .filter(|(one, _)| shown(one))
@@ -171,7 +170,7 @@ pub fn gone(
             }
             let (_, _, place) = unsigned(&row.from).ok_or(Why::Unread)?;
             let places = [(by.clone(), place.to_owned())].into();
-            let ground = Ground::of(on, &looked.paths, &records, places);
+            let ground = Ground::asked_by(on, &looked.paths, (plugin, &others), places);
             ground.stands(&looked.state, &row.from, &row.at, GOES)
         };
         each((&home, machine), leaving, &lets)
@@ -211,10 +210,10 @@ fn stops((home, machine): (&Path, &str), parts: &[(Pause, bool)]) -> Answer<()> 
 }
 
 /// Lets go on what was stopped when it was taken out here. What the person paused in Settings stays so.
-pub fn back(looked: &Looked, record: &Installed, docs: &BTreeSet<DocId>) -> Answer<()> {
+pub fn back(looked: &Looked, plugin: &dyn Mirrored, docs: &BTreeSet<DocId>) -> Answer<()> {
     let unwritable = || Refusal::of("unwritable");
     let machine = looked.machine().ok_or_else(unwritable)?;
-    let by = whose(record);
+    let by = plugin.whose();
     let docs: BTreeSet<String> = docs.iter().map(ToString::to_string).collect();
     let names: Vec<String> = (looked.state.mirrors())
         .filter(|one| *one.whose == by)

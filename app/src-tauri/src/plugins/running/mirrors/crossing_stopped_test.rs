@@ -9,9 +9,9 @@ use super::tests::{ALL, Cut, Lab, agents_of, cut, from_1_61, machine, next};
 use super::*;
 use crate::answers::agents_sync::tests::put;
 use crate::answers::agents_sync::{consented_here, turned, waits_marked};
-use crate::plugin_mirroring::stopped::told;
-use crate::plugin_mirroring::telling::Heard;
 use crate::plugin_sheets::agents_unwritten;
+use crate::plugins::kept::mirrors::waking::Heard;
+use crate::plugins::running::mirrors::stopped::told;
 use crate::plugins::running::went::plugins_run_here;
 
 impl Lab {
@@ -74,7 +74,12 @@ impl Lab {
         self.on(&mut |here| {
             let now = held(&self.session);
             let records = [next()];
-            let judge = Judge::of(here, &now.paths, &records, named(&now.state));
+            let judge = Judge::of(
+                here,
+                &now.paths,
+                (as_it_stands, &records),
+                named(&now.state),
+            );
             let grants: Vec<_> = (now.state.mirrors())
                 .map(|one| {
                     let to = one.union.iter().flat_map(|union| &union.to);

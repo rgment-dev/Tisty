@@ -230,7 +230,7 @@ impl Readers {
     ) -> Option<Self> {
         let config = Config::load(&paths.config_file()).ok()??;
         let community = crate::plugins::kept::community::let_in(&config);
-        let all = crate::plugins::running::open::all_wanted(&paths.plugins(), community);
+        let all = crate::plugins::kept::wanted::all_wanted(&paths.plugins(), community);
         let by = (toward, agents, config.sync.is_some());
         Some(Self::of(&paths.private(), plugin, &all, by))
     }

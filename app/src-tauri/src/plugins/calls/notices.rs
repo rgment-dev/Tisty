@@ -15,9 +15,9 @@ use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 use crate::platform::{Current, Notice, Notices, Shows};
-use crate::plugin_mirroring::Heard;
 use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::waking::Heard;
 use crate::to_window::ToWindow;
 use crate::{Session, held, native};
 

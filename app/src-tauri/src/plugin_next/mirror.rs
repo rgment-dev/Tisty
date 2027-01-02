@@ -47,7 +47,7 @@ pub(crate) use asked::needs;
 pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
-    if crate::plugin_mirroring::goes_over_first(asked.app, asked.pass) {
+    if crate::plugins::kept::mirrors::waking::goes_over_first(asked.app, asked.pass) {
         return Err(Refused::Busy.into());
     }
     match asked.door.name {
@@ -86,7 +86,13 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         "mirror.run" => {
             let args = read::<MirrorRun>(asked.args)?;
             caught_up(&session)?;
-            let goes = || crate::plugin_mirroring::now(asked.app, asked.pass.id(), asked.stopped);
+            let goes = || {
+                crate::plugins::kept::mirrors::waking::now(
+                    asked.app,
+                    asked.pass.id(),
+                    asked.stopped,
+                )
+            };
             Ok(json(&running::run(&session, asked.pass, &args, &goes)?)?)
         }
         "mirror.pause" => {
@@ -103,7 +109,7 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
             }
             let answer = pausing::pause(&session, asked.pass, &args, pausing::Who::Plugin)?;
             super::live::moved(asked.app, MIRROR, Some(id));
-            crate::plugin_mirroring::noted(asked.app);
+            crate::plugins::kept::mirrors::waking::noted(asked.app);
             Ok(json(&settled(answer))?)
         }
         _ => Err(Refused::Unknown.into()),

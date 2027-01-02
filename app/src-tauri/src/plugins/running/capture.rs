@@ -250,7 +250,7 @@ pub fn plugin_captures(
         });
     }
     captures.offered(&approved, |id| {
-        crate::plugins::running::open::wanted(&cache, community, id)
+        crate::plugins::kept::wanted::wanted(&cache, community, id)
     })
 }
 

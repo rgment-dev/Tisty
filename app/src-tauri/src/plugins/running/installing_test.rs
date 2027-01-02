@@ -1388,7 +1388,7 @@ fn a_removal_that_cannot_take_the_record_leaves_the_package_and_the_mark_that_st
 
     assert!(paths.plugins().join(PACKAGES).join(ID).exists());
     assert!(
-        crate::plugins::running::health::marks(&paths.plugins())
+        crate::plugins::kept::wanted::marks(&paths.plugins())
             .stopped(ID)
             .is_some()
     );
@@ -1433,14 +1433,14 @@ fn a_removed_plugin_loses_the_mark_that_stopped_it_and_not_the_mark_of_another()
     laid(&paths, "calendar-view");
     stopped_for_failing(&paths, &[ID, "calendar-view"]);
     assert!(
-        crate::plugins::running::health::marks(&paths.plugins())
+        crate::plugins::kept::wanted::marks(&paths.plugins())
             .stopped(ID)
             .is_some()
     );
 
     removed(&paths, &gone).unwrap();
 
-    let marks = crate::plugins::running::health::marks(&paths.plugins());
+    let marks = crate::plugins::kept::wanted::marks(&paths.plugins());
     assert_eq!(marks.stopped(ID), None);
     assert_eq!(
         marks.stopped("calendar-view"),

@@ -14,7 +14,7 @@ use super::pass::{Pass, Question};
 use super::reach::{Place, held_back, put_away};
 use crate::folder_open;
 use crate::plugin_passing::Outlets;
-use crate::plugins::kept::mirrors::{AsItAsked, BACK, DOCS, Mirrored};
+use crate::plugins::kept::mirrors::{AsItAsked, BACK, DOCS, Judging, Mirrored};
 use crate::plugins::kept::stored::Store;
 use crate::plugins::kept::synced::whose;
 
@@ -27,6 +27,11 @@ impl<'a> StandsNow<'a> {
     pub(crate) fn of(record: &'a Installed) -> Self {
         Self(record)
     }
+}
+
+/// The same for who is handed what judges, and never names the door.
+pub(crate) fn as_it_stands(record: &Installed) -> Box<dyn Mirrored + '_> {
+    Box::new(StandsNow::of(record))
 }
 
 trait Judged {
@@ -121,7 +126,7 @@ impl<T: Judged> Mirrored for T {
     }
 
     fn as_it_asked(&self) -> AsItAsked {
-        AsItAsked::of(self.record())
+        AsItAsked::of(self.record(), as_it_stands)
     }
 
     fn reaches(&self, state: &State, kept: &Kept, permission: &str) -> bool {
@@ -173,6 +178,10 @@ impl<T: Judged> Mirrored for T {
         };
         let place = Place::into(state, lands.folder, false);
         lands.folder.is_none_or(open) && self.says(Question::Doc(BACK.to_owned(), place))
+    }
+
+    fn judging(&self) -> Judging {
+        as_it_stands
     }
 }
 

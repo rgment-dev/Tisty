@@ -17,11 +17,11 @@ use tisty_plugin::calls::Refused;
 
 use super::clashes::{self, Asks, ClashTold, Table, may_answer, on_table};
 use super::list::Looked;
-use crate::plugin_mirroring::{Wake, noted, wake};
 use crate::plugin_passing::{
     self, Holding, Outlets, Readers, Source, SourceKind, Toward, Word, kept,
 };
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::waking::{Wake, noted, wake};
 use crate::{Answer, Refusal, Session};
 
 /// Some that go to one place, or come from it, for the person to say of all of them at once.

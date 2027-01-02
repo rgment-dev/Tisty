@@ -9,7 +9,6 @@ use tisty_plugin::bridge::{PRIVATE, holds};
 use tisty_plugin::bundled::Settled;
 use tisty_plugin::contributes::Contributes;
 use tisty_plugin::fences;
-use tisty_plugin::health::Marks;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::permission::{EVENTS, told_by};
@@ -17,6 +16,7 @@ use tisty_plugin::record::{Installed, PACKAGES, RECORDS};
 use tisty_plugin::theme::{Mode, Theme};
 
 use crate::plugins::kept::approved::{Approved, claims_mermaid, record, records};
+use crate::plugins::kept::wanted::{marks, still_wanted, wanted};
 use crate::plugins::running::frame::{Live, Served};
 use crate::plugins::running::launch::{Launch, Spared};
 use crate::{Session, held};
@@ -104,30 +104,8 @@ fn painted(theme: &Theme) -> Painted {
 
 // What the person approves at this moment, for a plugin still on and that nothing keeps out.
 pub fn record_now(cache: &Path, id: &str) -> Option<Installed> {
-    let marks = crate::plugins::running::health::marks(cache);
+    let marks = marks(cache);
     record(cache, id).filter(|record| !keeps_shut(cache, &marks, record))
-}
-
-// Shut by a failure, by a safe start or by an answer it waits for, it is still one the person wants. Turned off, removed or
-// withdrawn by the directory it is not.
-fn still_wanted(cache: &Path, marks: &Marks, community: bool, record: &Installed) -> bool {
-    (community || record.is_official())
-        && !approved::is_turned_off(cache, &record.id)
-        && marks.withdrawn(record).is_none()
-}
-
-/// What the person approves of a plugin they want on, whether it is open, opening or shut.
-pub(crate) fn wanted(cache: &Path, community: bool, id: &str) -> Option<Installed> {
-    let marks = crate::plugins::running::health::marks(cache);
-    record(cache, id).filter(|record| still_wanted(cache, &marks, community, record))
-}
-
-/// Every plugin the person wants on, as they approved it.
-pub(crate) fn all_wanted(cache: &Path, community: bool) -> Vec<Installed> {
-    let marks = crate::plugins::running::health::marks(cache);
-    let mut all = records(cache);
-    all.retain(|record| still_wanted(cache, &marks, community, record));
-    all
 }
 
 /// Of what the person picked for each `plugin/mode`, only that of the plugins they want on.
@@ -153,7 +131,7 @@ pub(crate) fn capturing(
     backs: Backs<'_>,
     known: &[(Installed, Opened)],
 ) -> Vec<(Installed, Opened)> {
-    let marks = crate::plugins::running::health::marks(cache);
+    let marks = marks(cache);
     records(cache)
         .into_iter()
         .filter(|record| holds(record, crate::plugins::running::capture::PERMISSION))
@@ -304,7 +282,7 @@ pub(crate) fn heard(record: &Installed) -> Vec<String> {
 
 pub fn listed(cache: &Path, backs: Backs<'_>) -> Vec<(Installed, Opened)> {
     // One that stopped for failing, that the directory withdrew or that the person turned off stays out until they turn it on again.
-    let marks = crate::plugins::running::health::marks(cache);
+    let marks = marks(cache);
     records(cache)
         .into_iter()
         .filter(|record| !keeps_shut(cache, &marks, record))
@@ -433,7 +411,7 @@ pub fn plugins_open(
     // Read and kept under one hold, so a switch turned off while the packages were read still counts.
     let mut now = held(&session);
     let community = crate::plugins::kept::community::community_on(&now);
-    let marks = crate::plugins::running::health::marks(&cache);
+    let marks = marks(&cache);
     let left_on = |record: &Installed| still_wanted(&cache, &marks, community, record);
     let asked = |record: &Installed| {
         holds(record, crate::plugins::running::capture::PERMISSION) && left_on(record)
@@ -469,7 +447,10 @@ pub fn plugins_open(
         (record.id.clone(), served)
     }));
     drop(now);
-    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
+    crate::plugins::kept::mirrors::waking::wake(
+        &app,
+        crate::plugins::kept::mirrors::waking::Wake::Look,
+    );
     crate::plugins::kept::drafts::all_begun(&app);
     crate::quick_keys::follow(&app, &captures);
     crate::plugins::running::setup::tell_open(

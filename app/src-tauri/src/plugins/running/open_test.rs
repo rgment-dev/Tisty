@@ -610,7 +610,7 @@ fn a_plugin_stopped_for_failing_or_kept_under_another_name_has_nothing_approved(
     write_record(tmp.path(), "kanban-other", &record);
     assert_eq!(record_now(tmp.path(), "kanban-other"), None);
 
-    let mut marks = crate::plugins::running::health::marks(tmp.path());
+    let mut marks = crate::plugins::kept::wanted::marks(tmp.path());
     marks.stop("kanban-board", tisty_plugin::health::Fault::Silent);
     std::fs::write(
         tmp.path().join(tisty_plugin::health::HEALTH),

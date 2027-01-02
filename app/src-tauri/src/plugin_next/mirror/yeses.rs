@@ -20,7 +20,7 @@ use super::here;
 use super::list::Looked;
 use super::naming::ShownScript;
 use super::unborn::Becomes;
-use crate::plugin_next::reviews::deciding::{Looked as Compared, lines_seen, looked as compared};
+use crate::plugins::kept::compared::{Looked as Compared, lines_seen, looked as compared};
 use crate::{Answer, Refusal, Session};
 
 /// Every reason, in the order they are told.

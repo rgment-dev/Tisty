@@ -1036,7 +1036,7 @@ fn one_whose_files_another_program_holds_for_a_moment_stays() {
 }
 
 pub(crate) fn waits(cache: &Path) -> bool {
-    crate::plugins::running::health::marks(cache).is_paused("brainsty")
+    crate::plugins::kept::wanted::marks(cache).is_paused("brainsty")
 }
 
 #[test]
@@ -1375,7 +1375,7 @@ fn the_five_stay_open_when_a_new_version_offers_one_more_and_it_is_asked_as_it_i
 
         assert!(matches!(settled, Settled::Updated(_)), "{id}: {settled:?}");
         assert!(
-            !crate::plugins::running::health::marks(cache).is_paused(id),
+            !crate::plugins::kept::wanted::marks(cache).is_paused(id),
             "{id}"
         );
         assert!(

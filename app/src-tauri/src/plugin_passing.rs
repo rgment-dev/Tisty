@@ -888,7 +888,7 @@ pub fn plugin_passing_forget(
     place: String,
     session: tauri::State<'_, Mutex<crate::Session>>,
 ) -> Answer<()> {
-    use crate::plugin_mirroring::{Wake, noted, wake};
+    use crate::plugins::kept::mirrors::waking::{Wake, noted, wake};
     crate::plugins::running::setup::main_or_its_own(&window, &id)?;
     let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
     passing

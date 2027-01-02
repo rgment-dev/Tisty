@@ -51,8 +51,6 @@ mod plugin_bridge_platform;
 mod plugin_events;
 mod plugin_lending;
 #[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_mirroring;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_next;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_passing;
@@ -885,7 +883,7 @@ pub(crate) fn opened(
     #[cfg(tisty_flag = "plugin_api_next")]
     plugin_next::noticed::listen(app.clone());
     #[cfg(tisty_flag = "plugin_api_next")]
-    plugin_mirroring::begin(app);
+    plugins::running::mirrors::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());
@@ -976,7 +974,10 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     if let tauri::WindowEvent::Focused(true) = event {
-        plugin_mirroring::wake(window.app_handle(), plugin_mirroring::Wake::Look);
+        plugins::kept::mirrors::waking::wake(
+            window.app_handle(),
+            plugins::kept::mirrors::waking::Wake::Look,
+        );
         return;
     }
     if let tauri::WindowEvent::ThemeChanged(_) = event {

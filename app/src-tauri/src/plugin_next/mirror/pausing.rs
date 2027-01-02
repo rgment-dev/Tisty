@@ -223,7 +223,7 @@ pub fn plugin_placed_pause(
         false => agents_switched::resumed(&app, &session, &id, &LetGo { mirror, place }),
     };
     moved(&app, MIRROR, Some(&id));
-    crate::plugin_mirroring::noted(&app);
+    crate::plugins::kept::mirrors::waking::noted(&app);
     told.and(switched)
 }
 

@@ -379,7 +379,10 @@ pub fn watch(
             let bell = stirring::rung(&paths);
             let nudged = nudge.taken();
             if nudged || bell != heard {
-                crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Stirred);
+                crate::plugins::kept::mirrors::waking::wake(
+                    &app,
+                    crate::plugins::kept::mirrors::waking::Wake::Stirred,
+                );
             }
             let plugins_hear = crate::plugin_events::wanted(&app);
             let watched = crate::plugins::kept::watches::wanted(&app);

@@ -30,7 +30,7 @@ use super::setting::{ShownOf, of, way};
 use super::unborn;
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
-use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::door::mirrors::{StandsNow, as_it_stands};
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::placed::standing::{on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
@@ -152,7 +152,12 @@ pub(super) fn kept(
                 doc: Some(doc.to_owned()),
                 place: place.clone(),
             })?;
-            Some(unborn::called(ground, record, place.as_deref()?, at))
+            Some(unborn::called(
+                ground,
+                &StandsNow::of(record),
+                place.as_deref()?,
+                at,
+            ))
         };
         let parts = parts(looked, union, (pauses, &title));
         let places =
@@ -480,7 +485,12 @@ pub(crate) fn told_of(
         .map_err(|_| unread())?;
     let records = wanted(&looked);
     let all = on_this_computer(|on| {
-        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
+        let ground = Ground::of(
+            on,
+            &looked.paths,
+            (as_it_stands, &records),
+            named(&looked.state),
+        );
         kept(&looked, &ground, record, &given, &book)
     });
     all.ok_or_else(unread)
@@ -512,8 +522,9 @@ pub(crate) fn says_so(
     what: Part,
     paused: bool,
 ) -> Answer<bool> {
-    if let Some(one) = unborn::left(&Looked::of(session), record, &what) {
-        return unborn::leave(session, record, (one, paused));
+    let plugin = &StandsNow::of(record);
+    if let Some(one) = unborn::left(&Looked::of(session), plugin, &what) {
+        return unborn::leave(session, plugin, (one, paused));
     }
     let mut asked = json!({ "mirror": what.mirror, "paused": paused });
     if let Some(doc) = what.doc {
@@ -526,7 +537,7 @@ pub(crate) fn says_so(
         asked["place"] = place.into();
     }
     let asked: MirrorPause = serde_json::from_value(asked).map_err(|_| Refusal::of("gone"))?;
-    let done = pausing::pause(session, &StandsNow::of(record), &asked, Who::Person);
+    let done = pausing::pause(session, plugin, &asked, Who::Person);
     done.map(|told| told == Outcome::Done)
         .map_err(|why| unkept(&why))
 }
@@ -559,7 +570,7 @@ pub fn plugin_mirror_pause(
         false => agents_switched::resumed(&app, &session, &id, &LetGo { mirror, place }),
     };
     moved(&app, MIRROR, Some(&id));
-    crate::plugin_mirroring::noted(&app);
+    crate::plugins::kept::mirrors::waking::noted(&app);
     switched.map(|()| so)
 }
 

@@ -290,7 +290,7 @@ pub fn plugin_kept(
     };
     let record = record_of(&cache, &id)?;
     let launches = crate::plugins::running::launch::read(&cache);
-    let health = crate::plugins::running::health::marks(&cache);
+    let health = crate::plugins::kept::wanted::marks(&cache);
     let paused = app.path().resource_dir().ok().and_then(|resources| {
         crate::plugins::running::bundled::paused(&resources, &cache)
             .iter()

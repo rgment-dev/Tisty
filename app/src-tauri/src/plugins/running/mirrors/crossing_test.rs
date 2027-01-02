@@ -9,11 +9,12 @@ use super::*;
 use crate::answers::agents_readers::{readers_said, theirs_chosen};
 use crate::answers::agents_sync::tests::{HERE, Room as Old61, doc_here, doc_in, put, room};
 use crate::answers::agents_sync::{round_here, turned};
-use crate::plugin_mirroring::turn::{Ground as Round, Ran, Told, round};
 use crate::plugin_next::mirror::forming::Forms;
 use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugins::asking::placed::testing::CALLED;
+use crate::plugins::kept::mirrors::going_over::busy;
 use crate::plugins::kept::placed::{read, standing::Linux};
+use crate::plugins::running::mirrors::turn::{Ground as Round, Ran, Told, round};
 
 pub(super) const ALL: &[&str] = &[
     "docs.read",

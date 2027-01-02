@@ -565,7 +565,7 @@ pub(crate) fn answered(
     #[cfg(tisty_flag = "plugin_api_next")]
     if writes {
         crate::plugins::kept::watches::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
-        crate::plugin_mirroring::owned(app, record);
+        crate::plugins::kept::mirrors::waking::owned(app, record);
     }
     Ok(letting::marked(said, apart))
 }

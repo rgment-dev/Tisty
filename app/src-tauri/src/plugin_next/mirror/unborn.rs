@@ -8,16 +8,15 @@ use serde::Serialize;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::mirror::{Book, Due, Laid, Lands, Of, Pause, Thing, Why, unsigned};
 use tisty_core::model::DocId;
-use tisty_plugin::record::Installed;
 
 use super::clashes::Table;
 use super::here::{Ground, named};
 use super::in_settings::Part;
 use super::list::Looked;
 use crate::answers::agent_changes::veiled_text;
-use crate::plugin_mirroring::takes_new;
+use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::taking::takes_new;
 use crate::plugins::kept::placed::standing::on_this_computer;
-use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 
 /// The document that a yes makes.
@@ -79,9 +78,9 @@ impl Table<'_> {
 }
 
 /// What to pause, when they name a document that is not here in one place of a mirror of that plugin.
-pub(super) fn left(looked: &Looked, record: &Installed, what: &Part) -> Option<Pause> {
+pub(super) fn left(looked: &Looked, plugin: &dyn Mirrored, what: &Part) -> Option<Pause> {
     let doc = what.doc.as_deref()?.parse::<DocId>().ok()?;
-    let by = whose(record);
+    let by = plugin.whose();
     let mut sets = looked.state.mirrors();
     let set = sets.find(|set| *set.whose == by && set.key == what.mirror)?;
     let place = what.place.clone()?;
@@ -109,8 +108,8 @@ pub(super) fn found<'a>(laid: &'a Laid, one: &Pause) -> Option<&'a Path> {
 }
 
 /// The file in its folder, as the person knows it by.
-pub(super) fn called(ground: &Ground<'_>, record: &Installed, place: &str, at: &Path) -> String {
-    let root = ground.root(&whose(record), place);
+pub(super) fn called(ground: &Ground<'_>, plugin: &dyn Mirrored, place: &str, at: &Path) -> String {
+    let root = ground.root(&plugin.whose(), place);
     let file = root.and_then(|root| at.strip_prefix(root).ok());
     file.unwrap_or(Path::new(at.file_name().unwrap_or_default()))
         .to_string_lossy()
@@ -120,7 +119,7 @@ pub(super) fn called(ground: &Ground<'_>, record: &Installed, place: &str, at: &
 /// Leaves it out, or lets it be asked again. Whether no other pause holds it still.
 pub(super) fn leave(
     session: &Mutex<Session>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     (one, paused): (Pause, bool),
 ) -> Answer<bool> {
     let gone = || Refusal::of("gone");
@@ -128,9 +127,8 @@ pub(super) fn leave(
     let looked = Looked::of(session);
     let machine = looked.machine().ok_or_else(failed)?;
     let book = looked.book().map_err(|_| failed())?;
-    let records = [record.clone()];
     let at = on_this_computer(|on| {
-        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
+        let ground = Ground::asked_by(on, &looked.paths, (plugin, &[]), named(&looked.state));
         let laid = ground.laid(&looked.state, &looked.here, &book);
         found(&laid, &one).map(Path::to_owned)
     });

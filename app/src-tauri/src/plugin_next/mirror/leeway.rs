@@ -138,7 +138,7 @@ pub(super) fn lets(
 
 fn told(app: &tauri::AppHandle, id: &str) {
     moved(app, MIRROR, Some(id));
-    crate::plugin_mirroring::noted(app);
+    crate::plugins::kept::mirrors::waking::noted(app);
 }
 
 #[tauri::command(async)]

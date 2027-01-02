@@ -390,7 +390,12 @@ impl Room {
         };
         let mut laid = None;
         self.on(&mut |on| {
-            let judge = Judge::of(on, &paths, std::slice::from_ref(record), named(&state));
+            let judge = Judge::of(
+                on,
+                &paths,
+                (as_it_stands, std::slice::from_ref(record)),
+                named(&state),
+            );
             laid = Some(self.book(|book| judge.laid(&state, &here, book)));
         });
         laid.unwrap()

@@ -4,6 +4,7 @@ use tisty_core::api::syncing::mirror::named as mirror_of;
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
 use crate::held;
+use crate::plugins::kept::synced::whose;
 
 pub(crate) struct Desk {
     pub room: Room,

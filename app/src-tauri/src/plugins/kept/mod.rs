@@ -13,12 +13,14 @@ pub(crate) mod captured;
 pub(crate) mod cards;
 pub(crate) mod carried;
 pub(crate) mod community;
+pub(crate) mod compared;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drafts;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drawers;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod fields;
+pub(crate) mod fields_put;
 pub(crate) mod folders;
 pub(crate) mod found;
 pub(crate) mod from_window;
@@ -76,6 +78,7 @@ pub(crate) mod undo;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod waiting;
 pub(crate) mod waiting_prints;
+pub(crate) mod wanted;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod watches;
 pub(crate) mod who;

@@ -384,7 +384,7 @@ pub fn agents_drop(
     if let Some(kept) = &kept {
         let stays = kept.still_in(&held(&session));
         mirrored::taken(kept, (leaving, &stays), &answer, &mut done, looks);
-        crate::plugin_mirroring::noted(&app);
+        crate::plugins::kept::mirrors::waking::noted(&app);
     }
     if !done.gone.is_empty() {
         super::folio::stops_what_lost_its_document(&app);

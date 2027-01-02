@@ -7,7 +7,7 @@ use tisty_plugin::calls::{Fault, Refused};
 use super::refused;
 use crate::answers::papers::writable;
 use crate::plugins::asking::agents::header::{heads_a_skill, name_stands};
-use crate::plugins::kept::kinds::class_kept;
+use crate::plugins::kept::kinds::{class_kept, told_to_agents};
 use crate::plugins::kept::linked_book::linked_to;
 use crate::plugins::kept::why::because;
 use crate::{Refusal, Session};
@@ -131,11 +131,4 @@ pub(crate) const SHOWN_FIRST: &str = "agentDocShownFirst";
 
 pub(crate) fn shown_first() -> Fault {
     because(Refused::Unfit, Refusal::of(SHOWN_FIRST))
-}
-
-/// The person says yes to these, whoever writes them.
-pub(crate) fn told_to_agents(name: &str) -> bool {
-    [front::AGENT, "name", "description"]
-        .iter()
-        .any(|one| name.eq_ignore_ascii_case(one))
 }

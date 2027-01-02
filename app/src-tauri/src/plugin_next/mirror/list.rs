@@ -75,18 +75,10 @@ impl Looked {
     }
 
     pub fn wanted(&self) -> Vec<Installed> {
-        crate::plugins::running::open::all_wanted(&self.paths.plugins(), self.community)
+        crate::plugins::kept::wanted::all_wanted(&self.paths.plugins(), self.community)
     }
 
-    /// Every plugin the person wants on, since two of them may name one file. The one that asks counts as it is let in
-    /// now.
-    pub fn records(&self, record: &Installed) -> Vec<Installed> {
-        let mut all = self.others(&record.id);
-        all.push(record.clone());
-        all
-    }
-
-    /// The same without that one, which goes by its pass.
+    /// Every other plugin the person wants on, since two of them may name one file. That one goes by its pass.
     pub fn others(&self, id: &str) -> Vec<Installed> {
         let mut all = self.wanted();
         all.retain(|one| one.id != id);

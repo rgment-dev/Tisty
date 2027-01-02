@@ -10,9 +10,9 @@ use tisty_plugin::calls::things::Inside;
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::watching::PLACES;
 
-use crate::plugin_mirroring::{Wake, wake};
 use crate::plugin_passing::{Passing, kept as passed};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::waking::{Wake, wake};
 use crate::plugins::kept::placed::asked::{Placing, asked_now};
 use crate::plugins::kept::placed::seen::led_to;
 use crate::plugins::kept::placed::standing::{self, on_this_computer};

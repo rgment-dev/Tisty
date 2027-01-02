@@ -18,6 +18,7 @@ use tisty_plugin::record::Installed;
 
 use super::mirror::here::given_for;
 use super::mirror::kept;
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::folders::Given;
@@ -137,7 +138,7 @@ impl<'a> Ground<'a> {
             book: self.book()?,
             gives: &gives,
         };
-        here.stand(record, &|one| under.holds(self.state, one))
+        here.stand(&StandsNow::of(record), &|one| under.holds(self.state, one))
     }
 
     fn met(

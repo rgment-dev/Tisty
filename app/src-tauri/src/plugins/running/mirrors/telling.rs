@@ -8,6 +8,7 @@ use tisty_core::api::syncing::mirror::{Act, Stood};
 use tisty_core::text::title_said;
 
 use crate::native;
+use crate::plugins::kept::mirrors::waking::Heard;
 
 /// By the plugin that keeps the mirror and the mirror's key. Each whose person wants to be told is in it, though it did
 /// nothing.
@@ -63,15 +64,6 @@ impl Did {
         }
         said.join(" ")
     }
-}
-
-/// What came of telling the person.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Heard {
-    /// They were told, or want no notices.
-    Done,
-    /// It waits for another time, which is this far when anybody knows.
-    Later(Option<Duration>),
 }
 
 /// What is still to be told.
