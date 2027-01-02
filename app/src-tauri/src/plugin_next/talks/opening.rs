@@ -14,7 +14,7 @@ use tisty_talks::agents::FAMILIAR;
 use tisty_talks::open::Patience;
 
 use super::added::{self, Added, Works};
-use super::held::{Asked, Rights};
+use super::held::{Asked, OPEN};
 use super::kept::{self, Earlier};
 use super::{Talks, judge, places};
 use crate::platform::{Current, Lead};
@@ -74,16 +74,16 @@ pub async fn plugin_talk_look(
         .map_err(|_| Refused::Failed)?
 }
 
-fn allowed(app: &tauri::AppHandle, id: &str) -> Result<(), Refused> {
-    let record = app.state::<Approved>().record(id).ok_or(Refused::Stopped)?;
-    match Rights::of(&record).open {
+pub(super) fn allowed(approved: &Approved, id: &str) -> Result<(), Refused> {
+    match approved.allows(id, OPEN) {
         true => Ok(()),
-        false => Err(Refused::Off),
+        false if approved.is_open_as(id, |_| true) => Err(Refused::Off),
+        false => Err(Refused::Stopped),
     }
 }
 
 fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault> {
-    allowed(app, id)?;
+    allowed(&app.state(), id)?;
     let asked: TalksOpen = read(args)?;
     // No place outside Tisty is known here yet.
     if asked.place.0.is_some() {
@@ -182,7 +182,7 @@ fn yes(
     folder: Option<PathBuf>,
 ) -> Result<TalkOpened, Fault> {
     // The yes comes later than the call, so it is asked again, in the same place.
-    allowed(app, id)?;
+    allowed(&app.state(), id)?;
     let said = waiting()
         .remove(id)
         .filter(|one| one.ticket == ticket)

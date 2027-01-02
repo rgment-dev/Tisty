@@ -242,18 +242,6 @@ fn a_service_taken_back_ends_the_call_that_signs_in_to_it_and_no_other_does() {
 }
 
 #[test]
-fn who_takes_the_whole_record_ends_with_anything_taken_back() {
-    let pass = pass(&opened(&[all(DOCS), all(TASKS)]), CALL);
-    assert!(stands_with(&pass, &[all(DOCS)]));
-    pass.whole();
-    assert!(!stands_with(&pass, &[all(DOCS)]));
-    assert!(stands_with(
-        &pass,
-        &[all(DOCS), all(TASKS), all("links.read")]
-    ));
-}
-
-#[test]
 fn a_call_asked_apart_leans_on_the_leave_to_ask_only_where_it_talked() {
     const RUNS: &str = "processes.run";
     let room = tempfile::tempdir().unwrap();

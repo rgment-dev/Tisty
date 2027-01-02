@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tauri::Manager;
-use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::secrets::PASS;
 use tisty_plugin::calls::talks::{
     AgentReady, AgentTakes, TalkAgent, TalkCard, TalkRead, TalkState, TalksCheck, TalksClose,
@@ -25,11 +24,12 @@ use super::Called;
 use crate::Session;
 use crate::platform::{Current, Lead};
 use crate::plugin_passing::{self, Holding, Reading, Source, SourceKind, Toward, Word};
+use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::who::who;
 use crate::wiring::talkers::found;
 
 pub mod added;
+mod along;
 mod covering;
 mod held;
 pub mod kept;
@@ -38,19 +38,17 @@ pub mod settling;
 mod told;
 
 use added::{Added, All};
+use along::Along;
 pub use held::Talks;
-use held::{Field, Judge, May, Places, Rights, Talking};
+use held::{Field, Judge, May, Places, Rights, SEND, Talking};
 
 /// Long enough for one to begin and say who it is, with the person waiting for the list.
 const LOOKED_WITHIN: Duration = Duration::from_secs(20);
 
 pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
-    let rights = Rights::of(asked.pass.whole());
-    if !rights.open {
-        return Err(Refused::Off.into());
-    }
+    let rights = rights(asked.pass, asked.door.name)?;
     let talks = asked.app.state::<Talks>();
-    let own = asked.pass.whole().id.as_str();
+    let own = asked.pass.id();
     let Places { private, rooms } = places(&crate::held(&asked.app.state::<Mutex<Session>>()));
     let args = asked.args;
     match asked.door.name {
@@ -64,11 +62,12 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         }),
         "talks.fill" => fill(&talks, own, read(args)?),
         "talks.send" => {
-            let brought = |thing: &Thing| brought(asked, thing);
+            let (session, approved) = (asked.app.state(), asked.app.state());
+            let along = Along::of(asked.pass, &session, &approved, asked.stopped);
             let with = Sending {
                 private: &private,
-                brought: &brought,
-                stopped: asked.stopped,
+                brought: &|thing| along.brings(thing),
+                stopped: &|| along.ended(),
             };
             send(&talks, own, rights, read(args)?, &with)
         }
@@ -76,6 +75,12 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         "talks.close" => close(&talks, own, &private, &read(args)?),
         _ => Err(Refused::Unknown.into()),
     }
+}
+
+/// What it may do in that call, which ends with the leave to send only when it sends.
+fn rights(pass: &Pass, call: &str) -> Result<Rights, Refused> {
+    let rights = Rights::told(|id| (id != SEND || call == SEND) && pass.holds(id));
+    rights.open.then_some(rights).ok_or(Refused::Off)
 }
 
 fn said(value: impl serde::Serialize) -> Result<Value, Fault> {
@@ -133,6 +138,9 @@ fn card(one: &Talking) -> TalkCard {
 
 /// What the person says of the passwords in those pieces of a conversation.
 fn passing(asked: &Called<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<Word>, Refused> {
+    if all.is_empty() {
+        return Ok(Vec::new());
+    }
     let holding: Vec<Holding> = all
         .iter()
         .map(|held| Holding {
@@ -152,9 +160,9 @@ fn passing(asked: &Called<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<
     };
     let reading = Reading {
         app: asked.app,
-        who: who(asked.pass.whole()),
-        print: &asked.pass.whole().print,
-        passes: holds(asked.pass.whole(), PASS),
+        who: asked.pass.who(),
+        print: asked.pass.print(),
+        passes: asked.pass.holds(PASS),
         page: asked.page,
         stopped: asked.stopped,
         asking: asked.asking,
@@ -283,29 +291,6 @@ const fn not_sent(why: talk::Refused) -> Refused {
         talk::Refused::TooLong => Refused::TooBig,
         talk::Refused::Missing => Refused::Missing,
     }
-}
-
-/// What a thing says, read as the plugin itself would read it: naming one gives no right over it.
-fn brought(asked: &Called<'_>, thing: &Thing) -> Result<Beside, Fault> {
-    let (method, args) = match thing {
-        Thing::Text { text } => return Ok(Beside::Text(text.as_str().to_owned())),
-        Thing::Doc {
-            doc,
-            entry: None,
-            version: None,
-        } => (Method::DocsGet, json!({ "id": doc })),
-        Thing::Task { task } => (Method::TasksGet, json!({ "id": task })),
-        _ => return Err(Refused::Absent.into()),
-    };
-    let session = asked.app.state::<Mutex<Session>>();
-    let read = crate::plugin_bridge::call_until(
-        &session,
-        asked.pass.whole(),
-        method,
-        &args,
-        asked.stopped,
-    )?;
-    Ok(Beside::Text(read.to_string()))
 }
 
 fn stop(talks: &Talks, own: &str, asked: &TalksStop) -> Result<Value, Fault> {
@@ -508,13 +493,13 @@ fn judge(app: &tauri::AppHandle, private: std::path::PathBuf) -> Judge {
     // Read while the person writes it, it may fail for a moment, and that takes nothing back.
     let last = Mutex::new(added::all(&private).unwrap_or_default());
     Arc::new(move |one| {
-        let record: Option<Installed> = app.state::<Approved>().record(&one.plugin);
+        let approved = app.state::<Approved>();
         let mut last = last.lock().unwrap_or_else(PoisonError::into_inner);
         if let Ok(now) = added::all(&private) {
             *last = now;
         }
         May {
-            rights: record.as_ref().map(Rights::of).unwrap_or_default(),
+            rights: Rights::told(|id| approved.allows(&one.plugin, id)),
             agent: with(&last, one),
         }
     })
@@ -524,3 +509,7 @@ fn with(all: &All, one: &Talking) -> Option<Added> {
     let mut theirs = all.open_to(&one.plugin);
     theirs.find(|now| now.id == one.agent).cloned()
 }
+
+#[cfg(test)]
+#[path = "talks/rights_test.rs"]
+mod tests;

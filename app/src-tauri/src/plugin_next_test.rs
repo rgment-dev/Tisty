@@ -4,7 +4,6 @@ use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::plugin_bridge::lacks;
-use crate::plugins::kept::approved::Approved;
 
 #[test]
 fn every_call_tisty_answers_has_a_file_that_answers_it_and_one_it_only_tells_has_none_to() {
@@ -207,25 +206,4 @@ fn each_call_is_shut_to_a_plugin_that_holds_every_permission_but_those_that_open
             );
         }
     }
-}
-
-#[test]
-fn a_call_ends_when_anything_it_may_lean_on_is_taken_back() {
-    let compare = tisty_plugin::family::door("history.compare").unwrap();
-    let approved = Approved::default();
-    let record = holding(&["docs.read", "tasks.read"]);
-    assert!(approved.open(record.clone()));
-    let stands = || approved.stands(&record, Method::Next(compare));
-    assert!(stands());
-
-    approved.renew(holding(&[
-        "docs.read",
-        "tasks.read",
-        "store.own",
-        "links.read",
-    ]));
-    assert!(stands());
-
-    approved.renew(holding(&["tasks.read"]));
-    assert!(!stands());
 }

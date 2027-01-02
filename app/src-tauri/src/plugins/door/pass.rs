@@ -1,4 +1,3 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use std::path::Path;
@@ -55,7 +54,6 @@ pub(crate) struct Pass {
     record: Installed,
     method: Method,
     used: Mutex<Vec<Question>>,
-    whole: AtomicBool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -108,7 +106,6 @@ pub(crate) fn let_in(record: Installed, method: Method) -> Result<Pass, Refused>
             record,
             method,
             used: Mutex::default(),
-            whole: AtomicBool::new(false),
         }),
     }
 }
@@ -516,13 +513,6 @@ impl Pass {
         Ok(letting)
     }
 
-    /// All that was granted, for who does not ask the pass yet: taking any of it back ends the call.
-    #[cfg(any(test, tisty_flag = "plugin_talks"))]
-    pub(crate) fn whole(&self) -> &Installed {
-        self.whole.store(true, Ordering::SeqCst);
-        &self.record
-    }
-
     /// For what is judged beside it in the door.
     pub(super) fn judged(&self) -> &Installed {
         &self.record
@@ -544,7 +534,7 @@ impl Pass {
 
     /// Whether the call may go on: its plugin open as it was, and a yes still said to all it asked.
     pub(crate) fn stands(&self, approved: &Approved) -> bool {
-        if self.whole.load(Ordering::SeqCst) || !matches!(self.method, Method::Next(_)) {
+        if !matches!(self.method, Method::Next(_)) {
             return approved.stands(&self.record, self.method)
                 && approved.is_open_as(&self.record.id, |now| self.still_yes(now));
         }
