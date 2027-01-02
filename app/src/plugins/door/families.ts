@@ -16,10 +16,13 @@ import { reviews } from "../calls/reviews/reviews";
 import { scripts } from "../calls/scripts/scripts";
 import { talks } from "../calls/talks/talks";
 import { tending } from "../calls/tasks/tending";
+import { texts } from "../calls/texts/texts";
 import { DOORS } from "../kept/api";
 import type { Family } from "../kept/family";
-import { texts } from "../next/texts";
 import { doorOf } from "./methods";
+import { openWithin } from "./opening";
+
+const linksOfTexts = texts(openWithin);
 
 const FAMILIES: readonly Family[] = [
   activity,
@@ -38,7 +41,7 @@ const FAMILIES: readonly Family[] = [
   scripts,
   ...(PLUGIN_TALKS ? [talks] : []),
   tending,
-  texts,
+  linksOfTexts,
 ];
 
 // Of the first version too, and asked first where an assistant obeys the document.
@@ -57,4 +60,4 @@ const answered =
 export const nextMethods = answered(FAMILIES);
 
 /** What a card or a block may ask for of them: the links of what it drew. */
-export const textLinks = answered([texts]);
+export const textLinks = answered([linksOfTexts]);

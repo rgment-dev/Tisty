@@ -8,11 +8,11 @@ import { runs } from "../asking/processAsking";
 import { importsAgents } from "../calls/agents/agentsImporting";
 import { marksHooks } from "../calls/agents/agentsMarking";
 import { syncsAgents } from "../calls/agents/agentsSyncing";
+import { notices } from "../calls/notices/notices";
 import { rounds } from "../calls/syncing/rounds";
 import type { Hand } from "../kept/gesture";
 import type { Methods } from "../kept/method";
 import { saves } from "../kept/saving";
-import { notices } from "../noticing";
 import { nextMethods } from "./families";
 import { copies, opens } from "./opening";
 

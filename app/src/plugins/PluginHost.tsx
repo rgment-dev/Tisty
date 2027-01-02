@@ -20,6 +20,7 @@ import { marksHooks } from "./calls/agents/agentsMarking";
 import { syncsAgents } from "./calls/agents/agentsSyncing";
 import { useThemeChosen, wearTheme } from "./calls/interface/theming";
 import { readTrees } from "./calls/interface/trees";
+import { notices } from "./calls/notices/notices";
 import PluginRunning from "./calls/scripts/PluginRunning";
 import { rounds } from "./calls/syncing/rounds";
 import { nextMethods, textLinks } from "./door/families";
@@ -54,13 +55,13 @@ import { CHOSEN, isOf } from "./kept/stands";
 import type { Found, Thing } from "./kept/things";
 import { OPENING_MS } from "./kept/waits";
 import { wake } from "./kept/waking";
-import { notices, onPressed, openPressed } from "./noticing";
 import { setProviders } from "./providing";
 import { openedWith } from "./running/carrying";
 import { mountPlugin } from "./running/frame";
 import { hearsFalls, reopened, stopAll } from "./running/health";
 import { ownPlace } from "./running/homes";
 import { answersKeys } from "./running/keyed";
+import { onPressed, openPressed } from "./running/noticePressed";
 import { useNoticing } from "./running/noticing";
 import {
   inTheBack,
