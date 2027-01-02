@@ -5,6 +5,7 @@ use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::agents::LONGEST_HEADER_ABOUT;
 
 use super::super::header::{Header, heads_a_skill};
+use super::own;
 use crate::answers::agent_skills;
 use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
@@ -21,19 +22,22 @@ pub(super) enum Odd {
 
 /// What is odd of it, where it may be a new one at all.
 pub(super) fn odd_in(pass: &Pass, text: &str, card: &Card) -> Result<Vec<Odd>, Fault> {
-    match card.kind {
-        // What one remembers of a computer is never another's.
-        Kind::Memory if card.computer.is_some() => Ok(vec![Odd::Memory]),
-        Kind::Memory => Err(Refused::Unfit.into()),
-        Kind::Skill if heads_a_skill(card) => of_a_skill(pass, text, card),
-        _ => Ok(Vec::new()),
+    let odd = match card.kind {
+        Kind::Memory => vec![Odd::Memory],
+        Kind::Skill if heads_a_skill(card) => of_a_skill(pass, text, card)?,
+        _ => Vec::new(),
+    };
+    // Only what stands on this computer can be looked at, so it goes to no other.
+    match odd.is_empty() || card.computer.is_some() {
+        true => Ok(odd),
+        false => Err(Refused::Unfit.into()),
     }
 }
 
 fn of_a_skill(pass: &Pass, text: &str, card: &Card) -> Result<Vec<Odd>, Fault> {
     let name = agents::skill_of(&card.name);
     let inner = front::inner(text).map_or("", |at| &text[at..]);
-    let fields = front::fields(inner);
+    let fields = front::own_fields(inner, "description");
     let says = |key: &str| {
         let mut all = fields
             .iter()
@@ -41,6 +45,9 @@ fn of_a_skill(pass: &Pass, text: &str, card: &Card) -> Result<Vec<Odd>, Fault> {
         all.next().and_then(|one| one.values.first()).cloned()
     };
     let (named, about) = (says("name"), says("description"));
+    if named.as_deref().is_some_and(own) {
+        return Err(Refused::Unfit.into());
+    }
     let mut odd = Vec::new();
     if named.as_deref() != Some(name) || !agent_skills::name_fits(name) {
         odd.push(Odd::Name);

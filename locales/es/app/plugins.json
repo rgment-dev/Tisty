@@ -1005,7 +1005,7 @@
   "pluginAgentsFoundsTitle": "{{name}} quiere crear «{{other}}» en Agentes",
   "pluginAgentsFounds": "Nace en Agentes con este texto, para {{name}}.",
   "pluginAgentsFoundsHook": "Nace en Agentes con este texto. Es un script: no se ejecuta hasta que lo apruebes aparte, en Agentes.",
-  "pluginAgentsOddMemory": "Es algo que un agente recuerda. Ya lo tiene en su memoria con este mismo texto.",
+  "pluginAgentsOddMemory": "Es algo que un agente recuerda. Ya lo tiene en su memoria con este mismo texto. Como documento, viaja con tu sincronización.",
   "pluginAgentsOddName": "Su encabezado no trae el nombre que esperan los agentes: el de su carpeta, en minúsculas y con guiones. El agente ya tiene la skill así.",
   "pluginAgentsOddAbout": "Su encabezado no trae una descripción que los agentes puedan usar: falta o es muy larga. El agente ya tiene la skill así.",
   "pluginAgentsFoundsYes": "Crear",

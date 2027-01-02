@@ -294,9 +294,9 @@ fn an_odd_one_is_for_no_other_computer_nor_any_assistant_without_it() {
     let [(at, memory, _), (pdf, skill, _), ..] = odd_ones();
     lab.has(&at, &memory);
     lab.has(&pdf, &skill);
-    let everywhere = memory.replace(", on-{computer}", "");
+    let everywhere = |text: &str| text.replace(", on-{computer}", "");
     let to_all = skill.replace("claude/skill", "global/skill");
-    for text in [everywhere, to_all] {
+    for text in [everywhere(&memory), everywhere(&skill), to_all] {
         let said = lab.asks(Method::DocsCreate, creates(&text));
         assert_eq!(said, Err(Refused::Unfit), "{text}");
     }
@@ -313,4 +313,22 @@ fn an_odd_one_changes_no_file_where_tisty_keeps_them() {
         lab.yes(&asked).unwrap();
         assert_eq!(lab.home(), home, "{at}");
     }
+}
+
+#[test]
+fn a_skill_with_a_long_description_is_not_odd() {
+    let lab = newcomer();
+    let text = SKILLED.replace("Reads PDF files", &"Reads PDF files. ".repeat(50));
+    let asked = lab.asks(Method::DocsCreate, creates(&text)).unwrap();
+    assert_eq!(asked["odd"], Value::Null);
+}
+
+#[test]
+fn a_skill_is_never_brought_under_a_name_of_tistys() {
+    let lab = newcomer();
+    let words = "---\nname: tisty-daily\ndescription: Mine\n---\nGo.\n";
+    let text = brought("skill/helper/SKILL.md", words);
+    lab.has(".claude/skills/helper/SKILL.md", &text);
+    let said = lab.asks(Method::DocsCreate, creates(&text));
+    assert_eq!(said, Err(Refused::Unfit));
 }

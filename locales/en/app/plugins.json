@@ -1005,7 +1005,7 @@
   "pluginAgentsFoundsTitle": "{{name}} wants to create “{{other}}” in Agents",
   "pluginAgentsFounds": "It starts in Agents with this text, for {{name}}.",
   "pluginAgentsFoundsHook": "It starts in Agents with this text. It is a script: it does not run until you approve it separately, in Agents.",
-  "pluginAgentsOddMemory": "This is something an agent remembers. It already has this same text in its memory.",
+  "pluginAgentsOddMemory": "This is something an agent remembers. It already has this same text in its memory. As a document, it travels with your sync.",
   "pluginAgentsOddName": "Its header does not have the name agents expect: the one of its folder, in lowercase and with hyphens. The agent already has the skill like this.",
   "pluginAgentsOddAbout": "Its header does not have a description agents can use: it is missing or too long. The agent already has the skill like this.",
   "pluginAgentsFoundsYes": "Create",
