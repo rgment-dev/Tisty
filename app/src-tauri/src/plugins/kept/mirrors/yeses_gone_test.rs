@@ -128,3 +128,19 @@ fn a_piece_taken_out_by_hand_is_put_back_with_a_yes() {
     let now = bed.read("notes/Trip.md").unwrap();
     assert!(now.starts_with("# Else\n") && now.contains("mine"));
 }
+
+#[test]
+fn a_changed_item_of_a_list_is_not_offered_again() {
+    let to = json!([{
+        "place": "notes", "at": "s.json", "part": { "kind": "item", "at": "list" },
+    }]);
+    let bed = went(ONE, "\"ours\"", json!({ "to": to }));
+    let put = bed.read("notes/s.json").unwrap();
+    assert!(put.contains("\"ours\""));
+    let changed = put.replace("ours", "theirs");
+    std::fs::write(bed.file("notes/s.json"), changed).unwrap();
+    assert_eq!(bed.told(), []);
+    let cards = bed.cards();
+    let end = &cards[0].ends[0];
+    assert_eq!((end.why, end.asks), (MirrorWhy::Gone, None));
+}
