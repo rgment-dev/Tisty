@@ -484,7 +484,7 @@ fn rebooked(app: &tauri::AppHandle, watching: &mut Watching, paths: &tisty_core:
 struct Untold {
     print: String,
     papers: String,
-    stood: crate::plugins::running::events::Stands,
+    stood: crate::plugins::door::news::Stands,
 }
 
 impl Untold {
@@ -492,7 +492,7 @@ impl Untold {
         Self {
             print: watching.print.clone(),
             papers: watching.papers.clone(),
-            stood: crate::plugins::running::events::stands(&watching.state),
+            stood: crate::plugins::door::news::stands(&watching.state),
         }
     }
 
@@ -547,7 +547,7 @@ impl Waiting {
         watching: &mut Watching,
         tell: impl FnOnce(
             &tisty_core::event::Written,
-            &crate::plugins::running::events::Stands,
+            &crate::plugins::door::news::Stands,
             (&tisty_core::State, &tisty_core::State),
         ) -> bool,
     ) {

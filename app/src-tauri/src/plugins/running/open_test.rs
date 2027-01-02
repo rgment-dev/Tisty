@@ -5,11 +5,13 @@ use tisty_plugin::approved::DEEPEST;
 use tisty_plugin::archive::LIMITS;
 use tisty_plugin::manifest::{self, Reach};
 use tisty_plugin::package::Package;
+use tisty_plugin::permission::EVENTS;
 use tisty_plugin::record::Grant;
 use tisty_plugin::safe::Safe;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
+use crate::plugins::door::hears::HEAR;
 use crate::plugins::kept::approved::approved_manifest;
 
 const VIEW_MANIFEST: &str = r#"{"id":"ID","name":"Kanban","version":"1.0.0","api":"1.0.0",

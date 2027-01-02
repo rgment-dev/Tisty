@@ -5,23 +5,21 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tisty_plugin::approved::{self, keeps_shut};
 use tisty_plugin::backing::Backs;
-use tisty_plugin::bridge::{PRIVATE, holds};
+use tisty_plugin::bridge::holds;
 use tisty_plugin::bundled::Settled;
 use tisty_plugin::contributes::Contributes;
 use tisty_plugin::fences;
 use tisty_plugin::locale::{self, Locales};
-use tisty_plugin::manifest::Reach;
-use tisty_plugin::permission::{EVENTS, told_by};
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS};
 use tisty_plugin::theme::{Mode, Theme};
 
+use crate::plugins::door::hears::heard;
 use crate::plugins::kept::approved::{Approved, claims_mermaid, record, records};
 use crate::plugins::kept::wanted::{marks, still_wanted, wanted};
 use crate::plugins::running::frame::{Live, Served};
 use crate::plugins::running::launch::{Launch, Spared};
 use crate::{Session, held};
 
-const HEAR: &str = "events.hear";
 const BLOCKS: &str = "ui.blocks";
 
 /// What it asks for that the person left off and can turn on in Settings.
@@ -236,48 +234,6 @@ fn drawn_by_one(
             fences::withheld(&mut one.contributes);
         }
     }
-}
-
-// To hear that something changed, and nothing else of it, would still tell when the person writes.
-fn hearable(record: &Installed, kind: &str) -> bool {
-    EVENTS.contains(&kind) || (record.speaks_next() && told_by(kind).is_some())
-}
-
-fn may_read(record: &Installed, kind: &str) -> bool {
-    if let Some(door) = told_by(kind).and_then(tisty_plugin::family::door) {
-        return door.any.is_empty() || door.any.iter().any(|one| holds(record, one));
-    }
-    let reads: &[&str] = match kind {
-        "tasks" => &["tasks.read"],
-        "docs" => &["docs.read", PRIVATE],
-        "links" => &["links.read"],
-        _ => &[
-            "tasks.read",
-            "docs.read",
-            PRIVATE,
-            "links.read",
-            "agents.read",
-            "sync.read",
-        ],
-    };
-    reads.iter().any(|one| holds(record, one))
-}
-
-pub(crate) fn heard(record: &Installed) -> Vec<String> {
-    let mut kinds: Vec<String> = record
-        .granted
-        .iter()
-        .filter(|grant| grant.id == HEAR && record.within_ceiling(grant))
-        .filter_map(|grant| match &grant.reach {
-            Reach::Event(kind) if hearable(record, kind) && may_read(record, kind) => {
-                Some(kind.clone())
-            }
-            _ => None,
-        })
-        .collect();
-    kinds.sort();
-    kinds.dedup();
-    kinds
 }
 
 pub fn listed(cache: &Path, backs: Backs<'_>) -> Vec<(Installed, Opened)> {
