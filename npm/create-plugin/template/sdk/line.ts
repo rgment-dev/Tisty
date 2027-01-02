@@ -122,7 +122,9 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
       const isLast = () => latest.get(about) === mine;
       const tell = () => unlessBusy(work, isBusy, within, isLast);
       // One replaced before its turn is never sent: the newer one says all it would.
-      return isInOrder(method) ? showing(() => (isLast() ? tell() : Promise.resolve(null as never))) : tell();
+      return isInOrder(method)
+        ? showing(() => (isLast() ? tell() : Promise.resolve(null as never)))
+        : tell();
     }
     // The page may go right after, and with it what waited here.
     if (/^drafts\.hold$/.test(method)) return work();
