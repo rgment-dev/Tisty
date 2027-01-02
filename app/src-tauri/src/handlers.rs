@@ -8,7 +8,6 @@ use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
     linking, material, news, pieces, quick_keys, rekeying, sealing, spelling, tray, viewing,
 };
-use crate::{plugin_events, plugin_lending, plugin_sheets};
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
 #[allow(clippy::too_many_lines)]
@@ -76,7 +75,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::agents::agent_turn,
         answers::agents::agent_asks,
         answers::agents::agent_hooks,
-        plugin_events::plugins_hear,
+        crate::plugins::running::events::plugins_hear,
         crate::plugins::door::bridge::plugin_call,
         crate::plugins::door::yeses::plugin_entry_yes,
         crate::plugins::door::watching::plugin_watch,
@@ -249,17 +248,17 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         folders::plugin_folder_choose,
         folders::plugin_folder_follow,
         folders::plugin_folders,
-        plugin_sheets::agents_kept,
-        plugin_sheets::plugin_sheet,
-        plugin_sheets::plugin_sheet_ways,
-        plugin_sheets::plugin_sheet_rows,
-        plugin_sheets::plugin_sheet_begun,
-        plugin_sheets::plugin_sheet_choose,
-        plugin_sheets::plugin_sheet_told,
+        crate::plugins::running::agents_folder::agents_kept,
+        crate::plugins::running::sheets::plugin_sheet,
+        crate::plugins::running::sheets::plugin_sheet_ways,
+        crate::plugins::running::sheets::plugin_sheet_rows,
+        crate::plugins::running::sheets::plugin_sheet_begun,
+        crate::plugins::running::sheets::plugin_sheet_choose,
+        crate::plugins::running::sheets::plugin_sheet_told,
         trees::plugin_trees,
         crate::plugins::running::window::plugin_block,
         crate::plugins::running::window::plugin_block_order,
-        plugin_lending::plugin_blocks_lent,
+        crate::plugins::running::lending::plugin_blocks_lent,
         #[cfg(tisty_flag = "plugin_talks")]
         crate::plugins::calls::talks::opening::plugin_talk_look,
         #[cfg(tisty_flag = "plugin_talks")]

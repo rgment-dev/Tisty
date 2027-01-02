@@ -1,5 +1,5 @@
 use super::*;
-use crate::plugin_samples::{Samples, samples};
+use crate::plugins::running::samples::{Samples, samples};
 
 impl Samples {
     fn serial(&self, home: &Path) -> Option<u64> {

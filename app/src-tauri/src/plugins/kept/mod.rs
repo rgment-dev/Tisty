@@ -49,6 +49,7 @@ pub(crate) mod selected;
 pub(crate) mod selected_tasks;
 pub(crate) mod set_aside;
 pub(crate) mod settings;
+pub(crate) mod sheets;
 pub(crate) mod sight;
 pub(crate) mod sites;
 pub(crate) mod stored;

@@ -12,11 +12,11 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::stands::Stands;
 use tisty_plugin::{cards, trees};
 
-use crate::plugin_sheets::only_main;
 use crate::plugins::door::folders::folder_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::folders::{Given, assignable, choose, folder_of, follow};
+use crate::plugins::kept::from_window::only_main;
 use crate::plugins::running::open::Opened;
 use crate::plugins::running::places::path_of;
 use crate::{Answer, Session, held};

@@ -243,7 +243,7 @@ fn an_official_opens_no_window_over_the_diary_though_it_draws_there() {
     let mut state = State::default();
     let book = doc_under(&mut state, None, None, true);
     let page = doc_under(&mut state, None, None, false);
-    assert!(crate::plugin_lending::everywhere(
+    assert!(crate::plugins::door::lending::everywhere(
         &official,
         Some("diagrams")
     ));

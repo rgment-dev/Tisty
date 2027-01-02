@@ -1093,7 +1093,7 @@ fn gathered(session: &impl Reads) -> Vec<Filed> {
             tongue: tongues.get(&kept.id).cloned(),
             tongue_apart: apart.contains(&kept.id),
             diary: diary::within(&diaries, kept),
-            kinds: crate::plugin_sheets::kinds_of(session.state(), kept),
+            kinds: crate::plugins::kept::sheets::kinds_of(session.state(), kept),
             mothered: super::mothers::mothered(session.state(), kept),
         })
         .collect()

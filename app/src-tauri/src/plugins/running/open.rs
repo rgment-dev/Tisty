@@ -231,7 +231,7 @@ fn drawn_by_one(
         .filter(|one| chosen == Some(*one) || keep(one))
         .map(str::to_owned);
     for (record, one) in all {
-        one.lent_everywhere = crate::plugin_lending::everywhere(record, drawer.as_deref());
+        one.lent_everywhere = crate::plugins::door::lending::everywhere(record, drawer.as_deref());
         if drawer.as_deref() != Some(one.id.as_str()) {
             fences::withheld(&mut one.contributes);
         }
@@ -369,7 +369,7 @@ pub fn plugins_open(
     approved: tauri::State<'_, Approved>,
     launch: tauri::State<'_, Launch>,
     captures: tauri::State<'_, crate::plugins::running::capture::Captures>,
-    sheets: tauri::State<'_, crate::plugin_sheets::Sheets>,
+    sheets: tauri::State<'_, crate::plugins::kept::sheets::Sheets>,
     cards: tauri::State<'_, crate::plugins::running::cards::Cards>,
 ) -> Vec<Opened> {
     use tauri::Manager;
@@ -429,7 +429,7 @@ pub fn plugins_open(
         .kept_to_all(all.iter_mut().map(|(_, one)| one));
     approved.keep(all.iter().map(|(record, _)| record.clone()));
     approved.catch_up(|kept| as_written(&cache, kept));
-    sheets.keep(all.iter().map(|(record, one)| (record, one)));
+    sheets.keep(all.iter().map(|(record, one)| (record, &one.contributes)));
     app.state::<crate::plugins::running::folders::Folders>()
         .keep(all.iter().map(|(record, one)| (record, one)));
     crate::plugins::running::trees::forget_all_but(

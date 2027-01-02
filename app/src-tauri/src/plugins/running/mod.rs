@@ -1,4 +1,5 @@
 pub(crate) mod accounts;
+pub(crate) mod agents_folder;
 pub(crate) mod alarms;
 pub(crate) mod assistants;
 pub(crate) mod bars;
@@ -9,6 +10,7 @@ pub(crate) mod community;
 pub(crate) mod data_shown;
 pub(crate) mod drawers;
 pub(crate) mod earlier;
+pub(crate) mod events;
 pub(crate) mod folders;
 pub(crate) mod frame;
 pub(crate) mod given_sites;
@@ -20,6 +22,7 @@ pub(crate) mod items;
 pub(crate) mod keys;
 pub(crate) mod launch;
 pub(crate) mod left;
+pub(crate) mod lending;
 pub(crate) mod listing;
 pub(crate) mod looking;
 pub(crate) mod media;
@@ -35,9 +38,13 @@ pub(crate) mod places;
 pub(crate) mod refusals;
 pub(crate) mod removing;
 pub(crate) mod runs;
+#[cfg(test)]
+#[path = "samples_test.rs"]
+pub(crate) mod samples;
 pub(crate) mod scripts;
 pub(crate) mod settings;
 pub(crate) mod setup;
+pub(crate) mod sheets;
 pub(crate) mod sites;
 pub(crate) mod starting;
 pub(crate) mod swap;

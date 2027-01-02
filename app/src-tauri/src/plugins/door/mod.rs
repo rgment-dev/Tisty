@@ -7,6 +7,7 @@ pub(crate) mod following;
 pub(crate) mod gone;
 pub(crate) mod hidden;
 pub(crate) mod lacks;
+pub(crate) mod lending;
 pub(crate) mod mirrors;
 pub(crate) mod pages;
 pub(crate) mod pass;

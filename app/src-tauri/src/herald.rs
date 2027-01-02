@@ -384,7 +384,7 @@ pub fn watch(
                     crate::plugins::kept::mirrors::waking::Wake::Stirred,
                 );
             }
-            let plugins_hear = crate::plugin_events::wanted(&app);
+            let plugins_hear = crate::plugins::running::events::wanted(&app);
             let watched = crate::plugins::kept::watches::wanted(&app);
             let soon = nudged && (plugins_hear || watched);
             if bell == heard && round.elapsed() < EVERY && !soon {
@@ -460,7 +460,7 @@ pub fn watch(
                 if !crate::plugins::running::watched::tells(&app, written, stood, states) {
                     return false;
                 }
-                crate::plugin_events::tell(&app, written, stood, states)
+                crate::plugins::running::events::tell(&app, written, stood, states)
             });
         }
     });
@@ -484,7 +484,7 @@ fn rebooked(app: &tauri::AppHandle, watching: &mut Watching, paths: &tisty_core:
 struct Untold {
     print: String,
     papers: String,
-    stood: crate::plugin_events::Stands,
+    stood: crate::plugins::running::events::Stands,
 }
 
 impl Untold {
@@ -492,7 +492,7 @@ impl Untold {
         Self {
             print: watching.print.clone(),
             papers: watching.papers.clone(),
-            stood: crate::plugin_events::stands(&watching.state),
+            stood: crate::plugins::running::events::stands(&watching.state),
         }
     }
 
@@ -547,7 +547,7 @@ impl Waiting {
         watching: &mut Watching,
         tell: impl FnOnce(
             &tisty_core::event::Written,
-            &crate::plugin_events::Stands,
+            &crate::plugins::running::events::Stands,
             (&tisty_core::State, &tisty_core::State),
         ) -> bool,
     ) {

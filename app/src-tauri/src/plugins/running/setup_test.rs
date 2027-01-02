@@ -221,7 +221,7 @@ fn what_removed_plugins_left_is_told_and_let_go_of_in_the_main_window_alone() {
     let source = include_str!("left.rs");
     for command in ["plugins_left", "plugins_left_let_go"] {
         assert!(
-            body_of(command, source).contains("plugin_sheets::only_main(&window)?"),
+            body_of(command, source).contains("only_main(&window)?"),
             "{command} answers any window"
         );
     }

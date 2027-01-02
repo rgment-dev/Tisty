@@ -11,7 +11,6 @@ use tisty_plugin::calls::json;
 use tisty_plugin::calls::own::SettingsGet;
 use tisty_plugin::calls::tasks::{TaskRead, TasksListLists};
 use tisty_plugin::calls::{Fault, Refused};
-#[cfg(test)]
 use tisty_plugin::record::Installed;
 
 use crate::plugins::Pass;
@@ -44,6 +43,12 @@ use crate::plugins::door::standing::{folders_of, knocked};
 use crate::plugins::kept::bases::with_bases_here;
 use crate::plugins::kept::promised;
 use crate::plugins::kept::searching as search;
+
+/// The folders a plugin is told of, or none while it may not list them.
+pub(crate) fn folders_told(state: &State, record: &Installed) -> Option<Value> {
+    let pass = pass::let_in(record.clone(), Method::DocsListFolders).ok()?;
+    json(&cards::folders(state, &pass)).ok()
+}
 
 #[derive(Debug)]
 pub enum Planned {

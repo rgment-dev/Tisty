@@ -24,7 +24,7 @@ pub struct Lent {
 
 impl Lent {
     fn of(app: &tauri::AppHandle, page: Unfinished) -> Self {
-        let lent = crate::plugin_lending::as_shared(app, &page.name);
+        let lent = crate::plugins::running::lending::as_shared(app, &page.name);
         Self { page, lent }
     }
 }

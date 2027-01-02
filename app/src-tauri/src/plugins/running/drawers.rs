@@ -11,9 +11,9 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::fences::open_to_any;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_sheets::only_main;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::drawers::{Chosen, set};
+use crate::plugins::kept::from_window::only_main;
 use crate::plugins::running::open::Opened;
 use crate::{Answer, Refusal, Session, held};
 

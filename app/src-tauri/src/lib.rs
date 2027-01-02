@@ -46,13 +46,7 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
-mod plugin_events;
-mod plugin_lending;
 mod plugin_passing;
-#[cfg(test)]
-#[path = "plugin_samples_test.rs"]
-mod plugin_samples;
-mod plugin_sheets;
 mod plugins;
 mod queued;
 mod quick_keys;

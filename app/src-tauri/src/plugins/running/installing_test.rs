@@ -425,7 +425,7 @@ fn a_loose_package_is_offered_its_risks_and_nothing_is_held_back() {
 
 #[test]
 fn a_folder_is_loose_even_with_a_seal_beside_what_it_holds() {
-    let seal = crate::plugin_samples::samples().seal("reviewed");
+    let seal = crate::plugins::running::samples::samples().seal("reviewed");
     let folder = loose(&[]);
     for name in ["kanban.zip.seal.json", "review.json", "listing.json"] {
         std::fs::write(folder.path().join(name), &seal).unwrap();
@@ -450,7 +450,7 @@ fn a_package_taken_back_does_not_come_in_loose_from_a_folder_nor_a_zip() {
         .print();
     let keys = tisty_plugin::keys::Keys {
         packages: vec![print],
-        ..crate::plugin_samples::samples().list("list")
+        ..crate::plugins::running::samples::samples().list("list")
     };
     let trust = Trust {
         keys: Some(&keys),
@@ -1153,7 +1153,7 @@ fn a_package_held_in_memory_is_written_without_reading_any_folder() {
 fn what_backed_a_plugin_is_kept_when_it_installs_and_goes_when_it_is_removed() {
     let (room, samples) = (
         tempfile::tempdir().unwrap(),
-        crate::plugin_samples::samples(),
+        crate::plugins::running::samples::samples(),
     );
     let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let (home, seal, list) = (
@@ -1214,7 +1214,7 @@ fn what_backed_a_plugin_is_kept_when_it_installs_and_goes_when_it_is_removed() {
 #[test]
 fn one_the_community_vouches_for_goes_in_by_no_path_while_the_switch_is_off() {
     let (samples, cache) = (
-        crate::plugin_samples::samples(),
+        crate::plugins::running::samples::samples(),
         tempfile::tempdir().unwrap(),
     );
     let (folder, list) = (loose(&[]), samples.list("list"));
@@ -1269,7 +1269,7 @@ fn one_the_community_vouches_for_goes_in_by_no_path_while_the_switch_is_off() {
 
 #[test]
 fn a_loose_plugin_leaves_nothing_of_what_backed_the_one_before_it() {
-    let samples = crate::plugin_samples::samples();
+    let samples = crate::plugins::running::samples::samples();
     let (_folder, judged) = judged_loose(&[perm("store.own", true)]);
     let cache = tempfile::tempdir().unwrap();
     let before = Backing {
