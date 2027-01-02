@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::bars::{self, BarItem};
+use crate::brought;
 use crate::classified;
 use crate::guide::TONGUES;
 use crate::manifest::{DIARY, LONGEST_WHY, Manifest, Reach, Root, hidden_or_reordering};
@@ -498,11 +499,15 @@ fn one(file: &str, bytes: &[u8], manifest: &Manifest) -> Result<Said, Refusal> {
     )?;
     let marked = |one: &BarItem| {
         let said = said.bars.get(&one.id);
-        said.is_none_or(|title| bars::marked(title, one.at, one.when.as_ref()))
+        said.is_none_or(|title| {
+            let when = one.when.as_ref();
+            let early = manifest.api < brought::BY && bars::names_its_folder(title, one.at, when);
+            bars::marked(title, one.at) && !early
+        })
     };
     if !adds.bars.iter().all(marked) {
         return Err(bad(
-            "a title in bars has braces that are neither {document} in a block's window nor {name} in the menu of an assistant's folder",
+            "a title in bars has braces that are neither {document} in a block's window nor {name} in the menu of a folder",
         ));
     }
     let with_reason = adds.bars.iter().filter(|one| one.reason.is_some());

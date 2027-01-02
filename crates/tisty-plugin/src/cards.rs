@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::Refusal;
 use crate::ahead::{self, Ahead, Fits, SaidAhead, fits};
 use crate::around::{DocOption, Panel};
-use crate::calls::{Call, agents, docs, links};
+use crate::calls::{Call, agents, docs, links, mirror, reviews};
 use crate::contributes::{bad, entry, keyed, root_read, title};
 use crate::documents::DocumentType;
 use crate::manifest::{Permission, type_well_formed};
@@ -28,7 +28,20 @@ pub(crate) const AHEAD: &[(&str, Fits)] = &[
         agents::AgentsGetChanges::NAME,
         fits::<agents::AgentsGetChanges>,
     ),
+    (mirror::MirrorList::NAME, fits::<mirror::MirrorList>),
+    (reviews::ReviewsList::NAME, fits::<reviews::ReviewsList>),
 ];
+
+/// How each of those names its document: one that takes things of several kinds says it is a document.
+fn of_its_document(method: &str) -> Map<String, Value> {
+    let (field, document) = match method {
+        mirror::MirrorList::NAME | reviews::ReviewsList::NAME => {
+            ("of", json!({"doc": "a-document.md"}))
+        }
+        _ => ("id", json!("a-document.md")),
+    };
+    Map::from_iter([(field.to_owned(), document)])
+}
 
 /// What a card draws by itself. Tisty tells it over a document when no card there says it does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,8 +149,7 @@ fn asked_ahead(
     if said.iter().any(|one| !one.args.is_empty()) {
         return Err("it gives arguments to a call it asks ahead, and Tisty gives its document");
     }
-    let its_document = Map::from_iter([("id".to_string(), Value::from("a-document.md"))]);
-    ahead::read(said, AHEAD, &its_document, permissions)
+    ahead::read(said, AHEAD, of_its_document, permissions)
 }
 
 pub(crate) fn read(

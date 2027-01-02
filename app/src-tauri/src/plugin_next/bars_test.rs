@@ -185,6 +185,28 @@ fn an_option_that_waits_for_a_folder_goes_in_those_the_person_gave_that_plugin()
 }
 
 #[test]
+fn an_option_for_a_root_folder_goes_in_no_other_and_only_where_the_plugin_reads() {
+    let mut room = room();
+    let (work, home) = (room.folder(None), room.folder(None));
+    let below = room.folder(Some(work));
+    let all = [
+        reader("kanban", Reach::Everything),
+        reader("rival", Reach::Folder(home.to_string())),
+    ];
+    let bars = [option("keep", "folder", json!({"folder": "root"}))];
+    let at = |id: &str| room.met(&all, (Bar::Folder, id), &bars);
+
+    assert_eq!(at(&work.to_string()), said("kanban", &["keep"]));
+    assert_eq!(at(&home.to_string())["rival"], ["keep"]);
+    assert_eq!(at(&below.to_string()), said("kanban", &[]));
+    assert!(
+        at(&Ulid::generate().to_string())
+            .values()
+            .all(Vec::is_empty)
+    );
+}
+
+#[test]
 fn nothing_is_told_of_a_document_the_plugin_may_not_read() {
     let mut room = room();
     let (work, home) = (room.folder(None), room.folder(None));

@@ -26,7 +26,7 @@ import { syncsAgents } from "./calls/agents/agentsSyncing";
 import { heightOf, keepHeight } from "./calls/interface/cards";
 import { reads } from "./door/methods";
 import { mountPlugin } from "./frame";
-import { type Ahead, allAhead, allowedOf } from "./kept/ahead";
+import { type Ahead, allAhead, allowedOf, ofItsDocument } from "./kept/ahead";
 import { sized } from "./kept/block";
 import { type Bridge, ungranted } from "./kept/bridge";
 import { type Hand, handless, handWhile, oneGesture } from "./kept/gesture";
@@ -276,7 +276,9 @@ export default function PluginCard(props: Props) {
       },
     };
     const grants = may.grants;
-    const allowed = allowedOf(asksAhead.current, methods, grants, () => ({ id: file }));
+    const allowed = allowedOf(asksAhead.current, methods, grants, ({ method }) =>
+      ofItsDocument(method, file),
+    );
     const early = allAhead(methods, allowed, FRESH_MS);
     ahead.current = early;
     const mount = mountPlugin(

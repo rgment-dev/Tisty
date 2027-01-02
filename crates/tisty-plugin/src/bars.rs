@@ -14,8 +14,8 @@ pub(crate) const MOST_TYPES: usize = 10;
 pub(crate) const MOST_BUTTONS: usize = 3;
 /// Where a title of a block's window says the name of the document, which Tisty writes and the plugin never learns.
 const DOCUMENT: &str = "{document}";
-/// Where a title of the menu of an assistant's folder says the name of that assistant.
-const ASSISTANT: &str = "{name}";
+/// Where a title of the menu of a folder says its name, or that of the assistant it is of when it waits for one. Tisty writes it and the plugin never learns it.
+const NAME: &str = "{name}";
 const OF_TISTY: [&str; 3] = ["doc", "diary", "ideas"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -39,12 +39,15 @@ pub enum OfAgents {
     Assistant,
 }
 
-/// Which folders an option is for: those the person has the plugin show, with what is in them and below.
+/// Which folders an option is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum OfFolders {
+    /// Those the person has the plugin show, with what is in them and below.
     Chosen,
+    /// Those in no other folder.
+    Root,
 }
 
 /// How what the plugin keeps in step with files stands on this computer: the document, or all that is in the folder and
@@ -93,6 +96,10 @@ impl When {
     /// Whether it waits for what the window does not know by itself.
     pub fn looks(&self) -> bool {
         self.filter.is_some() || self.folder.is_some() || self.mirror.is_some()
+    }
+
+    fn of_assistant(&self) -> bool {
+        self.agents == Some(OfAgents::Assistant)
     }
 }
 
@@ -160,9 +167,9 @@ pub(crate) fn read(
             .map(|said| when(said, one.at, plugin))
             .transpose()
             .map_err(wrong)?;
-        if !marked(&one.title, one.at, when.as_ref()) {
+        if !marked(&one.title, one.at) {
             return Err(wrong(
-                "its title takes {document} once in a block's window, {name} once in the menu of an assistant's folder, and no other braces",
+                "its title takes {document} once in a block's window, {name} once in the menu of a folder, and no other braces",
             ));
         }
         let reason = one
@@ -211,14 +218,19 @@ fn runs(one: &SaidBar, commands: &[Command]) -> Result<(), &'static str> {
 }
 
 /// Whether what a title says between braces is what Tisty fills in there.
-pub(crate) fn marked(title: &str, at: Bar, when: Option<&When>) -> bool {
-    let slot = match (at, when.and_then(|when| when.agents)) {
-        (Bar::Block, _) => Some(DOCUMENT),
-        (_, Some(OfAgents::Assistant)) => Some(ASSISTANT),
+pub(crate) fn marked(title: &str, at: Bar) -> bool {
+    let slot = match at {
+        Bar::Block => Some(DOCUMENT),
+        Bar::Folder => Some(NAME),
         _ => None,
     };
     let rest = slot.map_or_else(|| title.to_owned(), |slot| title.replacen(slot, "", 1));
     !rest.contains(['{', '}'])
+}
+
+/// Whether a title says the name of any folder, and not that of an assistant alone.
+pub(crate) fn names_its_folder(title: &str, at: Bar, when: Option<&When>) -> bool {
+    at == Bar::Folder && title.contains(NAME) && !when.is_some_and(When::of_assistant)
 }
 
 fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'static str> {
@@ -251,7 +263,12 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
             "folder" => {
                 when.folder = Some(match value.as_str() {
                     Some("chosen") => OfFolders::Chosen,
-                    _ => return Err("its `when` takes chosen for folder"),
+                    Some("root") if at == Bar::Folder => OfFolders::Root,
+                    _ => {
+                        return Err(
+                            "its `when` takes chosen for folder, and root in the menu of one",
+                        );
+                    }
                 });
             }
             "mirror" => {

@@ -2194,7 +2194,7 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
       permissions: [{ id: "tasks.read" }, { id: "clock.own" }],
       uses: ["mermaid@13"],
       icon: "path:M3 3h18v18",
-      contributes: { trees: [{ id: "one" }, wide], cards: [wide, { id: "bill", root: "type", kind: "other/bill" }], create: [{ id: "letter" }], bars: [{ when: { mirror: "kept", folder: "chosen" } }, { when: { filter: {}, locked: false } }] },
+      contributes: { trees: [{ id: "one" }, wide], cards: [wide, { id: "bill", root: "type", kind: "other/bill" }], create: [{ id: "letter" }], bars: [{ when: { mirror: "kept", folder: "chosen" } }, { when: { filter: {}, locked: false } }, { where: "folder", title: "Keep {name}" }, { where: "folder", title: "Pause {name}", when: { agents: "assistant" } }] },
     };
     const told = (api, calls) => behind({ api, ...uses }, calls).map((one) => /^the plugin uses (.+), which came with the API 1\.1, and manifest\.json asks for 1\.0\.0: say "api": "1\.1\.0" and "tisty": ">=1\.62\.0"$/.exec(one)?.[1] ?? one);
     assert.deepEqual(told("1.0.0", new Set(["tasks.list", "store.getAll"])), [
@@ -2204,6 +2204,7 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
       "an option that waits for a filter",
       "an option that waits for a folder",
       "an option that waits for a mirror",
+      "an option that names its folder",
       "an icon of its own",
       "trees over the folders the person chooses",
       "cards over the folders the person chooses",

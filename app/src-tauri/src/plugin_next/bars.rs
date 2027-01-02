@@ -1,4 +1,4 @@
-//! The options of a menu that wait for what a document says, for a folder the person gave or for how a mirror stands,
+//! The options of a menu that wait for what a document says, for which folder it is or for how a mirror stands,
 //! judged with no plugin asked.
 
 use std::cell::OnceCell;
@@ -11,7 +11,7 @@ use tisty_core::cache::Cache;
 use tisty_core::event::DeviceId;
 use tisty_core::model::{FolderId, Kept};
 use tisty_core::{Paths, State};
-use tisty_plugin::bars::{OfMirrors, When};
+use tisty_plugin::bars::{OfFolders, OfMirrors, When};
 use tisty_plugin::calls::files::PlaceKind;
 use tisty_plugin::contributes::{Bar, BarItem};
 use tisty_plugin::record::Installed;
@@ -34,6 +34,12 @@ struct Under<'a> {
 }
 
 impl Under<'_> {
+    fn is_root(&self, state: &State) -> bool {
+        let folder = self.folder.filter(|_| self.kept.is_none());
+        let folder = folder.and_then(|id| state.folders.get(&id));
+        folder.is_some_and(|one| one.parent.is_none())
+    }
+
     fn holds(&self, state: &State, one: &Kept) -> bool {
         match (self.kept, self.folder) {
             (Some(kept), _) => kept.id == one.id,
@@ -153,7 +159,11 @@ impl<'a> Ground<'a> {
                 let stands = OnceCell::new();
                 let stood = || *stands.get_or_init(|| self.stand(record, &under));
                 let holds = |when: &When| {
-                    (when.folder.is_none() || shown)
+                    let there = when.folder.is_none_or(|asked| match asked {
+                        OfFolders::Chosen => shown,
+                        OfFolders::Root => under.is_root(self.state),
+                    });
+                    there
                         && self.is_as_asked(record, when, under.kept)
                         && when.mirror.is_none_or(|asked| stood() == Some(asked))
                 };

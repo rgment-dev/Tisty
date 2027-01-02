@@ -41727,14 +41727,25 @@
                         "x-tisty-since": "1.1"
                       },
                       "folder": {
-                        "description": "Which folders an option is for: those the person has the plugin show, with what is in them and below.",
-                        "enum": [
-                          "chosen",
-                          null
-                        ],
-                        "type": [
-                          "string",
-                          "null"
+                        "anyOf": [
+                          {
+                            "description": "Which folders an option is for.",
+                            "oneOf": [
+                              {
+                                "const": "chosen",
+                                "description": "Those the person has the plugin show, with what is in them and below.",
+                                "type": "string"
+                              },
+                              {
+                                "const": "root",
+                                "description": "Those in no other folder.",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
                         ],
                         "x-tisty-since": "1.1"
                       },
@@ -43467,7 +43478,9 @@
         "docs.get",
         "links.getCard",
         "agents.get",
-        "agents.getChanges"
+        "agents.getChanges",
+        "mirror.list",
+        "reviews.list"
       ],
       "cardShows": [
         "proposal"

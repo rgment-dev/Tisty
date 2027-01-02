@@ -101,7 +101,11 @@ They have only `id` and `title`. The code that runs them is registered with `onC
 | `menu` | In `block`, says that the button opens a menu. |
 | `reason` | Text that explains why it is disabled. |
 
-In `folder`, `agents` needs the `agents.read` permission: `"agents": "root"` shows the option only in the **Agents** folder, and `"agents": "assistant"` only in the folders of an agent of this computer. In that case, `{name}` in the title is replaced by the name of the agent. `syncs` can only be used together with `agents`: with `true`, the option appears while the folder, or that agent, syncs; with `false`, while it is paused. If the whole folder is paused, no option of an agent with `syncs` appears.
+In `folder`, `agents` needs the `agents.read` permission: `"agents": "root"` shows the option only in the **Agents** folder, and `"agents": "assistant"` only in the folders of an agent of this computer. `syncs` can only be used together with `agents`: with `true`, the option appears while the folder, or that agent, syncs; with `false`, while it is paused. If the whole folder is paused, no option of an agent with `syncs` appears.
+
+In `folder`, `{name}` in the title, once, is replaced by the name of the folder, or by the name of the agent with `"agents": "assistant"`. Tisty writes it and your plugin does not receive it. The name of a folder needs API 1.1.
+
+With API 1.1, `"folder": "chosen"` shows an option of `doc` or `folder` only inside the folders the person has your plugin show, and `"folder": "root"` shows an option of `folder` only in folders that are in no other. An option with `folder` appears only where your plugin may read.
 
 ### blocks
 
@@ -161,7 +165,7 @@ No plugin can hide the options that keep what is written with the person: copy, 
 
 ### cards and trees
 
-They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file, and can say in `shows` what it draws by itself: `proposal`, the change of an agent that waits for the person, which needs `agents.resolve`. Without it, Tisty tells that change under the document. With `"reading": true`, the document opens to be read, and the card opens it for writing with [`card.setEditing`](api.md). Without it, the document opens for writing. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional. A card also takes `panel` and `hides`, as a [sheet](#sheets) does.
+They show the folder of agents. `root` is always `agents`. A card also has `entry`, its HTML file, and can say in `shows` what it draws by itself: `proposal`, the change of an agent that waits for the person, which needs `agents.resolve`. Without it, Tisty tells that change under the document. With `"reading": true`, the document opens to be read, and the card opens it for writing with [`card.setEditing`](api.md). Without it, the document opens for writing. The rows are declared with `sections`, `states`, `notes` and `actions`, and sent with [`tree.show`](api.md). A section and a document can carry an [icon](#icons) (`icon`), which is optional. A card also takes `panel` and `hides`, as a [sheet](#sheets) does, and `ahead`, up to 3 read calls Tisty makes in advance about the document of the card. With API 1.1, `ahead` also takes `mirror.list` and `reviews.list`: the card receives that answer when it asks with exactly `{ of: { doc: id } }`.
 
 A tree also sets how the folder looks and what opens with it. All of it is optional.
 

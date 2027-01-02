@@ -5509,8 +5509,9 @@ export interface BarWhen {
   readonly syncs?: boolean;
   // Only on a document: what it has to be.
   readonly filter?: Omit<Filter, "folder" | "parent" | "head">;
-  // Only on a document or a folder: that it is in a folder the person has the plugin show.
-  readonly folder?: "chosen";
+  // Only on a document or a folder. "chosen": that it is in a folder the person has the plugin show. "root", only on a
+  // folder: that it is in no other.
+  readonly folder?: "chosen" | "root";
   // Only on a document or a folder, for a plugin that asks for mirror.out or mirror.in: "kept" when some of what it keeps
   // in step there is not paused, and "paused" when all of it is.
   readonly mirror?: "kept" | "paused";
@@ -5572,7 +5573,8 @@ export interface PluginBarItem {
   readonly id: string;
   // In "block", `{document}` stands for the name of the document: Tisty writes it, and the plugin is never told. The
   // button that names it is the one that saves, and Ctrl+S or ⌘S runs it while the keys are out of the page.
-  // With "assistant" in `when.agents`, `{name}` stands for the name of that assistant.
+  // In "folder", `{name}` stands for the name of the folder, or of the assistant with "assistant" in `when.agents`. Tisty
+  // writes it, and the plugin is never told.
   readonly title: string;
   readonly where: BarPlace;
   // One of `commands`, told to the main page. In "block" it is not declared there: only the page of that window is told.
@@ -5744,9 +5746,17 @@ export interface PluginTreeAction extends PluginChoice {
 }
 
 // The reads a card may have made ahead, of the document it is of.
-export type CardAheadMethod = "docs.get" | "links.getCard" | "agents.get" | "agents.getChanges";
+export type CardAheadMethod =
+  | "docs.get"
+  | "links.getCard"
+  | "agents.get"
+  | "agents.getChanges"
+  | "mirror.list"
+  | "reviews.list";
 
-// As `PluginAhead`, but its arguments are never said: Tisty gives the `id` of the document. Let go after 1 s.
+// As `PluginAhead`, but its arguments are never said: Tisty gives the document, as `{ id }`, or as `{ of: { doc: id } }`
+// in "mirror.list" and "reviews.list". The page gets that answer when it asks with the same and nothing else. Let go
+// after 1 s.
 export interface PluginCardAhead {
   readonly method: CardAheadMethod;
 }

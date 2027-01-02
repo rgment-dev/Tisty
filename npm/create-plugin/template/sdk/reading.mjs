@@ -279,6 +279,8 @@ export const isOlder = (api, since) => {
   return asked[0] < first[0] || (asked[0] === first[0] && asked[1] < first[1]);
 };
 
+const namesItsFolder = ({ where, title, when }) => where === "folder" && String(title).includes("{name}") && when?.agents !== "assistant";
+
 /// What it uses of a later API than the one it asks for: an older Tisty would take the plugin, and lack that.
 export function behind({ api, icon, permissions = [], uses = [], contributes = {} }, calls = []) {
   const came = new Map(RULES.permissions.map((one) => [one.id, one.came]));
@@ -297,6 +299,7 @@ export function behind({ api, icon, permissions = [], uses = [], contributes = {
     ...(startsWhole(contributes) ? [["a create with no block", "1.1"]] : []),
     ...(added(contributes, "blocks").some(({ language }) => isOpen(language)) ? [["a block of a language that is nobody's", "1.1"]] : []),
     ...["filter", "folder", "mirror"].filter((one) => waits.has(one)).map((one) => [`an option that waits for a ${one}`, "1.1"]),
+    ...(added(contributes, "bars").some(namesItsFolder) ? [["an option that names its folder", "1.1"]] : []),
     ...(icons.some(isDrawn) ? [["an icon of its own", "1.1"]] : []),
     ...["trees", "cards"].filter(isChosen).map((kind) => [`${kind} over the folders the person chooses`, "1.1"]),
     ...(added(contributes, "cards").some(({ root }) => root === "type") ? [["a card over a type of document", "1.1"]] : []),

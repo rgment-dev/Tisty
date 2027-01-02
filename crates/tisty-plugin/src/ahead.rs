@@ -34,19 +34,22 @@ pub(crate) struct SaidAhead {
 }
 
 fn opened_by(method: &str, permissions: &[Permission]) -> bool {
-    let Some(opens) = Method::named(method).map(Method::permission) else {
+    let Some(call) = Method::named(method) else {
         return false;
     };
-    permissions
-        .iter()
-        .any(|one| one.rule.id == opens || (opens == "docs.read" && one.rule.id == PRIVATE))
+    let opens = call.permission();
+    permissions.iter().map(|one| one.rule.id).any(|id| {
+        let private = opens == "docs.read" && id == PRIVATE;
+        let another = matches!(call, Method::Next(door) if door.others().contains(&id));
+        id == opens || private || another
+    })
 }
 
-/// Reads what a page asks ahead; `added` is what Tisty puts in the arguments of each as the page opens.
+/// Reads what a page asks ahead; `added` tells what Tisty puts in the arguments of each as the page opens.
 pub(crate) fn read(
     said: Vec<SaidAhead>,
     table: &Table,
-    added: &Map<String, Value>,
+    added: impl Fn(&str) -> Map<String, Value>,
     permissions: &[Permission],
 ) -> Result<Vec<Ahead>, &'static str> {
     if said.len() > MOST_AHEAD {
@@ -63,7 +66,7 @@ pub(crate) fn read(
                 return Err("it asks ahead for a call whose permission it does not ask for");
             }
             let mut whole = args.clone();
-            whole.extend(added.clone());
+            whole.extend(added(&method));
             fits(&Value::Object(whole))
                 .map_err(|_| "the arguments of a call it asks ahead are not valid")?;
             if !seen.insert(method.clone()) {

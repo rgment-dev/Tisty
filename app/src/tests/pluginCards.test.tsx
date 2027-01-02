@@ -1015,6 +1015,23 @@ describe("what a card asks ahead", () => {
   });
 
   it.each([
+    ["mirror.list", "mirror.in"],
+    ["mirror.list", "mirror.out"],
+    ["reviews.list", "reviews.read"],
+    ["reviews.list", "reviews.propose"],
+  ] as const)("asks %s ahead of its document alone, with %s", async (method, opens) => {
+    ipc.held = [method];
+    setOpen([reader(["ui.cards", opens], [{ method }, { method: "docs.get" }])]);
+    await opened();
+    const args = { of: { doc: FILE } };
+    expect(askedFor()).toEqual([{ method, args }]);
+    ipc.asked[0].answer("early");
+
+    expect(await last().methods[method].run(args)).toBe("early");
+    expect(ipc.asked).toHaveLength(1);
+  });
+
+  it.each([
     ["agents.read", "docs.get"],
     ["docs.read", "agents.get"],
   ])("without %s asks ahead only %s", async (lacked, left) => {

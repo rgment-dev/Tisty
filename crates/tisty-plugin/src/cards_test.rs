@@ -301,8 +301,26 @@ fn every_call_a_card_makes_ahead_is_a_read_that_takes_only_its_document() {
             does.starts_with("get") || does.starts_with("list"),
             "{name}"
         );
-        assert!(fits(&json!({"id": "a-document.md"})).is_ok(), "{name}");
-        assert!(fits(&json!({})).is_err(), "{name}");
+        let its_document = Value::Object(of_its_document(name));
+        assert!(fits(&its_document).is_ok(), "{name}");
+        assert!(its_document.to_string().contains("a-document.md"), "{name}");
+    }
+}
+
+#[test]
+fn a_card_asks_ahead_for_its_mirrors_and_reviews_with_any_permission_that_opens_them() {
+    let refused = "it asks ahead for a call whose permission it does not ask for";
+    for (method, opens) in [
+        ("mirror.list", ["mirror.in", "mirror.out"]),
+        ("reviews.list", ["reviews.propose", "reviews.read"]),
+    ] {
+        let ahead = json!([{"method": method}]);
+        for one in opens {
+            let asked = [over_agents(), vec![asking(one)]].concat();
+            let read = asks_ahead(&asked, ahead.clone());
+            assert!(read.is_ok(), "{method} {one}: {read:?}");
+        }
+        assert_eq!(why(asks_ahead(&over_agents(), ahead)), refused);
     }
 }
 

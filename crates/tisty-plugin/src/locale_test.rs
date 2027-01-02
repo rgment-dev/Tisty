@@ -725,7 +725,7 @@ fn a_worded_title_takes_no_braces_but_the_document_in_a_block_window() {
             matches!(
                 worded(id, title),
                 Err(Refusal::BadLocale {
-                    why: "a title in bars has braces that are neither {document} in a block's window nor {name} in the menu of an assistant's folder",
+                    why: "a title in bars has braces that are neither {document} in a block's window nor {name} in the menu of a folder",
                     ..
                 })
             ),
@@ -804,7 +804,7 @@ fn the_row_of_a_type_is_titled_in_each_language_only_where_the_manifest_gives_on
 }
 
 #[test]
-fn a_worded_title_of_an_assistant_folder_names_the_assistant_once() {
+fn a_worded_title_of_a_folder_says_one_name_and_any_folder_only_since_the_next_minor() {
     let said = MANIFEST
         .replace(
             r#"{"id":"ui.commands","#,
@@ -829,4 +829,8 @@ fn a_worded_title_of_an_assistant_folder_names_the_assistant_once() {
             "{id} {title}"
         );
     }
+    let next = said.replace(r#""api":"1.0.0""#, r#""api":"1.1.0""#);
+    let next = manifest::read(next.as_bytes()).unwrap();
+    let words = br#"{"bars":{"all":"Pausar {name}"}}"#;
+    assert!(one("locales/es.json", words, &next).is_ok());
 }
