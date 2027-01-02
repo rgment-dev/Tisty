@@ -484,8 +484,15 @@ fn nothing_new_is_named_after_a_plugin() {
             reached(&method["x-tisty-args"], schemas, &mut types);
         }
     }
+    // The page of Settings that 1.0 already opens by that name.
+    let old = ("SettingsSection", "agents");
     for one in &types {
-        named(&schemas[one], &mut new);
+        let mut its = BTreeSet::new();
+        named(&schemas[one], &mut its);
+        new.extend(
+            its.into_iter()
+                .filter(|it| (one.as_str(), it.as_str()) != old),
+        );
         told(&schemas[one], &mut words);
     }
     new.extend(types);
