@@ -1,7 +1,7 @@
 import type { DocDrawn } from "tisty-api";
 import type { HandAt } from "../../api/plugins";
 import { withLeft } from "../asking/leftShort";
-import { withOwn } from "../calls/agents/agentsOwn";
+import { withAgents, withOwn } from "../calls/agents/agentsOwn";
 import { withFresh } from "../calls/agents/agentsSeen";
 import { drawnHere, fileDrawn } from "../calls/blocks/pictured";
 import { holdsWords } from "../calls/drafts/drafts";
@@ -31,7 +31,7 @@ import {
   writes,
 } from "../kept/methodPermissions";
 import { shown, shownMeanwhile, waitsLong } from "../kept/shown";
-import type { FileRead, TextDrawn } from "../kept/types";
+import type { FileRead, SettingsCheckArgs, TextDrawn } from "../kept/types";
 import { seen } from "../linksSeen";
 
 const waits = (name: string) =>
@@ -90,6 +90,7 @@ const finished = async (
   if (name === "agents.getReaders") return withLeft(value);
   if (name === "agents.getWaiting") return withFresh(value);
   if (name === "agents.check") return withOwn(value);
+  if (name === "settings.check") return withAgents(value, args as SettingsCheckArgs);
   if (name !== DRAWS && name !== DRAWS_TEXT) return value;
   // Brought only by who asks: it takes the pages of other plugins, which come back here for what they may call.
   const { entriesDrawn, textDrawn } = await import("../entriesDrawn");

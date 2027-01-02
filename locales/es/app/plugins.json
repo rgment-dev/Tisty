@@ -228,6 +228,7 @@
   "pluginCanTasksClose": "Completar tareas y volver a abrirlas",
   "pluginCanActivityRead": "Ver qué se usó o cambió, cuándo y quién lo hizo",
   "pluginCanClockOwn": "Activarse a la hora que programe",
+  "pluginCanSettingsState": "Ver si una sección de Configuración está activada, desactivada o te espera, y nada de lo que contiene",
   "pluginCanFilesHear": "Saber que algo cambió en las carpetas que le das",
   "pluginAlarms": "Cuándo se activa",
   "pluginAlarmNext": "próxima vez: {{name}}",

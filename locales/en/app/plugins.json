@@ -228,6 +228,7 @@
   "pluginCanTasksClose": "Complete tasks and open them again",
   "pluginCanActivityRead": "See what was used or changed, when and by whom",
   "pluginCanClockOwn": "Wake up at the time it sets",
+  "pluginCanSettingsState": "See whether a section of Settings is on, off or waiting for you, and nothing of what is in it",
   "pluginCanFilesHear": "Know that something changed in the folders you give it",
   "pluginAlarms": "When it wakes",
   "pluginAlarmNext": "next {{name}}",

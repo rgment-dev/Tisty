@@ -773,6 +773,34 @@ export interface SaidData {
   readonly said: string;
 }
 
+/** How a page of the settings of Tisty stands. */
+export interface SectionChecked {
+  /** Its state, or null for a page with nothing to turn on or off. */
+  readonly state: SectionState | null;
+}
+
+/** How what a page of the settings of Tisty turns on stands. */
+export type SectionState =
+  /** Something of it is on. */
+  | "on"
+  /** It waits for the person there. */
+  | "asks"
+  /** None of it is on. */
+  | "off";
+
+/** A page of the settings of Tisty. */
+export type SettingsSection =
+  /** What Tisty writes for the agents of this computer, and in whose folders. */
+  | "agents"
+  /** How Tisty looks, and its language. Since 1.1. */
+  | "window"
+  /** When and how Tisty tells the person of something. Since 1.1. */
+  | "notices"
+  /** How documents are written and signed. Since 1.1. */
+  | "writing"
+  /** What Tisty keeps on this computer, and how much it weighs. Since 1.1. */
+  | "storage";
+
 /** How a write ended. */
 export interface Settled {
   /** How it ended. */

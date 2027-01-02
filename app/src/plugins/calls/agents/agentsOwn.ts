@@ -1,7 +1,9 @@
 import type { AgentsState } from "tisty-api";
 import { type TistySkills, tistySkills } from "../../../agentsSync";
-import { type Agent, agentState, type Wired, wiringKnown } from "../../../core";
+import { type Agent, type Wired, watchedAgents, wiringKnown } from "../../../core";
 import { needOf } from "../../../wiredHooks";
+import { refused } from "../../kept/refusal";
+import type { SettingsCheckArgs } from "../../kept/types";
 
 type Own = AgentsState["own"];
 
@@ -21,11 +23,28 @@ export const ownStands = (
   return (taught && skills.on) || hooksRun ? "on" : "off";
 };
 
-export const withOwn = async (value: unknown): Promise<unknown> => {
-  const [agent, agents, skills] = await Promise.all([
-    agentState().catch(() => null),
-    wiringKnown().catch((): Wired[] => []),
-    tistySkills().catch(() => null),
+type Kept = <T>(asked: Promise<T>, otherwise: T) => Promise<T>;
+
+const softly: Kept = (asked, otherwise) => asked.catch(() => otherwise);
+
+// A plugin asks with nobody looking, so this is the look that never opens the records of an assistant's plugins.
+const standsHere = async (kept: Kept): Promise<Own> => {
+  const [watched, skills] = await Promise.all([
+    kept(watchedAgents(), null),
+    kept(tistySkills(), null),
   ]);
-  return { ...(value as AgentsState), own: ownStands(agent, agents, skills) };
+  const agents = watched?.seen ?? (await kept(wiringKnown(), []));
+  return ownStands(watched?.agent ?? null, agents, skills);
 };
+
+export const withOwn = async (value: unknown): Promise<unknown> => ({
+  ...(value as AgentsState),
+  own: await standsHere(softly),
+});
+
+/** What cannot be read is refused, for null says there is nothing to turn on. */
+export const withAgents = async (
+  value: unknown,
+  { section }: SettingsCheckArgs,
+): Promise<unknown> =>
+  section === "agents" ? { state: await standsHere((asked) => asked).catch(refused) } : value;

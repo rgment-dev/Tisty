@@ -650,6 +650,7 @@ export interface AgentsState {
   /**
    * How the skills and the hooks of Tisty itself stand on this computer, or null when there is
    * nothing to show of them.
+   * @deprecated Since 1.1: use settings.check, with agents as section.
    */
   readonly own: OwnState | null;
 }

@@ -156,7 +156,8 @@ pub struct AgentsState {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "How the skills and the hooks of Tisty itself stand on this computer, or null when there is nothing to show of them."
+            description = "How the skills and the hooks of Tisty itself stand on this computer, or null when there is nothing to show of them.",
+            extend("deprecated" = true, "x-tisty-deprecated" = { "since": "1.1", "instead": "settings.check, with agents as section" })
         )
     )]
     pub own: Option<OwnState>,

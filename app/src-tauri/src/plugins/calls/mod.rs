@@ -25,6 +25,7 @@ pub(crate) mod reviews;
 pub(crate) mod rounds;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod scripts;
+pub(crate) mod settings;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod store;
 pub(crate) mod tasks;

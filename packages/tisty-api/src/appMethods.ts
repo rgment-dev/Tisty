@@ -10,6 +10,7 @@ import type {
   PermissionsAskArgs,
   PermissionsCheckArgs,
   PlatformListWslArgs,
+  SettingsCheckArgs,
   SettingsGetArgs,
   StoreDeleteArgs,
   StoreGetAllArgs,
@@ -31,6 +32,7 @@ import type {
   ListOfWslDistro,
   Opened,
   RoundRun,
+  SectionChecked,
   Settled,
   Shown,
   Stored,
@@ -154,6 +156,14 @@ export interface AppMethods {
   "live.watch": { args: LiveWatchArgs; value: Watching };
   /** Stops watching. One that is over already is no error. No permission. Since 1.1. */
   "live.drop": { args: LiveDropArgs; value: null };
+  /**
+   * Tells whether a page of the settings of Tisty is on, off or waiting for the person. Only that,
+   * and never why nor what is in it. Of agents it is what Tisty itself adds to the agents of this
+   * computer, and of notices, whether the person lets Tisty show them on the screen, whatever the
+   * system says. The other pages have nothing to turn on or off, so they have no state. Permission
+   * `settings.state` (medium). Since 1.1.
+   */
+  "settings.check": { args: SettingsCheckArgs; value: SectionChecked };
   /**
    * Reads what the plugin keeps, with what each hangs from. One name on every task it was kept for,
    * or all there is, in pages. What hangs from something the plugin may not read, or that is in the

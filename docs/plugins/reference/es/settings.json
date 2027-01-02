@@ -1,0 +1,45 @@
+{
+  "calls": {
+    "settings.check": {
+      "since": "1.1.0",
+      "does": "Indica si una sección de Configuración de Tisty está activada, desactivada o espera a la persona.",
+      "notes": [
+        "Nunca dice por qué, ni qué hay en la sección.",
+        "`agents` abarca las skills y los hooks que el propio Tisty agrega a los agentes de este equipo. `notices` abarca si la persona deja que Tisty muestre avisos en la pantalla, sin contar lo que permita el sistema, y nunca es `asks`.",
+        "`window`, `writing` y `storage` no tienen nada que activar o desactivar, así que su estado es `null`."
+      ],
+      "params": {
+        "section": "Sección de Configuración por la que preguntas, con los nombres que usa `ui.open`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `settings.state`.",
+        "invalid": "`section` falta o no es una de las secciones, o sobra un parámetro."
+      }
+    }
+  },
+  "types": {
+    "SettingsCheckArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `settings.check`.",
+      "fields": {
+        "section": "Sección de Configuración por la que preguntas, con los nombres que usa `ui.open`."
+      }
+    },
+    "SectionChecked": {
+      "since": "1.1.0",
+      "is": "Estado de una sección de Configuración.",
+      "fields": {
+        "state": "Estado de la sección, o `null` si no tiene nada que activar o desactivar."
+      }
+    },
+    "SectionState": {
+      "since": "1.1.0",
+      "is": "Estado de una sección de Configuración.",
+      "values": {
+        "on": "Algo de ella está activado.",
+        "asks": "Espera a la persona.",
+        "off": "Nada de ella está activado."
+      }
+    }
+  }
+}

@@ -145,6 +145,7 @@ export const ANSWERS = {
   "card.copyPath": null,
   "card.setEditing": null,
   "activity.get": (asked) => ({ items: (asked?.of ?? [TASK_OF]).map(quietOf) }),
+  "settings.check": (asked) => ({ state: ["agents", "notices"].includes(asked?.section) ? "on" : null }),
   "clock.set": { answer: "done" },
   "clock.list": NONE,
   "device.findPrograms": (asked) => ({ items: (asked?.names ?? []).map((name) => ({ name, found: true })), next: null }),

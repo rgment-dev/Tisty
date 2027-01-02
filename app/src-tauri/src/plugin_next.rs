@@ -7,7 +7,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::plugins::Pass;
 use crate::plugins::asking::writing::HandAt;
 use crate::plugins::calls::{
-    self, activity, clock, device, files, history, network, scripts, store, tasks, texts,
+    self, activity, clock, device, files, history, network, scripts, settings, store, tasks, texts,
 };
 pub(crate) use crate::plugins::kept::watches as live;
 
@@ -63,6 +63,7 @@ fn answers(name: &str) -> Option<Answers> {
         "network" => network::answer,
         "processes" => scripts::answer,
         "reviews" => calls::reviews::answer,
+        "settings" => settings::answer,
         "store" => store::answer,
         "tasks" => tasks::tending::answer,
         #[cfg(tisty_flag = "plugin_talks")]
