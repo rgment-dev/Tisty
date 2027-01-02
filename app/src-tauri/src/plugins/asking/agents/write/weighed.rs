@@ -114,11 +114,9 @@ pub fn weighed(
             if !agents::claimed(text) {
                 return Err(Refused::Unfit.into());
             }
-            let folder = asked.folder.0.map(|at| at.0);
-            let folder = folder.or_else(|| agents::root_of(state));
             return Ok(Weighed {
                 docs: BTreeMap::new(),
-                folder,
+                folder: asked.folder.0.map(|at| at.0),
                 title: docs::titled(text),
             });
         }

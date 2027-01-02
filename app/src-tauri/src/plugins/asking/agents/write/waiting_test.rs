@@ -83,6 +83,12 @@ impl Lab {
         whose(&self.record)
     }
 
+    fn makes_root(&self) {
+        let mut now = held(&self.lent.session);
+        let (_, ops) = crate::answers::agents_homes::root_made(&now.state);
+        now.commit_all(ops).unwrap();
+    }
+
     fn told(&self) -> usize {
         let now = held(&self.lent.session);
         shown_to(&now, &passing(&self.record)).unwrap().len()
@@ -407,6 +413,64 @@ fn a_new_one_waiting_from_before_the_agents_folder_is_told_in_it_once_it_is_ther
     assert_eq!(waiting_at(&now, root.as_ref()).unwrap().len(), 1);
     drop(now);
     assert_eq!(lab.told(), 1);
+}
+
+#[test]
+fn the_person_is_told_of_a_new_one_out_of_every_folder_until_there_is_one_for_agents() {
+    let mut lab = adding(room());
+    proposing(&mut lab);
+    let id = lab.left(Method::DocsCreate, &json!({ "text": VOICE }));
+    let unfiled = || {
+        let all = waiting_at(&held(&lab.lent.session), None).unwrap();
+        all.iter().map(|one| one.id).collect::<Vec<_>>()
+    };
+    assert_eq!(unfiled(), [id]);
+    lab.makes_root();
+    assert_eq!(unfiled(), []);
+}
+
+#[test]
+fn a_new_one_left_again_after_the_agents_folder_was_put_away_is_still_told() {
+    let mut lab = adding(rules_room());
+    proposing(&mut lab);
+    let args = json!({ "text": VOICE });
+    let id = lab.left(Method::DocsCreate, &args);
+    {
+        let mut now = held(&lab.lent.session);
+        let root = agents::root_of(&now.state).unwrap();
+        now.commit(Op::FolderArchive { id: root }).unwrap();
+    }
+    assert_eq!(lab.left(Method::DocsCreate, &args), id);
+    assert_eq!(lab.told(), 1);
+}
+
+#[test]
+fn what_the_person_chose_for_a_type_holds_before_there_is_an_agents_folder() {
+    use tisty_core::api::documents::policy::{Declared, POLICY_FROM, Word};
+    let mut lab = adding(room());
+    proposing(&mut lab);
+    let text = "---\nagent: global/rule/voice.md\nkind: scribe/board\n---\n# Voice\n";
+    lab.left(Method::DocsCreate, &json!({ "text": text }));
+    let mut other = organizer(Reach::Everything);
+    other.id = "another-one".to_owned();
+    other.granted = ["docs.read", "reviews.read"]
+        .map(|id| grant(id, Reach::Everything))
+        .to_vec();
+    let told = || {
+        shown_to(&held(&lab.lent.session), &passing(&other))
+            .unwrap()
+            .len()
+    };
+    assert_eq!(told(), 1);
+    let said = Declared {
+        kind: "scribe/board".to_owned(),
+        d: Word::from(json!({ "plugins": "hidden" })),
+    };
+    let by = held(&lab.lent.session).store.device().clone();
+    let at = POLICY_FROM + jiff::SignedDuration::from_hours(1);
+    let chosen = tisty_core::event::Event::new(by, at, Op::DocPolicy(said));
+    std::sync::Arc::make_mut(&mut held(&lab.lent.session).state).apply(&chosen);
+    assert_eq!(told(), 0);
 }
 
 #[test]

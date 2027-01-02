@@ -90,7 +90,7 @@ pub(super) fn ground(
         return Some((Cow::Borrowed(&now.state), at));
     }
     new.then(|| {
-        let mut then = State::default();
+        let mut then = State::clone(&now.state);
         let (root, ops) = root_made(&then);
         for op in ops {
             let by = now.config.device_id.clone();
@@ -128,6 +128,8 @@ pub(crate) fn waiting_at(now: &Session, of: Option<&Kept>) -> tisty_core::Result
             && match of {
                 Some(Kept::Doc(id)) => call.docs.contains_key(id),
                 Some(Kept::Folder(at)) => call.docs.is_empty() && goes_into(now, call) == Some(*at),
+                // Nobody has a folder of agents to tell it in yet.
+                None => call.docs.is_empty() && goes_into(now, call).is_none(),
                 _ => false,
             }
     });
